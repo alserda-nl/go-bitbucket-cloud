@@ -1,0 +1,24 @@
+{
+  "created_on": "2026-10-25T21:19:35.266716Z",
+  "labels": [
+    "self.hosted",
+    "rr.life",
+    "linux"
+  ],
+  "name": "rr-life",
+  "oauth_client": {
+    "audience": "api.atlassian.com",
+    "id": "client-id-1",
+    "token_endpoint": "<redacted: string, 38 chars>"
+  },
+  "state": {
+    "cordoned": false,
+    "status": "UNREGISTERED",
+    "updated_on": "2026-10-25T21:19:35.266850Z",
+    "version": {
+      "version": "6.1.2"
+    }
+  },
+  "updated_on": "2026-10-25T21:19:35.266716Z",
+  "uuid": "{00000000-0000-4000-8000-000000000001}"
+}

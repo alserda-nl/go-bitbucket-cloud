@@ -45,3 +45,16 @@ type ProjectLinks struct {
 	// Self is the project's address in the API.
 	Self Link `json:"self"`
 }
+
+// ProjectRequest is what a project's create sends: Create(ctx, "acme", ProjectRequest{Key: "WEB",
+// Name: "Website", IsPrivate: true}).
+type ProjectRequest struct {
+	// Key names the project: ASCII letters, digits and underscores, starting with a letter.
+	Key string `json:"key"`
+	// Name is the project's name, unique in its workspace.
+	Name string `json:"name"`
+	// Description is the project's description.
+	Description string `json:"description,omitempty"`
+	// IsPrivate is always sent, as Bitbucket makes a project public when it is left out.
+	IsPrivate bool `json:"is_private"`
+}
