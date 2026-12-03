@@ -20,3 +20,16 @@ type ProjectsArea struct {
 func (a *ProjectsArea) Get(ctx context.Context, workspace, projectKey string) (*models.Project, error) {
 	return callFor[models.Project](ctx, a.client, http.MethodGet, apiPath("workspaces", workspace, "projects", projectKey), nil)
 }
+
+// Create creates a project in workspace: Create(ctx, "acme", models.ProjectRequest{Key: "WEB",
+// Name: "Website", IsPrivate: true}). Bitbucket can answer the new project's reads with 404 for a
+// while, and refuse a repository in it until then. An API token needs the scope admin:project:bitbucket.
+func (a *ProjectsArea) Create(ctx context.Context, workspace string, project models.ProjectRequest) (*models.Project, error) {
+	return callFor[models.Project](ctx, a.client, http.MethodPost, apiPath("workspaces", workspace, "projects"), project)
+}
+
+// Delete deletes a project, which must hold no repository: Bitbucket refuses one that does with 403.
+// An API token needs the scope admin:project:bitbucket.
+func (a *ProjectsArea) Delete(ctx context.Context, workspace, projectKey string) error {
+	return a.client.call(ctx, http.MethodDelete, apiPath("workspaces", workspace, "projects", projectKey), nil, nil, nil)
+}
