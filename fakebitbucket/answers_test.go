@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"testing"
 
@@ -21,20 +22,170 @@ import (
 func TestAnswers(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := seededWorkspace(fake, "acme")
-	fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("ABC")))
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("ABC")))
+	fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("EMPTY")))
+	repository := seededRepository(fake, workspace, project, "website")
+	hidden := seededRepository(fake, workspace, project, "hidden")
+	fake.HideRepositoryVariables(hidden, 1)
+	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
+	workspaceVariable := fake.SeedWorkspaceVariable(workspace, fakebitbucket.NewVariable())
+	repositoryVariable := fake.SeedRepositoryVariable(repository, fakebitbucket.NewVariable())
+	deploymentVariable := fake.SeedDeploymentVariable(repository, environment.UUID, fakebitbucket.NewVariable())
+	fake.SeedWorkspaceHook(workspace, fakebitbucket.NewWebhook())
+	fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
 
-	paths := []string{
-		"/2.0/workspaces/acme",
-		"/2.0/workspaces/%7B11111111-2222-4333-8444-555555555555%7D",
-		"/2.0/workspaces/acme/projects",
-		"/2.0/workspaces/acme/projects?pagelen=101",
-		"/2.0/workspaces/acme/projects/ABC",
-		"/2.0/workspaces/acme/projects/NOSUCHPROJECT",
+	// Paths, a body and UUIDs that several requests below share.
+	const (
+		workspaceVariables  = "/2.0/workspaces/acme/pipelines-config/variables"
+		repositoryVariables = "/2.0/repositories/acme/website/pipelines_config/variables"
+		variable            = `{"key": "NEW_VARIABLE", "value": "new", "secured": false}`
+		noEnvironment       = "%7B00000000-0000-0000-0000-000000000000%7D"
+		unknownUUID         = "%7B11111111-2222-4333-8444-555555555555%7D"
+	)
+	environmentPath := fmt.Sprintf("/2.0/repositories/acme/website/environments/%s", url.PathEscape(environment.UUID))
+	deploymentVariables := fmt.Sprintf("/2.0/repositories/acme/website/deployments_config/environments/%s/variables", url.PathEscape(environment.UUID))
+	requests := []struct {
+		method string
+		path   string
+		body   string
+	}{
+		{method: http.MethodGet, path: "/2.0/workspaces/acme"},
+		{method: http.MethodGet, path: "/2.0/workspaces/%7B11111111-2222-4333-8444-555555555555%7D"},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects"},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects?pagelen=101"},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects/ABC"},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects/NOSUCHPROJECT"},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/workspaces/acme/projects",
+			body:   `{"key": "NEW", "name": "New", "is_private": true}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/workspaces/acme/projects",
+			body:   `{"key": "NEW", "name": "New again", "is_private": true}`,
+		},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/hooks"},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/pipelines-config/runners"},
+		{method: http.MethodGet, path: workspaceVariables},
+		{method: http.MethodGet, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
+		{method: http.MethodGet, path: workspaceVariables + "/" + unknownUUID},
+		{
+			method: http.MethodPost,
+			path:   workspaceVariables,
+			body:   variable,
+		},
+		{
+			method: http.MethodPost,
+			path:   workspaceVariables,
+			body:   variable,
+		},
+		{
+			method: http.MethodPost,
+			path:   workspaceVariables,
+			body:   `{"key": "NO_SECURED", "value": "x"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   workspaceVariables,
+			body:   `{"key": "EMPTY_VALUE", "value": "", "secured": false}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   workspaceVariables,
+			body:   `{"key": "A-DASH", "value": "x", "secured": false}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID),
+			body:   `{"key": "RENAMED", "value": "x", "secured": true}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   workspaceVariables + "/" + unknownUUID,
+			body:   variable,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website"},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/nosuchrepository"},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/created",
+			body:   `{"scm": "git", "is_private": true, "project": {"key": "ABC"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/created",
+			body:   `{"scm": "git", "is_private": true, "project": {"key": "ABC"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/public",
+			body:   `{"scm": "git", "project": {"key": "ABC"}}`,
+		},
+		{method: http.MethodGet, path: environmentPath},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website/environments/" + unknownUUID},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments",
+			body:   `{"name": "review", "environment_type": {"name": "Test"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments",
+			body:   `{"name": "Review", "environment_type": {"name": "Test"}}`,
+		},
+		{method: http.MethodGet, path: repositoryVariables},
+		{method: http.MethodGet, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},
+		{
+			method: http.MethodPost,
+			path:   repositoryVariables,
+			body:   variable,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/hidden/pipelines_config/variables",
+			body:   variable,
+		},
+		{
+			method: http.MethodPut,
+			path:   repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID),
+			body:   `{"key": "RENAMED", "value": "x", "secured": false}`,
+		},
+		{method: http.MethodGet, path: deploymentVariables},
+		{method: http.MethodGet, path: deploymentVariables + "/" + url.PathEscape(deploymentVariable.UUID)},
+		{
+			method: http.MethodPost,
+			path:   deploymentVariables,
+			body:   variable,
+		},
+		{
+			method: http.MethodPut,
+			path:   deploymentVariables + "/" + url.PathEscape(deploymentVariable.UUID),
+			body:   `{"key": "RENAMED", "value": "x", "secured": false}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website/deployments_config/environments/" + noEnvironment + "/variables"},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/deployments_config/environments/" + noEnvironment + "/variables",
+			body:   variable,
+		},
+		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
+		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
+		{method: http.MethodDelete, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},
+		{method: http.MethodDelete, path: deploymentVariables + "/" + url.PathEscape(deploymentVariable.UUID)},
+		{method: http.MethodDelete, path: deploymentVariables + "/" + url.PathEscape(deploymentVariable.UUID)},
+		{method: http.MethodDelete, path: environmentPath},
+		{method: http.MethodDelete, path: "/2.0/workspaces/acme/projects/ABC"},
+		{method: http.MethodDelete, path: "/2.0/workspaces/acme/projects/EMPTY"},
+		{method: http.MethodDelete, path: "/2.0/workspaces/acme/projects/NOSUCHPROJECT"},
+		{method: http.MethodDelete, path: "/2.0/repositories/acme/website"},
+		{method: http.MethodDelete, path: "/2.0/repositories/acme/website"},
 	}
-	answers := make([]map[string]any, 0, len(paths))
+
+	answers := make([]map[string]any, 0, len(requests))
 	answered := map[string]bool{}
-	for _, path := range paths {
-		answer := send(t, fake, http.MethodGet, path)
+	for _, request := range requests {
+		answer := sendBody(t, fake, request.method, request.path, request.body)
 		requests := fake.Requests()
 		route := requests[len(requests)-1].Route
 		answered[route] = true
@@ -42,7 +193,7 @@ func TestAnswers(t *testing.T) {
 		// The body goes as it came, so an array or a string is compared too, not lost as null.
 		body := json.RawMessage("null")
 		if len(answer.raw) > 0 {
-			require.True(t, json.Valid(answer.raw), "TestAnswers: %s answered a body that is not JSON", path)
+			require.True(t, json.Valid(answer.raw), "TestAnswers: %s %s answered a body that is not JSON", request.method, request.path)
 			body = answer.raw
 		}
 
