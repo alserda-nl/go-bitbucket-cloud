@@ -231,9 +231,19 @@ func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
 			expectedSlug: "rr-display-name",
 		},
 		{
-			name:         "other signs are dropped",
+			name:         "other signs are dashes, one where several meet and none at the ends",
 			repository:   "RR Mixed Case & Signs!",
 			expectedSlug: "rr-mixed-case-signs",
+		},
+		{
+			name:         "signs between letters and letters outside ASCII are dashes",
+			repository:   "RR a&b c+d Ünïcode",
+			expectedSlug: "rr-a-b-c-d-n-code",
+		},
+		{
+			name:         "underscores and dots stay",
+			repository:   "TFACC -- Odd_Name.v2 & Ünïcode!",
+			expectedSlug: "tfacc-odd_name.v2-n-code",
 		},
 		{
 			name:         "a name over 62 characters is cut at its last dash within them",
