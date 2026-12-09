@@ -65,5 +65,6 @@ func (s *Server) handleOverrideSettings(w http.ResponseWriter, r *http.Request, 
 
 	settings.BranchingModel = valueOr(body.BranchingModel, settings.BranchingModel)
 	settings.DefaultMergeStrategy = valueOr(body.DefaultMergeStrategy, settings.DefaultMergeStrategy)
+
 	w.WriteHeader(http.StatusNoContent)
 }

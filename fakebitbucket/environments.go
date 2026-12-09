@@ -183,11 +183,13 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 	type changeBody struct {
 		Change json.RawMessage `json:"change"`
 	}
+
 	body, ok := decodeBody[changeBody](w, r, "change")
 	if !ok {
 		return
 	}
 
+	// Bitbucket changes only the name and the restrictions, and refuses any other change, an empty one too.
 	var change models.DeploymentEnvironmentChange
 	decoder := json.NewDecoder(bytes.NewReader(body.Change))
 	decoder.DisallowUnknownFields()

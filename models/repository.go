@@ -192,6 +192,7 @@ type ProjectKey struct {
 func RepositorySlug(name string) string {
 	var slug strings.Builder
 	dash := false
+
 	for _, r := range strings.ToLower(name) {
 		switch {
 		case r == ' ' || r == '-':
