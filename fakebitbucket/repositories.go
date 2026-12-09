@@ -414,9 +414,12 @@ func repositoryLinks(workspaceSlug, slug string, uuid models.UUID) models.Reposi
 	}
 
 	return models.RepositoryLinks{
-		Avatar:       models.Link{Href: fmt.Sprintf("https://bytebucket.org/ravatar/%s?ts=default", strings.NewReplacer("{", "%7B", "}", "%7D").Replace(uuid))},
-		Branches:     link("refs/branches"),
-		Clone:        []models.CloneLink{{Href: fmt.Sprintf("%s/%s/%s.git", webAddress, workspaceSlug, slug), Name: "https"}},
+		Avatar:   models.Link{Href: fmt.Sprintf("https://bytebucket.org/ravatar/%s?ts=default", strings.NewReplacer("{", "%7B", "}", "%7D").Replace(uuid))},
+		Branches: link("refs/branches"),
+		Clone: []models.CloneLink{
+			{Href: fmt.Sprintf("%s/%s/%s.git", webAddress, workspaceSlug, slug), Name: "https"},
+			{Href: fmt.Sprintf("git@bitbucket.org:%s/%s.git", workspaceSlug, slug), Name: "ssh"},
+		},
 		Commits:      link("commits"),
 		Downloads:    link("downloads"),
 		Forks:        link("forks"),
