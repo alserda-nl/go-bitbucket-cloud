@@ -2,6 +2,7 @@ package models_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,4 +131,127 @@ func TestRepositoryRequest_SendsIsPrivateAndLeavesOutAProjectItHasNot(t *testing
 	require.NoError(t, err)
 
 	assert.JSONEq(t, `{"scm": "git", "is_private": false}`, string(encoded))
+}
+
+func TestRepositoryRequest_SendsEveryFieldItHas(t *testing.T) {
+	encoded, err := json.Marshal(models.RepositoryRequest{
+		SCM:         "git",
+		IsPrivate:   true,
+		Project:     &models.ProjectKey{Key: "WEB"},
+		Name:        "Website",
+		Description: "The site",
+		Website:     "https://example.com",
+		Language:    "go",
+		ForkPolicy:  models.ForkPolicyNoPublicForks,
+		Links:       &models.AvatarLinks{Avatar: models.Link{Href: "data:image/png;base64,AAAA"}},
+	})
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{
+		"scm": "git",
+		"is_private": true,
+		"project": {"key": "WEB"},
+		"name": "Website",
+		"description": "The site",
+		"website": "https://example.com",
+		"language": "go",
+		"fork_policy": "no_public_forks",
+		"links": {"avatar": {"href": "data:image/png;base64,AAAA"}}
+	}`, string(encoded))
+}
+
+func TestRepositoryUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {
+	cases := []struct {
+		name     string
+		update   models.RepositoryUpdate
+		expected string
+	}{
+		{
+			name:     "nothing set sends an empty object",
+			update:   models.RepositoryUpdate{},
+			expected: `{}`,
+		},
+		{
+			name:     "a name alone renames",
+			update:   models.RepositoryUpdate{Name: new("Website")},
+			expected: `{"name": "Website"}`,
+		},
+		{
+			name: "empty texts and false are sent",
+			update: models.RepositoryUpdate{
+				Description: new(""),
+				Website:     new(""),
+				Language:    new(""),
+				IsPrivate:   new(false),
+			},
+			expected: `{"description": "", "website": "", "language": "", "is_private": false}`,
+		},
+		{
+			name: "a fork policy, a project and an avatar",
+			update: models.RepositoryUpdate{
+				ForkPolicy: new(models.ForkPolicyNoForks),
+				Project:    &models.ProjectKey{Key: "WEB"},
+				Links:      &models.AvatarLinks{Avatar: models.Link{Href: "data:image/png;base64,AAAA"}},
+			},
+			expected: `{"fork_policy": "no_forks", "project": {"key": "WEB"}, "links": {"avatar": {"href": "data:image/png;base64,AAAA"}}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			encoded, err := json.Marshal(testCase.update)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expected, string(encoded), "json.Marshal of %+v", testCase.update)
+		})
+	}
+}
+
+func TestOverrideSettingsRequest_SendsOnlyTheSettingsItHas(t *testing.T) {
+	encoded, err := json.Marshal(models.OverrideSettingsRequest{BranchingModel: new(false)})
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{"branching_model": false}`, string(encoded))
+}
+
+func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
+	cases := []struct {
+		name         string
+		repository   string
+		expectedSlug string
+	}{
+		{
+			name:         "a slug stays as it is",
+			repository:   "rr-slug-a",
+			expectedSlug: "rr-slug-a",
+		},
+		{
+			name:         "capitals become lower case and spaces dashes",
+			repository:   "RR Display Name",
+			expectedSlug: "rr-display-name",
+		},
+		{
+			name:         "other signs are dropped",
+			repository:   "RR Mixed Case & Signs!",
+			expectedSlug: "rr-mixed-case-signs",
+		},
+		{
+			name:         "a name over 62 characters is cut at its last dash within them",
+			repository:   "rr-segment-segment-segment-segment-segment-segment-segment-segment-segment-tail",
+			expectedSlug: "rr-segment-segment-segment-segment-segment-segment-segment",
+		},
+		{
+			name:         "a long name without a dash is cut at 62 characters",
+			repository:   strings.Repeat("a", 70),
+			expectedSlug: strings.Repeat("a", 62),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if actual := models.RepositorySlug(testCase.repository); actual != testCase.expectedSlug {
+				t.Errorf("RepositorySlug(%q): want %q, got %q", testCase.repository, testCase.expectedSlug, actual)
+			}
+		})
+	}
 }

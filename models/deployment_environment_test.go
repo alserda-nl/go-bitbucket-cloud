@@ -71,3 +71,31 @@ func TestEnvironmentRequest_NamesTheTypeByItsName(t *testing.T) {
 
 	assert.JSONEq(t, `{"name": "review", "environment_type": {"name": "Test"}}`, string(encoded))
 }
+
+func TestEnvironmentChange_SendsOnlyWhatChanges(t *testing.T) {
+	cases := []struct {
+		name     string
+		change   models.DeploymentEnvironmentChange
+		expected string
+	}{
+		{
+			name:     "a name alone renames",
+			change:   models.DeploymentEnvironmentChange{Name: new("acc")},
+			expected: `{"name": "acc"}`,
+		},
+		{
+			name:     "restrictions send admin_only false too",
+			change:   models.DeploymentEnvironmentChange{Restrictions: &models.DeploymentEnvironmentRestrictionsChange{}},
+			expected: `{"restrictions": {"admin_only": false}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			encoded, err := json.Marshal(testCase.change)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expected, string(encoded), "json.Marshal of %+v", testCase.change)
+		})
+	}
+}

@@ -85,3 +85,18 @@ type DeploymentEnvironmentTypeName struct {
 	// [DeploymentEnvironmentTypeProduction].
 	Name string `json:"name"`
 }
+
+// DeploymentEnvironmentChange is what an environment's change sends; a nil field keeps its value.
+// Bitbucket changes only the name and the restrictions, and refuses any other change, an empty one too.
+type DeploymentEnvironmentChange struct {
+	// Name renames the environment, which moves its slug to the new name's.
+	Name *string `json:"name,omitempty"`
+	// Restrictions says who may deploy to the environment.
+	Restrictions *DeploymentEnvironmentRestrictionsChange `json:"restrictions,omitempty"`
+}
+
+// DeploymentEnvironmentRestrictionsChange is the restrictions an environment's change sends.
+type DeploymentEnvironmentRestrictionsChange struct {
+	// AdminOnly lets only the repository's administrators deploy to the environment.
+	AdminOnly bool `json:"admin_only"`
+}

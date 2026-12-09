@@ -57,4 +57,22 @@ type ProjectRequest struct {
 	Description string `json:"description,omitempty"`
 	// IsPrivate is always sent, as Bitbucket makes a project public when it is left out.
 	IsPrivate bool `json:"is_private"`
+	// Links holds the project's picture.
+	Links *AvatarLinks `json:"links,omitempty"`
+}
+
+// ProjectUpdate is what a project's update sends; a nil field keeps its value:
+// Update(ctx, "acme", "WEB", ProjectUpdate{Description: new("")}).
+type ProjectUpdate struct {
+	// Key renames the project, which keeps its UUID; the old key then answers 404.
+	Key *string `json:"key,omitempty"`
+	// Name is the project's name, unique in its workspace.
+	Name *string `json:"name,omitempty"`
+	// Description is the project's description.
+	Description *string `json:"description,omitempty"`
+	// IsPrivate is true for a project only the workspace's members may see. Bitbucket refuses to make a
+	// project that holds a public repository private.
+	IsPrivate *bool `json:"is_private,omitempty"`
+	// Links holds the project's new picture.
+	Links *AvatarLinks `json:"links,omitempty"`
 }

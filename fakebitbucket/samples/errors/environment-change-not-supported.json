@@ -1,0 +1,9 @@
+{
+  "body": {
+    "arguments": {},
+    "key": "deploy-service.environment.change-not-supported",
+    "message": "The requested change is not allowed."
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}
