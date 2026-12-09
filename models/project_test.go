@@ -125,3 +125,58 @@ func TestProjectRequest_SendsIsPrivateAndLeavesOutAnEmptyDescription(t *testing.
 
 	assert.JSONEq(t, `{"key": "WEB", "name": "Website", "is_private": false}`, string(encoded))
 }
+
+func TestProjectRequest_SendsAnAvatarInItsLinks(t *testing.T) {
+	encoded, err := json.Marshal(models.ProjectRequest{
+		Key:   "WEB",
+		Name:  "Website",
+		Links: &models.AvatarLinks{Avatar: models.Link{Href: "data:image/png;base64,AAAA"}},
+	})
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{"key": "WEB", "name": "Website", "is_private": false, "links": {"avatar": {"href": "data:image/png;base64,AAAA"}}}`, string(encoded))
+}
+
+func TestProjectUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {
+	cases := []struct {
+		name     string
+		update   models.ProjectUpdate
+		expected string
+	}{
+		{
+			name:     "nothing set sends an empty object",
+			update:   models.ProjectUpdate{},
+			expected: `{}`,
+		},
+		{
+			name:     "a key alone renames",
+			update:   models.ProjectUpdate{Key: new("SITE")},
+			expected: `{"key": "SITE"}`,
+		},
+		{
+			name: "an empty description and false are sent",
+			update: models.ProjectUpdate{
+				Description: new(""),
+				IsPrivate:   new(false),
+			},
+			expected: `{"description": "", "is_private": false}`,
+		},
+		{
+			name: "a name and an avatar",
+			update: models.ProjectUpdate{
+				Name:  new("Website"),
+				Links: &models.AvatarLinks{Avatar: models.Link{Href: "data:image/png;base64,AAAA"}},
+			},
+			expected: `{"name": "Website", "links": {"avatar": {"href": "data:image/png;base64,AAAA"}}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			encoded, err := json.Marshal(testCase.update)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expected, string(encoded), "json.Marshal of %+v", testCase.update)
+		})
+	}
+}

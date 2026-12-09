@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "name": [
+          "name-1 already has a repository with this name."
+        ]
+      },
+      "message": "name: name-1 already has a repository with this name."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

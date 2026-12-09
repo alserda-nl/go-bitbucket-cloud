@@ -1,0 +1,21 @@
+{
+  "enabled": true,
+  "repository": {
+    "full_name": "name-1/rr-pipes",
+    "links": {
+      "avatar": {
+        "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000001%7D?ts=default"
+      },
+      "html": {
+        "href": "https://bitbucket.org/name-1/rr-pipes"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-pipes"
+      }
+    },
+    "name": "rr-pipes",
+    "type": "repository",
+    "uuid": "{00000000-0000-4000-8000-000000000001}"
+  },
+  "type": "repository_pipelines_configuration"
+}
