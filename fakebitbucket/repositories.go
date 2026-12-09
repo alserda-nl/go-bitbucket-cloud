@@ -275,9 +275,9 @@ func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, rep
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository.repository, workspace))
 }
 
-// handleUpdateRepository changes the repository as Bitbucket's PUT does: only the fields the body has, and
-// a name of another models.RepositorySlug moves it there, unless nameTaken finds the name, its own
-// included. A project the workspace lacks answers 501: the fake has no recorded answer for it.
+// handleUpdateRepository changes the fields the body has, as Bitbucket's PUT does: a name of another slug moves
+// the repository there unless nameTaken finds the name, its own included, and a repository at a slug its name
+// does not make takes nothing else. A project the workspace lacks answers 501: the fake has no recorded answer.
 func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, stored *storedRepository) {
 	body, ok := decodeBody[models.RepositoryUpdate](w, r, "repository")
 	if !ok {
@@ -285,6 +285,12 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 	}
 
 	repository := stored.repository
+	moves := body.Name != nil && models.RepositorySlug(*body.Name) != repository.Slug
+	if !moves && models.RepositorySlug(repository.Name) != repository.Slug {
+		writeSample(w, repositoryNameTakenSample)
+		return
+	}
+
 	workspace, _ := s.findWorkspace(repository.Workspace.UUID)
 	if body.Project != nil {
 		project, found := s.projectFor(workspace, body.Project)
@@ -296,7 +302,7 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 		repository.Project = projectReferenceTo(project.project)
 	}
 
-	if body.Name != nil && models.RepositorySlug(*body.Name) != repository.Slug {
+	if moves {
 		if s.nameTaken(workspace, *body.Name) {
 			writeSample(w, repositoryNameTakenSample)
 			return
