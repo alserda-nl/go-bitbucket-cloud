@@ -187,16 +187,14 @@ type ProjectKey struct {
 }
 
 // RepositorySlug returns the slug Bitbucket makes from a repository's name, which a rename moves the
-// repository to: lower case, spaces as dashes, other signs left out, and at most 62 characters, cut at
-// the last dash within them. RepositorySlug("My Site & Docs!") is "my-site-docs".
+// repository to: lower case, a dash for every character but a-z, 0-9, _ and ., one where several meet and
+// none at the ends, at most 62 characters cut at the last dash within them. "My Site & Docs!" makes "my-site-docs".
 func RepositorySlug(name string) string {
 	var slug strings.Builder
 	dash := false
 
 	for _, r := range strings.ToLower(name) {
 		switch {
-		case r == ' ' || r == '-':
-			dash = slug.Len() > 0
 		case 'a' <= r && r <= 'z', '0' <= r && r <= '9', r == '_', r == '.':
 			if dash {
 				slug.WriteByte('-')
@@ -204,6 +202,8 @@ func RepositorySlug(name string) string {
 			}
 
 			slug.WriteRune(r)
+		default:
+			dash = slug.Len() > 0
 		}
 	}
 
