@@ -204,11 +204,13 @@ func TestRepositories_PipelinesAreNotFoundUntilSwitchedOnOrOff(t *testing.T) {
 
 	then.the_pipelines_setting_is_not_found()
 
+	// Switched on, the setting reads on.
 	when.pipelines_are_switched(true).
 		and().the_pipelines_setting_is_read()
 
 	then.pipelines_are_on(true)
 
+	// Switched off, it reads off.
 	when.pipelines_are_switched(false).
 		and().the_pipelines_setting_is_read()
 

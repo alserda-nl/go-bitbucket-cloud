@@ -392,9 +392,24 @@ func (s *repositoryStage) the_environments_are_the_hidden_defaults() *repository
 	}
 
 	s.assert.ElementsMatch([]environment{
-		{name: "Test", slug: "test", environmentType: models.DeploymentEnvironmentTypeTest, hidden: true},
-		{name: "Staging", slug: "staging", environmentType: models.DeploymentEnvironmentTypeStaging, hidden: true},
-		{name: "Production", slug: "production", environmentType: models.DeploymentEnvironmentTypeProduction, hidden: true},
+		{
+			name:            "Test",
+			slug:            "test",
+			environmentType: models.DeploymentEnvironmentTypeTest,
+			hidden:          true,
+		},
+		{
+			name:            "Staging",
+			slug:            "staging",
+			environmentType: models.DeploymentEnvironmentTypeStaging,
+			hidden:          true,
+		},
+		{
+			name:            "Production",
+			slug:            "production",
+			environmentType: models.DeploymentEnvironmentTypeProduction,
+			hidden:          true,
+		},
 	}, actual)
 	return s
 }
