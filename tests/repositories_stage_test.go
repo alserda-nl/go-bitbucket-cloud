@@ -269,6 +269,15 @@ func (s *repositoryStage) the_repository_is_in_the_project(key string) *reposito
 	return s
 }
 
+func (s *repositoryStage) git_clones_it_from_the_slug(slug string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.ElementsMatch([]models.CloneLink{
+		{Href: "https://bitbucket.org/" + s.workspace.Slug + "/" + slug + ".git", Name: "https"},
+		{Href: "git@bitbucket.org:" + s.workspace.Slug + "/" + slug + ".git", Name: "ssh"},
+	}, s.repository.Links.Clone)
+	return s
+}
+
 func (s *repositoryStage) the_repository_is_not_found() *repositoryStage {
 	s.assert.ErrorIs(s.err, client.ErrNotFound)
 	return s

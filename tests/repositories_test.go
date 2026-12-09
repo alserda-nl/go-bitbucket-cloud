@@ -11,7 +11,8 @@ func TestRepositories_ARepositoryIsCreatedInItsProjectReadAndDeleted(t *testing.
 		and().a_repository_is_created_in("website", "WEB").
 		and().the_repository_is_read("website")
 
-	then.the_repository_is_in_the_project("WEB")
+	then.the_repository_is_in_the_project("WEB").
+		and().git_clones_it_from_the_slug("website")
 
 	// Deleted, the repository is not found any more.
 	when.the_repository_is_deleted("website").
@@ -154,7 +155,8 @@ func TestRepositories_ANewNameMovesTheRepositoryToTheNamesSlug(t *testing.T) {
 		and().a_repository_is_created_in("website", "WEB").
 		and().the_repository_is_renamed("website", "My Site")
 
-	then.the_repository_kept_its_uuid_at_the_slug("my-site")
+	then.the_repository_kept_its_uuid_at_the_slug("my-site").
+		and().git_clones_it_from_the_slug("my-site")
 
 	// The old slug is not found any more.
 	when.the_repository_is_read("website")
