@@ -24,6 +24,8 @@ func TestAnswers(t *testing.T) {
 	workspace := seededWorkspace(fake, "acme")
 	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("ABC")))
 	fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("EMPTY")))
+	fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("OLD")))
+	seededRepository(fake, workspace, project, "renamable")
 	repository := seededRepository(fake, workspace, project, "website")
 	hidden := seededRepository(fake, workspace, project, "hidden")
 	fake.HideRepositoryVariables(hidden, 1)
@@ -168,6 +170,60 @@ func TestAnswers(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/deployments_config/environments/" + noEnvironment + "/variables",
 			body:   variable,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/OLD",
+			body:   `{"key": "RENAMED", "name": "Renamed"}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+			body:   `{"description": "changed"}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/renamable",
+			body:   `{"name": "Renamed Repository"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/own-slug",
+			body:   `{"scm": "git", "is_private": true, "project": {"key": "ABC"}, "name": "Own Name"}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/own-slug",
+			body:   `{"name": "Own Name", "description": "changed"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website-again",
+			body:   `{"scm": "git", "is_private": true, "project": {"key": "ABC"}, "name": "Website"}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website/pipelines_config"},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/pipelines_config",
+			body:   `{"enabled": true}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website/pipelines_config"},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website/override-settings"},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/override-settings",
+			body:   `{"branching_model": false}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website/environments"},
+		{
+			method: http.MethodPost,
+			path:   environmentPath + "/changes",
+			body:   `{"change": {"name": "renamed"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   environmentPath + "/changes",
+			body:   `{"change": {"environment_type": {"name": "Production"}}}`,
 		},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},

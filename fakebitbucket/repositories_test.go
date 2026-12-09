@@ -158,3 +158,147 @@ func TestServer_HidesAPrivateRepositoryFromAReaderWithoutACredential(t *testing.
 
 	assert.Equal(t, http.StatusNotFound, answer.status)
 }
+
+func TestServer_RefusesAnEnvironmentChangeOfAnythingButTheNameAndTheRestrictions(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
+	changes := "/2.0/repositories/acme/website/environments/" + url.PathEscape(environment.UUID) + "/changes"
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "a type",
+			body: `{"change": {"environment_type": {"name": "Production"}}}`,
+		},
+		{
+			name: "a rank",
+			body: `{"change": {"rank": 7}}`,
+		},
+		{
+			name: "an empty change",
+			body: `{"change": {}}`,
+		},
+		{
+			name: "no change at all",
+			body: `{}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, http.MethodPost, changes, testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+			assert.Equal(t, "deploy-service.environment.change-not-supported", answer.body["key"])
+		})
+	}
+}
+
+func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("DOCS")))
+	repository := seededRepository(fake, workspace, project, "website")
+	review := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("review")))
+	fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("staging")))
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{
+			name:   "a project update at a key the workspace does not have, which Bitbucket creates",
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/NEW",
+			body:   `{"name": "New"}`,
+		},
+		{
+			name:   "a project's new key another project has",
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/WEB",
+			body:   `{"key": "DOCS"}`,
+		},
+		{
+			name:   "a repository moved to a project the workspace does not have",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+			body:   `{"project": {"key": "NOSUCHPROJECT"}}`,
+		},
+		{
+			name:   "a change of an environment the repository does not have",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/%7B11111111-2222-4333-8444-555555555555%7D/changes",
+			body:   `{"change": {"name": "other"}}`,
+		},
+		{
+			name:   "an environment's new name whose slug another environment has",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(review.UUID) + "/changes",
+			body:   `{"change": {"name": "Staging"}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
+
+			assert.Equal(t, http.StatusNotImplemented, answer.status)
+		})
+	}
+}
+
+func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{
+			name:   "a project's update",
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/WEB",
+		},
+		{
+			name:   "a repository's update",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+		},
+		{
+			name:   "a pipelines setting",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/pipelines_config",
+		},
+		{
+			name:   "override settings",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/override-settings",
+		},
+		{
+			name:   "an environment's change",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(environment.UUID) + "/changes",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, testCase.method, testCase.path, "not JSON")
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+		})
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -231,14 +232,20 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, wor
 	project.Description = body.Description
 	s.storeProject(project)
 
-	answer := struct {
+	writeJSON(w, http.StatusCreated, writtenProjectAnswer(project, workspace))
+}
+
+// writtenProjectAnswer is a project as its create and its update answer it: projectAnswer's form, but
+// with the links of writtenProjectLinks.
+func writtenProjectAnswer(project models.Project, workspace models.Workspace) any {
+	return struct {
 		models.Project
-		Links     createdProjectLinks `json:"links"`
+		Links     writtenProjectLinks `json:"links"`
 		Owner     teamReference       `json:"owner"`
 		Workspace workspaceReference  `json:"workspace"`
 	}{
 		Project: project,
-		Links: createdProjectLinks{
+		Links: writtenProjectLinks{
 			Avatar: project.Links.Avatar,
 			HTML:   project.Links.HTML,
 			Self:   project.Links.Self,
@@ -246,12 +253,10 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, wor
 		Owner:     teamReferenceTo(ownerOf(workspace, project.Owner.Username)),
 		Workspace: workspaceReferenceTo(workspace),
 	}
-
-	writeJSON(w, http.StatusCreated, answer)
 }
 
-// createdProjectLinks are a new project's links as its create answers them.
-type createdProjectLinks struct {
+// writtenProjectLinks are a project's links as its create and its update answer them.
+type writtenProjectLinks struct {
 	// Avatar is the address of the project's picture.
 	Avatar models.Link `json:"avatar"`
 	// HTML is the project's page on bitbucket.org.
@@ -260,6 +265,62 @@ type createdProjectLinks struct {
 	Repositories struct{} `json:"repositories"`
 	// Self is the project's address in the API.
 	Self models.Link `json:"self"`
+}
+
+// handleUpdateProject changes the project the path names as Bitbucket's PUT does: only the fields the
+// body has, and a new key moves the project, its repositories following it. Bitbucket's PUT creates a
+// project at a key the workspace does not have, and the fake has no recorded answer for a taken key, so
+// both answer 501.
+func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	key := r.PathValue("project_key")
+	stored, found := s.projects[workspace.UUID][key]
+	if !found {
+		handleNoRoute(w, r)
+		return
+	}
+
+	var body models.ProjectUpdate
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the project: %v", err))
+		return
+	}
+
+	project := stored.project
+	if body.Key != nil && *body.Key != key {
+		if _, taken := s.projects[workspace.UUID][*body.Key]; taken {
+			handleNoRoute(w, r)
+			return
+		}
+
+		delete(s.projects[workspace.UUID], key)
+		s.projects[workspace.UUID][*body.Key] = stored
+		project.Key = *body.Key
+		project.Links = projectLinks(workspace.Slug, project.Key)
+	}
+
+	project.Name = valueOr(body.Name, project.Name)
+	project.Description = valueOr(body.Description, project.Description)
+	project.IsPrivate = valueOr(body.IsPrivate, project.IsPrivate)
+	project.UpdatedOn = time.Now().UTC()
+	stored.project = project
+
+	for _, repository := range s.repositories[workspace.UUID] {
+		if repository.repository.Project.UUID == project.UUID {
+			repository.repository.Project = projectReferenceTo(project)
+		}
+	}
+
+	writeJSON(w, http.StatusOK, writtenProjectAnswer(project, workspace))
+}
+
+// valueOr returns what value points to, or fallback when it is nil: an update's field or the value it
+// keeps.
+func valueOr[T any](value *T, fallback T) T {
+	if value == nil {
+		return fallback
+	}
+
+	return *value
 }
 
 // handleDeleteProject deletes the project the path names, and refuses one that holds a repository.
