@@ -14,11 +14,17 @@ type repositoryStage struct {
 
 	client *client.Client
 
-	repository  *models.Repository
-	environment *models.DeploymentEnvironment
-	webhooks    []models.WebhookSubscription
-	runners     []models.PipelineRunner
-	err         error
+	project          *models.Project
+	projectUUID      models.UUID
+	repository       *models.Repository
+	repositoryUUID   models.UUID
+	environment      *models.DeploymentEnvironment
+	environments     []models.DeploymentEnvironment
+	pipelines        *models.PipelinesConfig
+	overrideSettings *models.OverrideSettings
+	webhooks         []models.WebhookSubscription
+	runners          []models.PipelineRunner
+	err              error
 }
 
 func newRepositoryStage(t *testing.T) (*repositoryStage, *repositoryStage, *repositoryStage) {
@@ -52,12 +58,42 @@ func (s *repositoryStage) n_runners(count int) *repositoryStage {
 }
 
 func (s *repositoryStage) a_project_is_created(key string) *repositoryStage {
-	_, err := s.client.Projects.Create(s.t.Context(), s.workspace.Slug, models.ProjectRequest{
-		Key:       key,
-		Name:      key,
-		IsPrivate: true,
+	return s.a_project_with_a_description_is_created(key, "")
+}
+
+func (s *repositoryStage) a_project_with_a_description_is_created(key, description string) *repositoryStage {
+	s.project, s.err = s.client.Projects.Create(s.t.Context(), s.workspace.Slug, models.ProjectRequest{
+		Key:         key,
+		Name:        key,
+		Description: description,
+		IsPrivate:   true,
 	})
-	s.require.NoError(err)
+	s.require.NoError(s.err)
+
+	s.projectUUID = s.project.UUID
+	return s
+}
+
+func (s *repositoryStage) the_project_key_is_changed(from, to string) *repositoryStage {
+	s.project, s.err = s.client.Projects.Update(s.t.Context(), s.workspace.Slug, from, models.ProjectUpdate{Key: new(to)})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_project_is_renamed(key, name string) *repositoryStage {
+	s.project, s.err = s.client.Projects.Update(s.t.Context(), s.workspace.Slug, key, models.ProjectUpdate{Name: new(name)})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_project_description_is_cleared(key string) *repositoryStage {
+	s.project, s.err = s.client.Projects.Update(s.t.Context(), s.workspace.Slug, key, models.ProjectUpdate{Description: new("")})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_project_is_read(key string) *repositoryStage {
+	s.project, s.err = s.client.Projects.Get(s.t.Context(), s.workspace.Slug, key)
 	return s
 }
 
@@ -67,6 +103,57 @@ func (s *repositoryStage) a_repository_is_created_in(slug, projectKey string) *r
 		IsPrivate: true,
 		Project:   &models.ProjectKey{Key: projectKey},
 	})
+	s.require.NoError(s.err)
+
+	s.repositoryUUID = s.repository.UUID
+	return s
+}
+
+func (s *repositoryStage) a_repository_named_is_created_in(slug, name, projectKey string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Create(s.t.Context(), s.workspace.Slug, slug, models.RepositoryRequest{
+		SCM:       "git",
+		IsPrivate: true,
+		Project:   &models.ProjectKey{Key: projectKey},
+		Name:      name,
+	})
+	return s
+}
+
+func (s *repositoryStage) the_repository_is_renamed(slug, name string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{Name: new(name)})
+	return s
+}
+
+func (s *repositoryStage) the_repository_is_moved_to_the_project(slug, projectKey string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{Project: &models.ProjectKey{Key: projectKey}})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_repository_description_is_changed(slug, description string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{Description: new(description)})
+	return s
+}
+
+func (s *repositoryStage) pipelines_are_switched(on bool) *repositoryStage {
+	s.pipelines, s.err = s.client.Pipelines.UpdateConfig(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.PipelinesConfigRequest{Enabled: on})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_pipelines_setting_is_read() *repositoryStage {
+	s.pipelines, s.err = s.client.Pipelines.GetConfig(s.t.Context(), s.workspace.Slug, s.repository.Slug)
+	return s
+}
+
+func (s *repositoryStage) the_repository_stops_following_its_projects_branching_model() *repositoryStage {
+	s.err = s.client.Repositories.UpdateOverrideSettings(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.OverrideSettingsRequest{BranchingModel: new(false)})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_override_settings_are_read() *repositoryStage {
+	s.overrideSettings, s.err = s.client.Repositories.GetOverrideSettings(s.t.Context(), s.workspace.Slug, s.repository.Slug)
 	s.require.NoError(s.err)
 	return s
 }
@@ -118,6 +205,34 @@ func (s *repositoryStage) the_environment_is_read() *repositoryStage {
 	// A failed read answers nil; keep the UUID for the steps after it.
 	if s.environment == nil {
 		s.environment = &models.DeploymentEnvironment{UUID: uuid}
+	}
+
+	return s
+}
+
+func (s *repositoryStage) the_environment_is_renamed(name string) *repositoryStage {
+	s.err = s.client.Deployments.UpdateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.environment.UUID, models.DeploymentEnvironmentChange{Name: new(name)})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) only_admins_may_deploy_to_the_environment() *repositoryStage {
+	s.err = s.client.Deployments.UpdateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.environment.UUID, models.DeploymentEnvironmentChange{
+		Restrictions: &models.DeploymentEnvironmentRestrictionsChange{AdminOnly: true},
+	})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_environments_are_listed() *repositoryStage {
+	s.environments, s.err = s.client.Deployments.ListEnvironments(s.t.Context(), s.workspace.Slug, s.repository.Slug)
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) every_listed_environment_is_deleted() *repositoryStage {
+	for _, environment := range s.environments {
+		s.require.NoError(s.client.Deployments.DeleteEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, environment.UUID))
 	}
 
 	return s
@@ -185,5 +300,97 @@ func (s *repositoryStage) the_webhooks_list_took_n_requests(count int) *reposito
 
 func (s *repositoryStage) the_runners_list_took_n_requests(count int) *repositoryStage {
 	s.checkRequestCount("/2.0/workspaces/acme/pipelines-config/runners", count)
+	return s
+}
+
+func (s *repositoryStage) the_project_kept_its_uuid_under_the_key(key string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(key, s.project.Key)
+	s.assert.Equal(s.projectUUID, s.project.UUID)
+	return s
+}
+
+func (s *repositoryStage) the_project_is_not_found() *repositoryStage {
+	s.assert.ErrorIs(s.err, client.ErrNotFound)
+	return s
+}
+
+func (s *repositoryStage) the_project_has_the_name_and_description(name, description string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(name, s.project.Name)
+	s.assert.Equal(description, s.project.Description)
+	return s
+}
+
+func (s *repositoryStage) the_repository_kept_its_uuid_at_the_slug(slug string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(slug, s.repository.Slug)
+	s.assert.Equal(s.repositoryUUID, s.repository.UUID)
+
+	read, err := s.client.Repositories.Get(s.t.Context(), s.workspace.Slug, slug)
+	s.require.NoError(err)
+	s.assert.Equal(s.repositoryUUID, read.UUID)
+	return s
+}
+
+func (s *repositoryStage) the_repository_has_the_description(description string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(description, s.repository.Description)
+	return s
+}
+
+func (s *repositoryStage) the_pipelines_setting_is_not_found() *repositoryStage {
+	s.assert.ErrorIs(s.err, client.ErrNotFound)
+	return s
+}
+
+func (s *repositoryStage) pipelines_are_on(on bool) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(on, s.pipelines.Enabled)
+	s.assert.Equal(s.repositoryUUID, s.pipelines.Repository.UUID)
+	return s
+}
+
+func (s *repositoryStage) the_repository_follows_only_its_projects_default_merge_strategy() *repositoryStage {
+	s.assert.Equal(models.OverrideSettings{DefaultMergeStrategy: true}, *s.overrideSettings)
+	return s
+}
+
+func (s *repositoryStage) the_environments_are_the_hidden_defaults() *repositoryStage {
+	type environment struct {
+		name, slug, environmentType string
+		hidden                      bool
+	}
+
+	actual := make([]environment, 0, len(s.environments))
+	for _, e := range s.environments {
+		actual = append(actual, environment{
+			name:            e.Name,
+			slug:            e.Slug,
+			environmentType: e.EnvironmentType.Name,
+			hidden:          e.Hidden,
+		})
+	}
+
+	s.assert.ElementsMatch([]environment{
+		{name: "Test", slug: "test", environmentType: models.DeploymentEnvironmentTypeTest, hidden: true},
+		{name: "Staging", slug: "staging", environmentType: models.DeploymentEnvironmentTypeStaging, hidden: true},
+		{name: "Production", slug: "production", environmentType: models.DeploymentEnvironmentTypeProduction, hidden: true},
+	}, actual)
+	return s
+}
+
+func (s *repositoryStage) the_environments_are_named(names ...string) *repositoryStage {
+	actual := make([]string, 0, len(s.environments))
+	for _, e := range s.environments {
+		actual = append(actual, e.Name)
+	}
+
+	s.assert.ElementsMatch(names, actual)
+	return s
+}
+
+func (s *repositoryStage) the_environment_is_for_admins_only() *repositoryStage {
+	s.assert.True(s.environment.Restrictions.AdminOnly)
 	return s
 }

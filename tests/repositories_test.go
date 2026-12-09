@@ -104,3 +104,198 @@ func TestWorkspaces_TheWebhooksAndRunnersListsAskForTheirLargestPages(t *testing
 		and().the_webhooks_list_took_n_requests(2).
 		and().the_runners_list_took_n_requests(2)
 }
+
+func TestProjects_ANewKeyRenamesTheProjectAndItsRepositoryFollows(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_project_key_is_changed("WEB", "SITE")
+
+	then.the_project_kept_its_uuid_under_the_key("SITE")
+
+	// The old key is not found any more.
+	when.the_project_is_read("WEB")
+
+	then.the_project_is_not_found()
+
+	// The repository is in the project under its new key.
+	when.the_repository_is_read("website")
+
+	then.the_repository_is_in_the_project("SITE")
+}
+
+func TestProjects_AnUpdateChangesOnlyWhatItSends(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_with_a_description_is_created("WEB", "The website's repositories").
+		and().the_project_is_renamed("WEB", "Website").
+		and().the_project_is_read("WEB")
+
+	then.the_project_has_the_name_and_description("Website", "The website's repositories")
+
+	// An empty description is sent, and clears the description.
+	when.the_project_description_is_cleared("WEB").
+		and().the_project_is_read("WEB")
+
+	then.the_project_has_the_name_and_description("Website", "")
+}
+
+func TestRepositories_ANewNameMovesTheRepositoryToTheNamesSlug(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_repository_is_renamed("website", "My Site")
+
+	then.the_repository_kept_its_uuid_at_the_slug("my-site")
+
+	// The old slug is not found any more.
+	when.the_repository_is_read("website")
+
+	then.the_repository_is_not_found()
+}
+
+func TestRepositories_TheUnchangedNameOfARepositoryAtAnotherSlugIsRefused(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_named_is_created_in("website", "My Site", "WEB").
+		and().the_repository_is_renamed("website", "My Site")
+
+	then.the_call_is_refused_with(400)
+
+	// The same update without the name goes through.
+	when.the_repository_description_is_changed("website", "The website")
+
+	then.the_repository_has_the_description("The website")
+}
+
+func TestRepositories_ANameAnotherRepositoryMakesTheSameSlugFromIsRefused(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("web-site", "WEB").
+		and().a_repository_named_is_created_in("website", "Web Site", "WEB")
+
+	then.the_call_is_refused_with(400)
+}
+
+func TestRepositories_PipelinesAreNotFoundUntilSwitchedOnOrOff(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_pipelines_setting_is_read()
+
+	then.the_pipelines_setting_is_not_found()
+
+	when.pipelines_are_switched(true).
+		and().the_pipelines_setting_is_read()
+
+	then.pipelines_are_on(true)
+
+	when.pipelines_are_switched(false).
+		and().the_pipelines_setting_is_read()
+
+	then.pipelines_are_on(false)
+}
+
+func TestRepositories_AnOverrideSettingChangesAlone(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_repository_stops_following_its_projects_branching_model().
+		and().the_override_settings_are_read()
+
+	then.the_repository_follows_only_its_projects_default_merge_strategy()
+}
+
+func TestEnvironments_SwitchingPipelinesOnMakesTheHiddenDefaults(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().pipelines_are_switched(true).
+		and().the_environments_are_listed()
+
+	then.the_environments_are_the_hidden_defaults()
+}
+
+func TestEnvironments_ARepositoryWithAnEnvironmentGetsNoDefaults(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().an_environment_is_created("acceptance").
+		and().pipelines_are_switched(true).
+		and().the_environments_are_listed()
+
+	then.the_environments_are_named("acceptance")
+}
+
+func TestEnvironments_ARenameKeepsTheRestrictions(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().an_environment_is_created("acceptance").
+		and().only_admins_may_deploy_to_the_environment().
+		and().the_environment_is_renamed("acc").
+		and().the_environment_is_read()
+
+	then.the_environment_has_the_slug("acc").
+		and().the_environment_is_for_admins_only()
+}
+
+func TestEnvironments_TheDefaultsComeOnlyWithTheFirstSwitchOn(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().pipelines_are_switched(true).
+		and().the_environments_are_listed().
+		and().every_listed_environment_is_deleted().
+		and().pipelines_are_switched(false).
+		and().pipelines_are_switched(true).
+		and().the_environments_are_listed()
+
+	then.the_environments_are_named()
+}
+
+func TestRepositories_AProjectKeyMovesTheRepository(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_project_is_created("DOCS").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_repository_is_moved_to_the_project("website", "DOCS").
+		and().the_repository_is_read("website")
+
+	then.the_repository_is_in_the_project("DOCS")
+}
