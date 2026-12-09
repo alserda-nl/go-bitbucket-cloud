@@ -249,9 +249,9 @@ func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			if actual := models.RepositorySlug(testCase.repository); actual != testCase.expectedSlug {
-				t.Errorf("RepositorySlug(%q): want %q, got %q", testCase.repository, testCase.expectedSlug, actual)
-			}
+			actual := models.RepositorySlug(testCase.repository)
+
+			assert.Equal(t, testCase.expectedSlug, actual, "RepositorySlug(%q)", testCase.repository)
 		})
 	}
 }
