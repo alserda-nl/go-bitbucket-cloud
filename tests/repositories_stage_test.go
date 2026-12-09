@@ -199,6 +199,16 @@ func (s *repositoryStage) an_environment_is_created(name string) *repositoryStag
 	return s
 }
 
+func (s *repositoryStage) an_environment_only_admins_may_deploy_to_is_created(name string) *repositoryStage {
+	s.environment, s.err = s.client.Deployments.CreateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.DeploymentEnvironmentRequest{
+		Name:            name,
+		EnvironmentType: models.DeploymentEnvironmentTypeName{Name: models.DeploymentEnvironmentTypeProduction},
+		Restrictions:    &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: true},
+	})
+	s.require.NoError(s.err)
+	return s
+}
+
 func (s *repositoryStage) the_environment_is_read() *repositoryStage {
 	uuid := s.environment.UUID
 	s.environment, s.err = s.client.Deployments.GetEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, uuid)
@@ -218,7 +228,7 @@ func (s *repositoryStage) the_environment_is_renamed(name string) *repositorySta
 
 func (s *repositoryStage) only_admins_may_deploy_to_the_environment() *repositoryStage {
 	s.err = s.client.Deployments.UpdateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.environment.UUID, models.DeploymentEnvironmentChange{
-		Restrictions: &models.DeploymentEnvironmentRestrictionsChange{AdminOnly: true},
+		Restrictions: &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: true},
 	})
 	s.require.NoError(s.err)
 	return s

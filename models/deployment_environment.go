@@ -1,5 +1,7 @@
 package models
 
+import "strings"
+
 // The names of the three types of deployment environment, in rank order.
 const (
 	DeploymentEnvironmentTypeTest       = "Test"
@@ -77,6 +79,8 @@ type DeploymentEnvironmentRequest struct {
 	Name string `json:"name"`
 	// EnvironmentType is the environment's type, which a create requires.
 	EnvironmentType DeploymentEnvironmentTypeName `json:"environment_type"`
+	// Restrictions says who may deploy to the environment; nil lets every member deploy.
+	Restrictions *DeploymentEnvironmentRestrictionsRequest `json:"restrictions,omitempty"`
 }
 
 // DeploymentEnvironmentTypeName names an environment's type, as a create takes it.
@@ -92,11 +96,17 @@ type DeploymentEnvironmentChange struct {
 	// Name renames the environment, which moves its slug to the new name's.
 	Name *string `json:"name,omitempty"`
 	// Restrictions says who may deploy to the environment.
-	Restrictions *DeploymentEnvironmentRestrictionsChange `json:"restrictions,omitempty"`
+	Restrictions *DeploymentEnvironmentRestrictionsRequest `json:"restrictions,omitempty"`
 }
 
-// DeploymentEnvironmentRestrictionsChange is the restrictions an environment's change sends.
-type DeploymentEnvironmentRestrictionsChange struct {
+// DeploymentEnvironmentRestrictionsRequest is the restrictions an environment's create or change sends.
+type DeploymentEnvironmentRestrictionsRequest struct {
 	// AdminOnly lets only the repository's administrators deploy to the environment.
 	AdminOnly bool `json:"admin_only"`
+}
+
+// DeploymentEnvironmentSlug returns the slug Bitbucket makes from an environment's name: lower case,
+// each space a dash. DeploymentEnvironmentSlug("My Review App") is "my-review-app".
+func DeploymentEnvironmentSlug(name string) string {
+	return strings.ReplaceAll(strings.ToLower(name), " ", "-")
 }

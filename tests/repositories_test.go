@@ -269,6 +269,20 @@ func TestEnvironments_ARenameKeepsTheRestrictions(t *testing.T) {
 		and().the_environment_is_for_admins_only()
 }
 
+func TestEnvironments_ACreateSetsTheRestrictions(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().an_environment_only_admins_may_deploy_to_is_created("production").
+		and().the_environment_is_read()
+
+	then.the_environment_has_the_slug("production").
+		and().the_environment_is_for_admins_only()
+}
+
 func TestEnvironments_TheDefaultsComeOnlyWithTheFirstSwitchOn(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 

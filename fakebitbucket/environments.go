@@ -75,7 +75,7 @@ func NewEnvironment(opts ...EnvironmentOption) models.DeploymentEnvironment {
 		opt(&environment)
 	}
 
-	environment.Slug = environmentSlug(environment.Name)
+	environment.Slug = models.DeploymentEnvironmentSlug(environment.Name)
 	environment.Category.Name = capitalised(environment.Name)
 	environment.EnvironmentType.Rank = environmentRanks[environment.EnvironmentType.Name]
 
@@ -118,13 +118,17 @@ func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	slug := environmentSlug(body.Name)
+	slug := models.DeploymentEnvironmentSlug(body.Name)
 	if slices.ContainsFunc(repository.environments, func(e models.DeploymentEnvironment) bool { return e.Slug == slug }) {
 		writeSample(w, environmentExistsSample)
 		return
 	}
 
 	environment := NewEnvironment(Environment.WithName(body.Name), Environment.WithType(body.EnvironmentType.Name))
+	if body.Restrictions != nil {
+		environment.Restrictions.AdminOnly = body.Restrictions.AdminOnly
+	}
+
 	repository.environments = append(repository.environments, environment)
 
 	writeJSON(w, http.StatusCreated, environment)
@@ -195,7 +199,7 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 
 	environment := &repository.environments[index]
 	if change.Name != nil {
-		slug := environmentSlug(*change.Name)
+		slug := models.DeploymentEnvironmentSlug(*change.Name)
 		taken := slices.ContainsFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
 			return e.Slug == slug && e.UUID != environment.UUID
 		})
@@ -234,12 +238,6 @@ func hiddenDefaults() []models.DeploymentEnvironment {
 	}
 
 	return defaults
-}
-
-// environmentSlug is the slug Bitbucket makes from an environment's name: lowercase, with each space a
-// hyphen, so "My Review App" is my-review-app and "Production " is production-.
-func environmentSlug(name string) string {
-	return strings.ReplaceAll(strings.ToLower(name), " ", "-")
 }
 
 // capitalised returns name with its first letter in capitals, as Bitbucket names a category.
