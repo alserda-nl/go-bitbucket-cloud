@@ -3,6 +3,7 @@ package fakebitbucket
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -65,6 +66,18 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	answer.Error.Message = message
 
 	writeJSON(w, status, answer)
+}
+
+// decodeBody reads a request's JSON body, and answers 400 itself for one it cannot read as a T, which
+// the fake has no recorded answer for; what names the body in that answer.
+func decodeBody[T any](w http.ResponseWriter, r *http.Request, what string) (T, bool) {
+	var body T
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the %s: %v", what, err))
+		return body, false
+	}
+
+	return body, true
 }
 
 // writePage answers the page of items a request's page and pagelen ask for, defaultPageSize items

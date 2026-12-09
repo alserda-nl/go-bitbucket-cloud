@@ -2,7 +2,6 @@ package fakebitbucket
 
 import (
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -355,7 +354,7 @@ func (s *Server) serveVariables(w http.ResponseWriter, r *http.Request, parent *
 		return
 	}
 
-	fields, ok := decodeFields(w, r)
+	fields, ok := decodeBody[variableFields](w, r, "variable")
 	if !ok {
 		return
 	}
@@ -404,7 +403,7 @@ func serveVariable(w http.ResponseWriter, r *http.Request, parent *variables, ki
 // updateVariable changes what an update sends and keeps what it leaves out. The fake empties a
 // secured variable that an update makes plain without a value.
 func updateVariable(w http.ResponseWriter, r *http.Request, parent *variables, current *storedVariable, kind variableKind) {
-	fields, ok := decodeFields(w, r)
+	fields, ok := decodeBody[variableFields](w, r, "variable")
 	if !ok {
 		return
 	}
@@ -444,18 +443,6 @@ type variableFields struct {
 	Value *string `json:"value"`
 	// Secured is secured as sent.
 	Secured *bool `json:"secured"`
-}
-
-// decodeFields reads a variable's create or update, and answers 400 itself for a body that is not
-// a JSON object of those fields, which the fake has no recorded answer for.
-func decodeFields(w http.ResponseWriter, r *http.Request) (variableFields, bool) {
-	var fields variableFields
-	if err := json.NewDecoder(r.Body).Decode(&fields); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the variable: %v", err))
-		return variableFields{}, false
-	}
-
-	return fields, true
 }
 
 // answer returns variable in the form its kind answers it, without the value while it is secured.

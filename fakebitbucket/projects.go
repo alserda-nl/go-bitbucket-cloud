@@ -3,7 +3,6 @@ package fakebitbucket
 import (
 	"cmp"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -213,9 +212,8 @@ var projectNotEmptySample []byte
 
 // handleCreateProject creates a project in the workspace the path names; a key it has is refused.
 func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
-	var body models.ProjectRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the project: %v", err))
+	body, ok := decodeBody[models.ProjectRequest](w, r, "project")
+	if !ok {
 		return
 	}
 	if body.Key == "" || body.Name == "" {
@@ -278,9 +276,8 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, wor
 		return
 	}
 
-	var body models.ProjectUpdate
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the project: %v", err))
+	body, ok := decodeBody[models.ProjectUpdate](w, r, "project")
+	if !ok {
 		return
 	}
 
