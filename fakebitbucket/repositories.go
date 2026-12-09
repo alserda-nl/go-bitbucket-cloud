@@ -27,6 +27,8 @@ var (
 	repositoryExistsSample []byte
 	//go:embed samples/errors/repository-public-in-private-project.json
 	repositoryPublicInPrivateProjectSample []byte
+	//go:embed samples/errors/repository-name-taken.json
+	repositoryNameTakenSample []byte
 )
 
 // RepositoryOption changes a repository NewRepository makes.
@@ -93,6 +95,11 @@ type storedRepository struct {
 	environments []models.DeploymentEnvironment
 	// hiddenVariableRequests counts the requests to its variables that still answer 404.
 	hiddenVariableRequests int
+	// pipelines says whether its pipelines run; nil until they were switched on or off once.
+	pipelines *bool
+	// pipelinesWereOn is true once its pipelines were switched on, which brings the hidden default
+	// environments only the first time.
+	pipelinesWereOn bool
 }
 
 // deploymentVariablesOf returns an environment's variables, made on first use; the lock is held.
@@ -198,7 +205,7 @@ func (s *Server) repositoryRoute(missing []byte, handle func(http.ResponseWriter
 
 // handleCreateRepository creates the repository the path names, in the project the body names or else
 // in the workspace's oldest, and answers 200, as Bitbucket does where its specification says 201. A
-// repository the body leaves public is refused in a private project.
+// repository the body leaves public is refused in a private project, and so is a name nameTaken finds.
 func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	slug := r.PathValue("repo_slug")
 	if _, found := s.repositories[workspace.UUID][slug]; found {
@@ -206,15 +213,13 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	var body struct {
-		IsPrivate bool               `json:"is_private"`
-		Project   *models.ProjectKey `json:"project"`
-	}
+	var body models.RepositoryRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the repository: %v", err))
 		return
 	}
 
+	name := cmp.Or(body.Name, slug)
 	project, found := s.projectFor(workspace, body.Project)
 	switch {
 	case !found:
@@ -223,6 +228,9 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 	case project.project.IsPrivate && !body.IsPrivate:
 		writeSample(w, repositoryPublicInPrivateProjectSample)
 		return
+	case s.nameTaken(workspace, name):
+		writeSample(w, repositoryNameTakenSample)
+		return
 	}
 
 	repository := NewRepository(
@@ -230,6 +238,11 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 		Repository.WithWorkspace(workspace),
 		Repository.WithProject(project.project),
 	)
+	repository.Name = name
+	repository.Description = body.Description
+	repository.Website = body.Website
+	repository.Language = body.Language
+	repository.ForkPolicy = cmp.Or(body.ForkPolicy, repository.ForkPolicy)
 	repository.IsPrivate = body.IsPrivate
 	repository.CreatedOn = time.Now().UTC()
 	repository.UpdatedOn = repository.CreatedOn
@@ -262,6 +275,68 @@ func (s *Server) projectFor(workspace models.Workspace, named *models.ProjectKey
 func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, repository *storedRepository) {
 	workspace, _ := s.findWorkspace(repository.repository.Workspace.UUID)
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository.repository, workspace))
+}
+
+// handleUpdateRepository changes the repository the path names as Bitbucket's PUT does: only the fields
+// the body has, and a name from which models.RepositorySlug makes another slug moves the repository
+// there, unless nameTaken finds the name, the repository's own included. A project the workspace does
+// not have answers 501, as the fake has no recorded answer for it.
+func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, stored *storedRepository) {
+	var body models.RepositoryUpdate
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the repository: %v", err))
+		return
+	}
+
+	repository := stored.repository
+	workspace, _ := s.findWorkspace(repository.Workspace.UUID)
+	if body.Project != nil {
+		project, found := s.projectFor(workspace, body.Project)
+		if !found {
+			handleNoRoute(w, r)
+			return
+		}
+
+		repository.Project = projectReferenceTo(project.project)
+	}
+
+	if body.Name != nil && models.RepositorySlug(*body.Name) != repository.Slug {
+		if s.nameTaken(workspace, *body.Name) {
+			writeSample(w, repositoryNameTakenSample)
+			return
+		}
+
+		delete(s.repositories[workspace.UUID], repository.Slug)
+		repository.Slug = models.RepositorySlug(*body.Name)
+		repository.FullName = fmt.Sprintf("%s/%s", workspace.Slug, repository.Slug)
+		repository.Links = repositoryLinks(workspace.Slug, repository.Slug, repository.UUID)
+		s.repositories[workspace.UUID][repository.Slug] = stored
+	}
+
+	repository.Name = valueOr(body.Name, repository.Name)
+	repository.Description = valueOr(body.Description, repository.Description)
+	repository.Website = valueOr(body.Website, repository.Website)
+	repository.Language = valueOr(body.Language, repository.Language)
+	repository.IsPrivate = valueOr(body.IsPrivate, repository.IsPrivate)
+	repository.ForkPolicy = valueOr(body.ForkPolicy, repository.ForkPolicy)
+	repository.UpdatedOn = time.Now().UTC()
+	stored.repository = repository
+
+	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
+}
+
+// nameTaken reports whether a repository of the workspace has the slug models.RepositorySlug makes from
+// name, or a name it makes the same slug from, which Bitbucket refuses in a create and a rename; s.mu
+// is held.
+func (s *Server) nameTaken(workspace models.Workspace, name string) bool {
+	slug := models.RepositorySlug(name)
+	for _, stored := range s.repositories[workspace.UUID] {
+		if stored.repository.Slug == slug || models.RepositorySlug(stored.repository.Name) == slug {
+			return true
+		}
+	}
+
+	return false
 }
 
 // handleDeleteRepository deletes the repository the path names, with its variables and environments.
@@ -352,5 +427,35 @@ func repositoryLinks(workspaceSlug, slug string, uuid models.UUID) models.Reposi
 		Source:       link("src"),
 		Tags:         link("refs/tags"),
 		Watchers:     link("watchers"),
+	}
+}
+
+// repositoryReference is the short form of a repository that Bitbucket embeds in another object, such
+// as its pipelines setting.
+type repositoryReference struct {
+	// FullName is the workspace's slug and the repository's slug.
+	FullName string `json:"full_name"`
+	// Links are the repository's picture, page and address in the API.
+	Links referenceLinks `json:"links"`
+	// Name is the repository's name.
+	Name string `json:"name"`
+	// Type is "repository".
+	Type string `json:"type"`
+	// UUID is the repository's UUID.
+	UUID models.UUID `json:"uuid"`
+}
+
+// repositoryReferenceTo returns repository in the short form another object embeds.
+func repositoryReferenceTo(repository models.Repository) repositoryReference {
+	return repositoryReference{
+		FullName: repository.FullName,
+		Links: referenceLinks{
+			Avatar: repository.Links.Avatar,
+			HTML:   repository.Links.HTML,
+			Self:   repository.Links.Self,
+		},
+		Name: repository.Name,
+		Type: "repository",
+		UUID: repository.UUID,
 	}
 }

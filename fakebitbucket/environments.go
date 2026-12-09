@@ -1,6 +1,7 @@
 package fakebitbucket
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -24,6 +25,18 @@ var (
 	environmentNotFoundSample []byte
 	//go:embed samples/errors/environment-exists.json
 	environmentExistsSample []byte
+	//go:embed samples/errors/environment-change-not-supported.json
+	environmentChangeNotSupportedSample []byte
+)
+
+// The page sizes of the environments list.
+const (
+	// environmentsDefaultPage is the list's page size when none is asked: the ten environments a
+	// repository holds at most.
+	environmentsDefaultPage = 10
+	// environmentsLargestPage is the largest page size the fake's environments list takes; Bitbucket's
+	// takes it too.
+	environmentsLargestPage = 100
 )
 
 // environmentRanks are the ranks Bitbucket gives the three environment types.
@@ -139,6 +152,88 @@ func (s *Server) handleEnvironment(w http.ResponseWriter, r *http.Request, repos
 	}
 
 	writeJSON(w, http.StatusOK, repository.environments[index])
+}
+
+// handleListEnvironments lists the repository's environments, the hidden ones included, oldest first.
+func (s *Server) handleListEnvironments(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	items := make([]any, 0, len(repository.environments))
+	for _, environment := range repository.environments {
+		items = append(items, environment)
+	}
+
+	writePage(w, r, items, environmentsDefaultPage, environmentsLargestPage)
+}
+
+// handleChangeEnvironment changes the name or the restrictions of the environment the path names and
+// answers 202 without a body, as Bitbucket does; any other field, or none, is refused. An environment
+// that is not there, and a name whose slug another environment has, answer 501, as the fake has no
+// recorded answer for them.
+func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	index := slices.IndexFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
+		return strings.EqualFold(e.UUID, r.PathValue("environment_uuid"))
+	})
+	if index < 0 {
+		handleNoRoute(w, r)
+		return
+	}
+
+	var body struct {
+		Change json.RawMessage `json:"change"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the change: %v", err))
+		return
+	}
+
+	var change models.DeploymentEnvironmentChange
+	decoder := json.NewDecoder(bytes.NewReader(body.Change))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&change) != nil || (change.Name == nil && change.Restrictions == nil) {
+		writeSample(w, environmentChangeNotSupportedSample)
+		return
+	}
+
+	environment := &repository.environments[index]
+	if change.Name != nil {
+		slug := environmentSlug(*change.Name)
+		taken := slices.ContainsFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
+			return e.Slug == slug && e.UUID != environment.UUID
+		})
+		if taken {
+			handleNoRoute(w, r)
+			return
+		}
+
+		environment.Name = *change.Name
+		environment.Slug = slug
+		environment.Category.Name = capitalised(*change.Name)
+	}
+
+	if change.Restrictions != nil {
+		environment.Restrictions.AdminOnly = change.Restrictions.AdminOnly
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// hiddenDefaults returns the hidden environments Test, Staging and Production, ranked in that order,
+// which Bitbucket makes when a repository without environments first switches its pipelines on.
+func hiddenDefaults() []models.DeploymentEnvironment {
+	types := []string{
+		models.DeploymentEnvironmentTypeTest,
+		models.DeploymentEnvironmentTypeStaging,
+		models.DeploymentEnvironmentTypeProduction,
+	}
+
+	defaults := make([]models.DeploymentEnvironment, 0, len(types))
+	for rank, environmentType := range types {
+		environment := NewEnvironment(Environment.WithName(environmentType), Environment.WithType(environmentType))
+		environment.Hidden = true
+		environment.Rank = int64(rank)
+		defaults = append(defaults, environment)
+	}
+
+	return defaults
 }
 
 // environmentSlug is the slug Bitbucket makes from an environment's name: lowercase, with each space a
