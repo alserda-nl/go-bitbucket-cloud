@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "Private projects cannot contain public repositories"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

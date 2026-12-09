@@ -1,0 +1,53 @@
+package models
+
+import "time"
+
+// PipelineRunner is a self-hosted runner of a workspace or a repository: a machine of its owner's that runs
+// the pipeline steps whose runs-on labels it has.
+type PipelineRunner struct {
+	// CreatedOn is when the runner was created.
+	CreatedOn time.Time `json:"created_on"`
+	// Labels are the runner's labels: Bitbucket adds self.hosted and linux when they are missing, drops
+	// a repeated one and orders them its own way.
+	Labels []string `json:"labels"`
+	// Name is the runner's name.
+	Name string `json:"name"`
+	// OAuthClient is how the runner logs in to Bitbucket.
+	OAuthClient PipelineRunnerOAuthClient `json:"oauth_client"`
+	// State is the runner's state as Bitbucket last saw it.
+	State PipelineRunnerState `json:"state"`
+	// UpdatedOn is when the runner last changed.
+	UpdatedOn time.Time `json:"updated_on"`
+	// UUID is the runner's UUID.
+	UUID UUID `json:"uuid"`
+}
+
+// PipelineRunnerOAuthClient is the OAuth client a runner logs in with.
+type PipelineRunnerOAuthClient struct {
+	// Audience is the audience its tokens are for.
+	Audience string `json:"audience"`
+	// ID is the client's ID.
+	ID string `json:"id"`
+	// Secret is the client's secret, only in a runner's create answer.
+	Secret string `json:"secret,omitempty"`
+	// TokenEndpoint is where the runner gets its tokens.
+	TokenEndpoint string `json:"token_endpoint"`
+}
+
+// PipelineRunnerState is a runner's state.
+type PipelineRunnerState struct {
+	// Cordoned is true when the runner takes no new steps.
+	Cordoned bool `json:"cordoned"`
+	// Status is the runner's status, such as "UNREGISTERED" before it first connects, or "ONLINE".
+	Status string `json:"status"`
+	// UpdatedOn is when the state last changed.
+	UpdatedOn time.Time `json:"updated_on"`
+	// Version is the runner's software version; the runners list leaves it out, so it is nil there.
+	Version *PipelineRunnerVersion `json:"version,omitempty"`
+}
+
+// PipelineRunnerVersion is a runner's software version.
+type PipelineRunnerVersion struct {
+	// Version is the version, such as "6.1.2".
+	Version string `json:"version"`
+}

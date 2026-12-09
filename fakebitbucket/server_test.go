@@ -43,6 +43,17 @@ func send(t *testing.T, fake *fakebitbucket.Server, method, path string, authori
 	return do(t, request)
 }
 
+// sendBody sends a request with body, unless it is empty, to the fake as the API token's holder.
+func sendBody(t *testing.T, fake *fakebitbucket.Server, method, path, body string) answer {
+	t.Helper()
+
+	request, err := http.NewRequestWithContext(t.Context(), method, fmt.Sprintf("%s%s", fake.URL, path), strings.NewReader(body))
+	require.NoError(t, err)
+	request.SetBasicAuth(fakebitbucket.Email, fakebitbucket.APIToken)
+
+	return do(t, request)
+}
+
 // sendAnonymously sends a request to the fake without a credential.
 func sendAnonymously(t *testing.T, fake *fakebitbucket.Server, method, path string) answer {
 	t.Helper()
@@ -90,6 +101,15 @@ func errorMessage(body map[string]any) string {
 // seededWorkspace stores a workspace with slug in the fake and returns it.
 func seededWorkspace(fake *fakebitbucket.Server, slug string) models.Workspace {
 	return fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug(slug)))
+}
+
+// seededRepository seeds the repository slug in project.
+func seededRepository(fake *fakebitbucket.Server, workspace models.Workspace, project models.Project, slug string) models.Repository {
+	return fake.SeedRepository(fakebitbucket.NewRepository(
+		fakebitbucket.Repository.WithWorkspace(workspace),
+		fakebitbucket.Repository.WithProject(project),
+		fakebitbucket.Repository.WithSlug(slug),
+	))
 }
 
 func TestServer_FindsAWorkspaceBySlugInAnyCaseOrByUUIDInBraces(t *testing.T) {

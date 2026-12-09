@@ -117,3 +117,11 @@ func TestProject_TimestampsTakeAnyNumberOfFractionDigits(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectRequest_SendsIsPrivateAndLeavesOutAnEmptyDescription(t *testing.T) {
+	// A project created without is_private is public.
+	encoded, err := json.Marshal(models.ProjectRequest{Key: "WEB", Name: "Website"})
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{"key": "WEB", "name": "Website", "is_private": false}`, string(encoded))
+}

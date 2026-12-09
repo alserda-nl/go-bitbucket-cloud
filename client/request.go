@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -92,13 +93,13 @@ func (c *Client) send(ctx context.Context, method string, address *url.URL, body
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return fmt.Errorf("bitbucket: %s %s: %w", method, path, withoutURL(err))
+		return fmt.Errorf("bitbucket: %s %s: %w", method, path, withCause(ctx, withoutURL(err)))
 	}
 	defer func() { _ = response.Body.Close() }()
 
 	answer, err := readAnswer(response.Body)
 	if err != nil {
-		return fmt.Errorf("bitbucket: %s %s: reading %s: %w", method, path, describeAnswer(response), err)
+		return fmt.Errorf("bitbucket: %s %s: reading %s: %w", method, path, describeAnswer(response), withCause(ctx, err))
 	}
 	if response.StatusCode >= http.StatusBadRequest {
 		apiErr := newAPIError(method, path, response.StatusCode, response.Header.Get("Content-Type"), answer)
@@ -114,6 +115,18 @@ func (c *Client) send(ctx context.Context, method string, address *url.URL, body
 	}
 
 	return nil
+}
+
+// withCause adds the cause of ctx's end to err when err does not hold it already: Go's HTTP/2
+// transport fails a request whose context ended with the context's error, which loses a cause such
+// as the timeout setting that ran out.
+func withCause(ctx context.Context, err error) error {
+	cause := context.Cause(ctx)
+	if cause == nil || errors.Is(err, cause) {
+		return err
+	}
+
+	return fmt.Errorf("%w: %w", err, cause)
 }
 
 // answerLimit is the most of an answer send and the token request read, so an answer that does

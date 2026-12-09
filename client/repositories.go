@@ -1,0 +1,36 @@
+package client
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// RepositoriesArea holds the calls of the Repositories group of Atlassian's API reference.
+type RepositoriesArea struct {
+	// client sends the calls.
+	client *Client
+}
+
+// Create creates the repository repoSlug in workspace: Create(ctx, "acme", "website",
+// models.RepositoryRequest{SCM: "git", IsPrivate: true, Project: &models.ProjectKey{Key: "WEB"}}).
+// Bitbucket answers 200, not the 201 its specification names. Right after its project's create it
+// can refuse with 400 "You can't create repositories under this project." until the project reads
+// back. An API token needs the scope admin:repository:bitbucket.
+func (a *RepositoriesArea) Create(ctx context.Context, workspace, repoSlug string, repository models.RepositoryRequest) (*models.Repository, error) {
+	return callFor[models.Repository](ctx, a.client, http.MethodPost, apiPath("repositories", workspace, repoSlug), repository)
+}
+
+// Get reads a repository by its slug or its UUID in braces. One that is not there fails with an
+// error matching ErrNotFound, and so does a private one read without a credential. An API token
+// needs the scope read:repository:bitbucket.
+func (a *RepositoriesArea) Get(ctx context.Context, workspace, repoSlug string) (*models.Repository, error) {
+	return callFor[models.Repository](ctx, a.client, http.MethodGet, apiPath("repositories", workspace, repoSlug), nil)
+}
+
+// Delete deletes a repository, with everything in it. One that is not there fails with an error
+// matching ErrNotFound. An API token needs the scope delete:repository:bitbucket.
+func (a *RepositoriesArea) Delete(ctx context.Context, workspace, repoSlug string) error {
+	return a.client.call(ctx, http.MethodDelete, apiPath("repositories", workspace, repoSlug), nil, nil, nil)
+}

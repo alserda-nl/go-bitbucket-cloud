@@ -24,5 +24,16 @@
 //   - A list or a project in a workspace that does not exist answers the workspace's 404, where
 //     Bitbucket's own answer may differ.
 //   - A path it has no route for answers 501, so a call to a wrong address fails instead of looking
-//     like a 404.
+//     like a 404, and so does a request it has no recorded answer for: a repository's create in a
+//     project the workspace does not have, or in a workspace without a project.
+//   - A body it cannot read answers 400 in the repository endpoints' error shape.
+//   - A create's answer has no Location header.
+//   - The variables of a repository it does not have answer the 404 Bitbucket answers right after a
+//     repository's create; the fake has no recorded answer for a repository that does not exist.
+//   - In the variables and runners lists, pagelen is the page size, where Bitbucket answers the
+//     number of items on the page.
+//   - The webhooks list answers the oldest first; the fake has no recorded answer that shows
+//     Bitbucket's order.
+//   - A variable's or an environment's UUID in a path matches in any case; Bitbucket's answers write
+//     UUIDs in lowercase.
 package fakebitbucket

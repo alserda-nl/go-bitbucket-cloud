@@ -1,11 +1,15 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -187,4 +191,38 @@ func TestSend_TakesAnAnswerWithoutItsRequest(t *testing.T) {
 	err := client.call(t.Context(), http.MethodGet, []string{"2.0", "thing"}, nil, nil, nil)
 
 	assert.EqualError(t, err, "bitbucket: GET /2.0/thing: 404 Not Found")
+}
+
+// TestSend_NamesTheCauseOfAContextThatEndedOverHTTP2 runs over HTTP/2, as Bitbucket's API answers:
+// Go's HTTP/2 transport fails a request whose context ended with the context's error, without its cause.
+func TestSend_NamesTheCauseOfAContextThatEndedOverHTTP2(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/opened") {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("{}"))
+			return
+		}
+
+		<-r.Context().Done()
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	client, err := New(nil, WithEndpoint(server.URL), WithHTTPClient(server.Client()))
+	require.NoError(t, err)
+
+	// A first request opens the connection, so the deadline can only end inside the HTTP/2 round trip.
+	_, err = client.Workspaces.Get(t.Context(), "opened")
+	require.NoError(t, err)
+
+	cause := errors.New("timeouts.create of 50ms ran out")
+	ctx, cancel := context.WithTimeoutCause(t.Context(), 50*time.Millisecond, cause)
+	defer cancel()
+
+	_, err = client.Workspaces.Get(ctx, "acme")
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.ErrorIs(t, err, cause)
+	assert.Equal(t, "bitbucket: GET /2.0/workspaces/acme: context deadline exceeded: timeouts.create of 50ms ran out", err.Error())
 }

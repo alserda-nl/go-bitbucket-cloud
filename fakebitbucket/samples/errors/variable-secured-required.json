@@ -1,0 +1,16 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {
+          "secured-required": "Property secured is required"
+        },
+        "key": "variable-service.request.validation-error"
+      },
+      "detail": "The request body contains invalid properties",
+      "message": "Bad request"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

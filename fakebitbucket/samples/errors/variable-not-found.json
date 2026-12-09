@@ -1,0 +1,16 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {
+          "uuid": "{00000000-0000-4000-8000-000000000001}"
+        },
+        "key": "variable-service.variable.not-found"
+      },
+      "detail": "Variable with UUID {00000000-0000-4000-8000-000000000001} does not exists for account {00000000-0000-4000-8000-000000000002}.",
+      "message": "Not found"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 404
+}
