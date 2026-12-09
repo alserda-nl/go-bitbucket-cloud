@@ -164,7 +164,7 @@ func TestRepositories_ANewNameMovesTheRepositoryToTheNamesSlug(t *testing.T) {
 	then.the_repository_is_not_found()
 }
 
-func TestRepositories_TheUnchangedNameOfARepositoryAtAnotherSlugIsRefused(t *testing.T) {
+func TestRepositories_ARepositoryAtAnotherSlugTakesNothingButAMoveToANewName(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 
 	given.a_workspace()
@@ -175,10 +175,20 @@ func TestRepositories_TheUnchangedNameOfARepositoryAtAnotherSlugIsRefused(t *tes
 
 	then.the_call_is_refused_with(400)
 
-	// The same update without the name goes through.
+	// Without the name the update is refused too.
 	when.the_repository_description_is_changed("website", "The website")
 
-	then.the_repository_has_the_description("The website")
+	then.the_call_is_refused_with(400)
+
+	// So is a name that makes the slug it has.
+	when.the_repository_is_renamed("website", "Website")
+
+	then.the_call_is_refused_with(400)
+
+	// A name of a free slug moves it there.
+	when.the_repository_is_renamed("website", "Our Site")
+
+	then.the_repository_kept_its_uuid_at_the_slug("our-site")
 }
 
 func TestRepositories_ANameAnotherRepositoryMakesTheSameSlugFromIsRefused(t *testing.T) {

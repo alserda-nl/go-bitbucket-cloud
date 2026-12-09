@@ -116,6 +116,10 @@ func (s *repositoryStage) a_repository_named_is_created_in(slug, name, projectKe
 		Project:   &models.ProjectKey{Key: projectKey},
 		Name:      name,
 	})
+	if s.err == nil {
+		s.repositoryUUID = s.repository.UUID
+	}
+
 	return s
 }
 
@@ -349,12 +353,6 @@ func (s *repositoryStage) the_repository_kept_its_uuid_at_the_slug(slug string) 
 	read, err := s.client.Repositories.Get(s.t.Context(), s.workspace.Slug, slug)
 	s.require.NoError(err)
 	s.assert.Equal(s.repositoryUUID, read.UUID)
-	return s
-}
-
-func (s *repositoryStage) the_repository_has_the_description(description string) *repositoryStage {
-	s.require.NoError(s.err)
-	s.assert.Equal(description, s.repository.Description)
 	return s
 }
 
