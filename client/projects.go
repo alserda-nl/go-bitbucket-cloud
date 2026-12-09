@@ -28,6 +28,13 @@ func (a *ProjectsArea) Create(ctx context.Context, workspace string, project mod
 	return callFor[models.Project](ctx, a.client, http.MethodPost, apiPath("workspaces", workspace, "projects"), project)
 }
 
+// Update changes the project with the key projectKey and answers it as it is after: a nil field keeps
+// its value, and a new Key renames the project, whose old key then answers 404. Bitbucket creates a
+// project at a key the workspace does not have. An API token needs the scope admin:project:bitbucket.
+func (a *ProjectsArea) Update(ctx context.Context, workspace, projectKey string, project models.ProjectUpdate) (*models.Project, error) {
+	return callFor[models.Project](ctx, a.client, http.MethodPut, apiPath("workspaces", workspace, "projects", projectKey), project)
+}
+
 // Delete deletes a project, which must hold no repository: Bitbucket refuses one that does with 403.
 // An API token needs the scope admin:project:bitbucket.
 func (a *ProjectsArea) Delete(ctx context.Context, workspace, projectKey string) error {
