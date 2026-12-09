@@ -72,6 +72,17 @@ func TestEnvironmentRequest_NamesTheTypeByItsName(t *testing.T) {
 	assert.JSONEq(t, `{"name": "review", "environment_type": {"name": "Test"}}`, string(encoded))
 }
 
+func TestEnvironmentRequest_SendsItsRestrictions(t *testing.T) {
+	encoded, err := json.Marshal(models.DeploymentEnvironmentRequest{
+		Name:            "production",
+		EnvironmentType: models.DeploymentEnvironmentTypeName{Name: models.DeploymentEnvironmentTypeProduction},
+		Restrictions:    &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: true},
+	})
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{"name": "production", "environment_type": {"name": "Production"}, "restrictions": {"admin_only": true}}`, string(encoded))
+}
+
 func TestEnvironmentChange_SendsOnlyWhatChanges(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -85,7 +96,7 @@ func TestEnvironmentChange_SendsOnlyWhatChanges(t *testing.T) {
 		},
 		{
 			name:     "restrictions send admin_only false too",
-			change:   models.DeploymentEnvironmentChange{Restrictions: &models.DeploymentEnvironmentRestrictionsChange{}},
+			change:   models.DeploymentEnvironmentChange{Restrictions: &models.DeploymentEnvironmentRestrictionsRequest{}},
 			expected: `{"restrictions": {"admin_only": false}}`,
 		},
 	}
@@ -96,6 +107,38 @@ func TestEnvironmentChange_SendsOnlyWhatChanges(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.JSONEq(t, testCase.expected, string(encoded), "json.Marshal of %+v", testCase.change)
+		})
+	}
+}
+
+func TestDeploymentEnvironmentSlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
+	cases := []struct {
+		name         string
+		environment  string
+		expectedSlug string
+	}{
+		{
+			name:         "capitals become lower case",
+			environment:  "Test",
+			expectedSlug: "test",
+		},
+		{
+			name:         "spaces become dashes",
+			environment:  "My Review App",
+			expectedSlug: "my-review-app",
+		},
+		{
+			name:         "a trailing space becomes a dash too",
+			environment:  "Production ",
+			expectedSlug: "production-",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := models.DeploymentEnvironmentSlug(testCase.environment)
+
+			assert.Equal(t, testCase.expectedSlug, actual, "DeploymentEnvironmentSlug(%q)", testCase.environment)
 		})
 	}
 }
