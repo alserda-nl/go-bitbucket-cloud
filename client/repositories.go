@@ -29,10 +29,9 @@ func (a *RepositoriesArea) Get(ctx context.Context, workspace, repoSlug string) 
 	return callFor[models.Repository](ctx, a.client, http.MethodGet, apiPath("repositories", workspace, repoSlug), nil)
 }
 
-// Update changes the repository repoSlug and answers it as it is after: a nil field keeps its value,
-// and a new name moves the repository to the slug models.RepositorySlug makes from it. Bitbucket
-// creates a repository at a slug the workspace does not have. An API token needs the scope
-// admin:repository:bitbucket.
+// Update changes the repository repoSlug and answers it as it is after: a nil field keeps its value, and
+// a new name moves it to the name's models.RepositorySlug. Bitbucket creates a repository at a slug the
+// workspace does not have. An API token needs the scope admin:repository:bitbucket.
 func (a *RepositoriesArea) Update(ctx context.Context, workspace, repoSlug string, repository models.RepositoryUpdate) (*models.Repository, error) {
 	return callFor[models.Repository](ctx, a.client, http.MethodPut, apiPath("repositories", workspace, repoSlug), repository)
 }

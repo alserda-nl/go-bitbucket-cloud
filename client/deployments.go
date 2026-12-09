@@ -35,8 +35,8 @@ func (a *DeploymentsArea) DeleteEnvironment(ctx context.Context, workspace, repo
 	return a.client.call(ctx, http.MethodDelete, apiPath("repositories", workspace, repoSlug, "environments", environmentUUID), nil, nil, nil)
 }
 
-// ListEnvironments returns a repository's deployment environments, the hidden ones included, in no
-// fixed order: all of them unless a ListOption says otherwise. A repository holds at most ten.
+// ListEnvironments returns a repository's deployment environments, the hidden ones included: all of them
+// unless a ListOption says otherwise. A repository holds at most ten.
 func (a *DeploymentsArea) ListEnvironments(ctx context.Context, workspace, repoSlug string, opts ...ListOption) ([]models.DeploymentEnvironment, error) {
 	return list[models.DeploymentEnvironment](ctx, a.client, apiPath("repositories", workspace, repoSlug, "environments"), environmentsLargestPage, opts)
 }

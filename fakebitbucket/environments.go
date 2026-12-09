@@ -158,7 +158,8 @@ func (s *Server) handleEnvironment(w http.ResponseWriter, r *http.Request, repos
 	writeJSON(w, http.StatusOK, repository.environments[index])
 }
 
-// handleListEnvironments lists the repository's environments, the hidden ones included, oldest first.
+// handleListEnvironments lists the repository's environments, the hidden ones included, in the order the
+// fake stored them.
 func (s *Server) handleListEnvironments(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	items := make([]any, 0, len(repository.environments))
 	for _, environment := range repository.environments {
@@ -168,10 +169,9 @@ func (s *Server) handleListEnvironments(w http.ResponseWriter, r *http.Request, 
 	writePage(w, r, items, environmentsDefaultPage, environmentsLargestPage)
 }
 
-// handleChangeEnvironment changes the name or the restrictions of the environment the path names and
-// answers 202 without a body, as Bitbucket does; any other field, or none, is refused. An environment
-// that is not there, and a name whose slug another environment has, answer 501, as the fake has no
-// recorded answer for them.
+// handleChangeEnvironment changes the environment's name or restrictions and answers 202 without a body,
+// as Bitbucket does, refusing any other field or none. A missing environment, and a name whose slug
+// another environment has, answer 501: the fake has no recorded answer for them.
 func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	index := slices.IndexFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
 		return strings.EqualFold(e.UUID, r.PathValue("environment_uuid"))
