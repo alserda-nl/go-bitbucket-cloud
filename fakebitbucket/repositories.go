@@ -3,7 +3,6 @@ package fakebitbucket
 import (
 	"cmp"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -213,9 +212,8 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	var body models.RepositoryRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the repository: %v", err))
+	body, ok := decodeBody[models.RepositoryRequest](w, r, "repository")
+	if !ok {
 		return
 	}
 
@@ -281,9 +279,8 @@ func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, rep
 // a name of another models.RepositorySlug moves it there, unless nameTaken finds the name, its own
 // included. A project the workspace lacks answers 501: the fake has no recorded answer for it.
 func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, stored *storedRepository) {
-	var body models.RepositoryUpdate
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the repository: %v", err))
+	body, ok := decodeBody[models.RepositoryUpdate](w, r, "repository")
+	if !ok {
 		return
 	}
 

@@ -108,9 +108,8 @@ func (s *Server) SeedEnvironment(repository models.Repository, environment model
 // handleCreateEnvironment creates an environment in the repository the path names. A name whose slug
 // the repository has is refused, as Bitbucket does where its specification documents 409.
 func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	var body models.DeploymentEnvironmentRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the environment: %v", err))
+	body, ok := decodeBody[models.DeploymentEnvironmentRequest](w, r, "environment")
+	if !ok {
 		return
 	}
 	if body.Name == "" {
@@ -181,11 +180,11 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	var body struct {
+	type changeBody struct {
 		Change json.RawMessage `json:"change"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the change: %v", err))
+	body, ok := decodeBody[changeBody](w, r, "change")
+	if !ok {
 		return
 	}
 

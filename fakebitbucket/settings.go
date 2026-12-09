@@ -2,8 +2,6 @@ package fakebitbucket
 
 import (
 	_ "embed"
-	"encoding/json"
-	"fmt"
 	"net/http"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
@@ -20,9 +18,8 @@ var pipelinesConfigNotFoundSample []byte
 // hidden Test, Staging and Production, at once where Bitbucket takes a few seconds.
 func (s *Server) handlePipelinesConfig(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	if r.Method == http.MethodPut {
-		var body models.PipelinesConfigRequest
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the pipelines setting: %v", err))
+		body, ok := decodeBody[models.PipelinesConfigRequest](w, r, "pipelines setting")
+		if !ok {
 			return
 		}
 
@@ -61,9 +58,8 @@ func (s *Server) handleOverrideSettings(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	var body models.OverrideSettingsRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the override settings: %v", err))
+	body, ok := decodeBody[models.OverrideSettingsRequest](w, r, "override settings")
+	if !ok {
 		return
 	}
 
