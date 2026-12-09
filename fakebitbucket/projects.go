@@ -267,10 +267,9 @@ type writtenProjectLinks struct {
 	Self models.Link `json:"self"`
 }
 
-// handleUpdateProject changes the project the path names as Bitbucket's PUT does: only the fields the
-// body has, and a new key moves the project, its repositories following it. Bitbucket's PUT creates a
-// project at a key the workspace does not have, and the fake has no recorded answer for a taken key, so
-// both answer 501.
+// handleUpdateProject changes the project as Bitbucket's PUT does: only the fields the body has, and a new
+// key moves it with its repositories. A key the workspace lacks, where Bitbucket's PUT creates a project,
+// and a taken key answer 501: the fake has no recorded answer for them.
 func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	key := r.PathValue("project_key")
 	stored, found := s.projects[workspace.UUID][key]

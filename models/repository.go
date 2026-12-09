@@ -132,8 +132,8 @@ type RepositoryRequest struct {
 	IsPrivate bool `json:"is_private"`
 	// Project is the project to put the repository in; nil puts it in the workspace's oldest project.
 	Project *ProjectKey `json:"project,omitempty"`
-	// Name is the repository's name, the slug when left out. Bitbucket refuses a name that makes the
-	// same slug as another repository's name, such as "Web Site" next to "web-site".
+	// Name is the repository's name, the slug when left out. Bitbucket refuses a name that equals another
+	// repository's name when case is ignored and a space counts as a dash, such as "Web Site" next to "web-site".
 	Name string `json:"name,omitempty"`
 	// Description is the repository's description.
 	Description string `json:"description,omitempty"`

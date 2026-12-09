@@ -277,10 +277,9 @@ func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, rep
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository.repository, workspace))
 }
 
-// handleUpdateRepository changes the repository the path names as Bitbucket's PUT does: only the fields
-// the body has, and a name from which models.RepositorySlug makes another slug moves the repository
-// there, unless nameTaken finds the name, the repository's own included. A project the workspace does
-// not have answers 501, as the fake has no recorded answer for it.
+// handleUpdateRepository changes the repository as Bitbucket's PUT does: only the fields the body has, and
+// a name of another models.RepositorySlug moves it there, unless nameTaken finds the name, its own
+// included. A project the workspace lacks answers 501: the fake has no recorded answer for it.
 func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, stored *storedRepository) {
 	var body models.RepositoryUpdate
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -325,9 +324,8 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
 }
 
-// nameTaken reports whether a repository of the workspace has the slug models.RepositorySlug makes from
-// name, or a name it makes the same slug from, which Bitbucket refuses in a create and a rename; s.mu
-// is held.
+// nameTaken reports whether a repository of the workspace has name's slug, or a name of that slug: the
+// fake's form of Bitbucket refusing a name another repository has but for case and spacing. s.mu is held.
 func (s *Server) nameTaken(workspace models.Workspace, name string) bool {
 	slug := models.RepositorySlug(name)
 	for _, stored := range s.repositories[workspace.UUID] {
