@@ -413,7 +413,7 @@ func repositoryLinks(workspaceSlug, slug string, uuid models.UUID) models.Reposi
 		Branches: link("refs/branches"),
 		Clone: []models.CloneLink{
 			{Href: fmt.Sprintf("%s/%s/%s.git", webAddress, workspaceSlug, slug), Name: "https"},
-			{Href: fmt.Sprintf("git@bitbucket.org:%s/%s.git", workspaceSlug, slug), Name: "ssh"},
+			{Href: fmt.Sprintf("git@ssh.bitbucket.org:%s/%s.git", workspaceSlug, slug), Name: "ssh"},
 		},
 		Commits:      link("commits"),
 		Downloads:    link("downloads"),

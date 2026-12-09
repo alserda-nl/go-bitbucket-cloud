@@ -273,7 +273,7 @@ func (s *repositoryStage) git_clones_it_from_the_slug(slug string) *repositorySt
 	s.require.NoError(s.err)
 	s.assert.ElementsMatch([]models.CloneLink{
 		{Href: "https://bitbucket.org/" + s.workspace.Slug + "/" + slug + ".git", Name: "https"},
-		{Href: "git@bitbucket.org:" + s.workspace.Slug + "/" + slug + ".git", Name: "ssh"},
+		{Href: "git@ssh.bitbucket.org:" + s.workspace.Slug + "/" + slug + ".git", Name: "ssh"},
 	}, s.repository.Links.Clone)
 	return s
 }
