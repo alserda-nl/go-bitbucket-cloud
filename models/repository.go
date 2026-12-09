@@ -29,7 +29,7 @@ type Repository struct {
 	MainBranch Branch `json:"mainbranch"`
 	// Name is the repository's name, from which Bitbucket makes its slug.
 	Name string `json:"name"`
-	// OverrideSettings says which of its project's settings the repository sets for itself.
+	// OverrideSettings says which of its project's settings the repository follows.
 	OverrideSettings OverrideSettings `json:"override_settings"`
 	// Owner is the team account of the repository's workspace.
 	Owner Account `json:"owner"`
@@ -101,11 +101,12 @@ type Branch struct {
 	Type string `json:"type"`
 }
 
-// OverrideSettings are the project settings a repository sets for itself.
+// OverrideSettings say which of its project's settings a repository follows, as a new repository
+// follows both: false puts the repository's own setting in force.
 type OverrideSettings struct {
-	// BranchingModel is true when the repository has a branching model of its own.
+	// BranchingModel is true when the repository follows its project's branching model.
 	BranchingModel bool `json:"branching_model"`
-	// DefaultMergeStrategy is true when the repository has a default merge strategy of its own.
+	// DefaultMergeStrategy is true when the repository follows its project's default merge strategy.
 	DefaultMergeStrategy bool `json:"default_merge_strategy"`
 }
 
