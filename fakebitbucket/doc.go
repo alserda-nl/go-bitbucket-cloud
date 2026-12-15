@@ -24,8 +24,8 @@
 //   - A list or a project in a workspace that does not exist answers the workspace's 404, where
 //     Bitbucket's own answer may differ.
 //   - A path it has no route for answers 501, so a call to a wrong address fails instead of looking
-//     like a 404, and so does a request it has no recorded answer for: a repository's create in a
-//     project the workspace does not have, or in a workspace without a project.
+//     like a 404, and so does a request it has no recorded answer for, such as a repository's create
+//     or move into a project the workspace does not have, or a project's new key another one has.
 //   - A body it cannot read answers 400 in the repository endpoints' error shape.
 //   - A create's answer has no Location header.
 //   - The variables of a repository it does not have answer the 404 Bitbucket answers right after a
