@@ -1,0 +1,125 @@
+{
+  "created_on": "2026-10-14T07:44:56.303565+00:00",
+  "description": "",
+  "enforced_signed_commits": null,
+  "fork_policy": "allow_forks",
+  "full_name": "name-1/rr-whole",
+  "is_private": true,
+  "language": "",
+  "links": {
+    "avatar": {
+      "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000001%7D?ts=default"
+    },
+    "branches": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/refs/branches"
+    },
+    "clone": [
+      {
+        "href": "https://<redacted: string, 26 chars>/name-1/rr-whole.git",
+        "name": "https"
+      },
+      {
+        "href": "<redacted: string, 17 chars>:name-1/rr-whole.git",
+        "name": "ssh"
+      }
+    ],
+    "commits": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/commits"
+    },
+    "downloads": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/downloads"
+    },
+    "forks": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/forks"
+    },
+    "hooks": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/hooks"
+    },
+    "html": {
+      "href": "https://bitbucket.org/name-1/rr-whole"
+    },
+    "pullrequests": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/pullrequests"
+    },
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole"
+    },
+    "source": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/src"
+    },
+    "tags": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/refs/tags"
+    },
+    "watchers": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/watchers"
+    }
+  },
+  "mainbranch": {
+    "name": "master",
+    "type": "branch"
+  },
+  "name": "rr-whole",
+  "override_settings": {
+    "branching_model": true,
+    "default_merge_strategy": true
+  },
+  "owner": {
+    "display_name": "name-1",
+    "links": {
+      "avatar": {
+        "href": "https://bitbucket.org/account/name-2/avatar/"
+      },
+      "html": {
+        "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000002%7D/"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/workspaces/%7B00000000-0000-4000-8000-000000000002%7D"
+      }
+    },
+    "type": "team",
+    "username": "name-2",
+    "uuid": "{00000000-0000-4000-8000-000000000002}"
+  },
+  "parent": null,
+  "project": {
+    "key": "RRWHOLE",
+    "links": {
+      "avatar": {
+        "href": "https://bitbucket.org/name-1/workspace/projects/RRWHOLE/avatar/32?ts=1791963892"
+      },
+      "html": {
+        "href": "https://bitbucket.org/name-1/workspace/projects/RRWHOLE"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/workspaces/name-1/projects/RRWHOLE"
+      }
+    },
+    "name": "project-1",
+    "type": "project",
+    "uuid": "{00000000-0000-4000-8000-000000000003}"
+  },
+  "scm": "git",
+  "size": 0,
+  "slug": "rr-whole",
+  "type": "repository",
+  "updated_on": "2026-10-14T07:44:56.502861+00:00",
+  "uuid": "{00000000-0000-4000-8000-000000000001}",
+  "website": null,
+  "workspace": {
+    "links": {
+      "avatar": {
+        "href": "https://bitbucket.org/workspaces/name-1/avatar/?ts=1791660648"
+      },
+      "html": {
+        "href": "https://bitbucket.org/name-1/"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/workspaces/name-1"
+      }
+    },
+    "name": "name-1",
+    "slug": "name-1",
+    "type": "workspace",
+    "uuid": "{00000000-0000-4000-8000-000000000002}"
+  }
+}

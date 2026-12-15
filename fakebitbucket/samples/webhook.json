@@ -1,0 +1,38 @@
+{
+  "active": false,
+  "created_at": "2026-10-19T17:32:44.407224399Z",
+  "description": "description-1",
+  "events": [
+    "repo:push"
+  ],
+  "history_enabled": false,
+  "links": {
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/workspaces/name-1/hooks/%7B00000000-0000-4000-8000-000000000001%7D"
+    }
+  },
+  "read_only": false,
+  "secret_set": true,
+  "skip_cert_verification": true,
+  "source": null,
+  "subject": {
+    "links": {
+      "avatar": {
+        "href": "https://bitbucket.org/workspaces/name-1/avatar/?ts=1791660648"
+      },
+      "html": {
+        "href": "https://bitbucket.org/name-1/"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/workspaces/name-1"
+      }
+    },
+    "name": "name-1",
+    "slug": "name-1",
+    "type": "workspace",
+    "uuid": "{00000000-0000-4000-8000-000000000002}"
+  },
+  "type": "webhook_subscription",
+  "url": "<redacted: string, 62 chars>",
+  "uuid": "{00000000-0000-4000-8000-000000000001}"
+}

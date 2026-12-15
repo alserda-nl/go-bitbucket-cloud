@@ -1,0 +1,11 @@
+{
+  "body": {
+    "arguments": {
+      "environment.slug.unique": "The slug generated from the name of the environment is not unique."
+    },
+    "key": "deploy-service.request.validation-error",
+    "message": "The request body contains invalid properties"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

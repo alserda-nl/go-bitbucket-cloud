@@ -70,8 +70,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 // writePage answers the page of items a request's page and pagelen ask for, defaultPageSize items
 // a page when it asks none, as Bitbucket's repository endpoints do: ?pagelen=2&page=2 of 5 items
 // answers the third and fourth, with "size": 5 and a next link to page 3. A page size outside 1 to
-// largestPage answers 400 "Invalid pagelen", as Bitbucket refuses a page size above the list's largest.
-func writePage(w http.ResponseWriter, r *http.Request, items []any, defaultPageSize, largestPage int) {
+// largestPage answers 400 "Invalid pagelen". The answer leaves out the fields named left.
+func writePage(w http.ResponseWriter, r *http.Request, items []any, defaultPageSize, largestPage int, left ...string) {
 	query := r.URL.Query()
 	pageSize := defaultPageSize
 	if asked := query.Get("pagelen"); asked != "" {
@@ -109,6 +109,10 @@ func writePage(w http.ResponseWriter, r *http.Request, items []any, defaultPageS
 		next.Host = r.Host
 		next.RawQuery = nextQuery.Encode()
 		answer["next"] = next.String()
+	}
+
+	for _, field := range left {
+		delete(answer, field)
 	}
 
 	writeJSON(w, http.StatusOK, answer)

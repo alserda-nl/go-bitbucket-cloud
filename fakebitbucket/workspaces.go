@@ -141,13 +141,14 @@ type workspaceReference struct {
 	UUID models.UUID `json:"uuid"`
 }
 
-// referenceLinks are the links of an embedded workspace.
+// referenceLinks are the links of a workspace or a project in a short form: a picture, a page and an
+// address in the API.
 type referenceLinks struct {
-	// Avatar is the address of the workspace's picture.
+	// Avatar is the address of its picture.
 	Avatar models.Link `json:"avatar"`
-	// HTML is the workspace's page on bitbucket.org.
+	// HTML is its page on bitbucket.org.
 	HTML models.Link `json:"html"`
-	// Self is the workspace's address in the API.
+	// Self is its address in the API.
 	Self models.Link `json:"self"`
 }
 

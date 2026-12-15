@@ -1,0 +1,16 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {
+          "key-invalid": "Variable key should contain only alphanumeric characters and underscores and should not begin with a number."
+        },
+        "key": "variable-service.request.validation-error"
+      },
+      "detail": "The request body contains invalid properties",
+      "message": "Bad request"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

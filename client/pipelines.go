@@ -1,0 +1,129 @@
+package client
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// The pages the Pipelines lists are asked for: 100, the largest page the other lists take.
+const (
+	// variablesLargestPage is the largest page the three variables lists are asked for.
+	variablesLargestPage = 100
+	// runnersLargestPage is the largest page the runners list is asked for.
+	runnersLargestPage = 100
+)
+
+// PipelinesArea holds the calls of the Pipelines group of Atlassian's API reference. For the
+// variables an API token needs the scope read:pipeline:bitbucket to read and admin:pipeline:bitbucket
+// to write.
+type PipelinesArea struct {
+	// client sends the calls.
+	client *Client
+}
+
+// ListWorkspaceVariables returns a workspace's pipeline variables, oldest first as Bitbucket orders
+// them: all of them unless a ListOption says otherwise; a secured one comes without its value.
+func (a *PipelinesArea) ListWorkspaceVariables(ctx context.Context, workspace string, opts ...ListOption) ([]models.PipelineVariable, error) {
+	return list[models.PipelineVariable](ctx, a.client, workspaceVariables(workspace), variablesLargestPage, opts)
+}
+
+// GetWorkspaceVariable reads a workspace's variable by its UUID in braces. One that is not there
+// fails with an error matching ErrNotFound.
+func (a *PipelinesArea) GetWorkspaceVariable(ctx context.Context, workspace, variableUUID string) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodGet, append(workspaceVariables(workspace), variableUUID), nil)
+}
+
+// CreateWorkspaceVariable creates a variable in a workspace. A key the workspace has fails with 409
+// and the key variable-service.variable.duplicate.
+func (a *PipelinesArea) CreateWorkspaceVariable(ctx context.Context, workspace string, variable models.PipelineVariableRequest) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodPost, workspaceVariables(workspace), variable)
+}
+
+// UpdateWorkspaceVariable replaces a workspace variable's key, value and secured.
+func (a *PipelinesArea) UpdateWorkspaceVariable(ctx context.Context, workspace, variableUUID string, variable models.PipelineVariableRequest) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodPut, append(workspaceVariables(workspace), variableUUID), variable)
+}
+
+// DeleteWorkspaceVariable deletes a workspace's variable. One that is not there fails with an error
+// matching ErrNotFound.
+func (a *PipelinesArea) DeleteWorkspaceVariable(ctx context.Context, workspace, variableUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, append(workspaceVariables(workspace), variableUUID), nil, nil, nil)
+}
+
+// ListRepositoryVariables returns a repository's pipeline variables, oldest first as Bitbucket
+// orders them: all of them unless a ListOption says otherwise; a secured one comes without its value.
+func (a *PipelinesArea) ListRepositoryVariables(ctx context.Context, workspace, repoSlug string, opts ...ListOption) ([]models.PipelineVariable, error) {
+	return list[models.PipelineVariable](ctx, a.client, repositoryVariables(workspace, repoSlug), variablesLargestPage, opts)
+}
+
+// GetRepositoryVariable reads a repository's variable by its UUID in braces. One that is not there
+// fails with an error matching ErrNotFound.
+func (a *PipelinesArea) GetRepositoryVariable(ctx context.Context, workspace, repoSlug, variableUUID string) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodGet, append(repositoryVariables(workspace, repoSlug), variableUUID), nil)
+}
+
+// CreateRepositoryVariable creates a variable in a repository. A key the repository has fails with
+// 409; right after the repository's create, Bitbucket can answer 404 for a few seconds.
+func (a *PipelinesArea) CreateRepositoryVariable(ctx context.Context, workspace, repoSlug string, variable models.PipelineVariableRequest) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodPost, repositoryVariables(workspace, repoSlug), variable)
+}
+
+// UpdateRepositoryVariable replaces a repository variable's key, value and secured.
+func (a *PipelinesArea) UpdateRepositoryVariable(ctx context.Context, workspace, repoSlug, variableUUID string, variable models.PipelineVariableRequest) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodPut, append(repositoryVariables(workspace, repoSlug), variableUUID), variable)
+}
+
+// DeleteRepositoryVariable deletes a repository's variable. One that is not there fails with an
+// error matching ErrNotFound.
+func (a *PipelinesArea) DeleteRepositoryVariable(ctx context.Context, workspace, repoSlug, variableUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, append(repositoryVariables(workspace, repoSlug), variableUUID), nil, nil, nil)
+}
+
+// ListDeploymentVariables returns a deployment environment's variables, oldest first as Bitbucket
+// orders them and a secured one without its value: all of them unless a ListOption says otherwise.
+// It is also how one is read, which Bitbucket has no call for; a deleted environment's are still listed.
+func (a *PipelinesArea) ListDeploymentVariables(ctx context.Context, workspace, repoSlug, environmentUUID string, opts ...ListOption) ([]models.PipelineVariable, error) {
+	return list[models.PipelineVariable](ctx, a.client, deploymentVariables(workspace, repoSlug, environmentUUID), variablesLargestPage, opts)
+}
+
+// CreateDeploymentVariable creates a variable in a deployment environment. A key the environment
+// has fails with 409. The answer has the workspace's, the repository's and the environment's UUIDs,
+// and no scope, system or type.
+func (a *PipelinesArea) CreateDeploymentVariable(ctx context.Context, workspace, repoSlug, environmentUUID string, variable models.PipelineVariableRequest) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodPost, deploymentVariables(workspace, repoSlug, environmentUUID), variable)
+}
+
+// UpdateDeploymentVariable replaces a deployment variable's key, value and secured.
+func (a *PipelinesArea) UpdateDeploymentVariable(ctx context.Context, workspace, repoSlug, environmentUUID, variableUUID string, variable models.PipelineVariableRequest) (*models.PipelineVariable, error) {
+	return callFor[models.PipelineVariable](ctx, a.client, http.MethodPut, append(deploymentVariables(workspace, repoSlug, environmentUUID), variableUUID), variable)
+}
+
+// DeleteDeploymentVariable deletes a deployment environment's variable. One that is not there fails
+// with an error matching ErrNotFound.
+func (a *PipelinesArea) DeleteDeploymentVariable(ctx context.Context, workspace, repoSlug, environmentUUID, variableUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, append(deploymentVariables(workspace, repoSlug, environmentUUID), variableUUID), nil, nil, nil)
+}
+
+// ListWorkspaceRunners returns a workspace's self-hosted runners, newest first as Bitbucket orders
+// them: all of them unless a ListOption says otherwise. An API token needs the scope
+// read:runner:bitbucket.
+func (a *PipelinesArea) ListWorkspaceRunners(ctx context.Context, workspace string, opts ...ListOption) ([]models.PipelineRunner, error) {
+	return list[models.PipelineRunner](ctx, a.client, apiPath("workspaces", workspace, "pipelines-config", "runners"), runnersLargestPage, opts)
+}
+
+// workspaceVariables is the path of a workspace's variables; its "pipelines-config" has a hyphen.
+func workspaceVariables(workspace string) []string {
+	return apiPath("workspaces", workspace, "pipelines-config", "variables")
+}
+
+// repositoryVariables is the path of a repository's variables; its "pipelines_config" has an underscore.
+func repositoryVariables(workspace, repoSlug string) []string {
+	return apiPath("repositories", workspace, repoSlug, "pipelines_config", "variables")
+}
+
+// deploymentVariables is the path of a deployment environment's variables.
+func deploymentVariables(workspace, repoSlug, environmentUUID string) []string {
+	return apiPath("repositories", workspace, repoSlug, "deployments_config", "environments", environmentUUID, "variables")
+}

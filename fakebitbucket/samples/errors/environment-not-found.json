@@ -1,0 +1,9 @@
+{
+  "body": {
+    "arguments": {},
+    "key": "deploy-service.environment.not-found",
+    "message": "Environment with identifier '{00000000-0000-4000-8000-000000000001}' not found in repository '{00000000-0000-4000-8000-000000000002}'."
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 404
+}

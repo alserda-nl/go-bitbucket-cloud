@@ -27,8 +27,16 @@ const (
 // reference groups them: c.Projects.Get, c.Workspaces.ListProjects. A Client is safe for
 // concurrent use.
 type Client struct {
+	// Deployments holds the calls of the Deployments group.
+	Deployments *DeploymentsArea
+	// Pipelines holds the calls of the Pipelines group.
+	Pipelines *PipelinesArea
 	// Projects holds the calls of the Projects group.
 	Projects *ProjectsArea
+	// Repositories holds the calls of the Repositories group.
+	Repositories *RepositoriesArea
+	// Webhooks holds the calls of the Webhooks group.
+	Webhooks *WebhooksArea
 	// Workspaces holds the calls of the Workspaces group.
 	Workspaces *WorkspacesArea
 
@@ -147,7 +155,11 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 		httpClient: &httpClient,
 		endpoint:   endpoint,
 	}
+	client.Deployments = &DeploymentsArea{client: client}
+	client.Pipelines = &PipelinesArea{client: client}
 	client.Projects = &ProjectsArea{client: client}
+	client.Repositories = &RepositoriesArea{client: client}
+	client.Webhooks = &WebhooksArea{client: client}
 	client.Workspaces = &WorkspacesArea{client: client}
 
 	return client, nil

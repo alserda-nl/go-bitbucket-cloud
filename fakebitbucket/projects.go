@@ -3,6 +3,7 @@ package fakebitbucket
 import (
 	"cmp"
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -98,6 +99,13 @@ func (s *Server) SeedProject(project models.Project) models.Project {
 		panic(fmt.Sprintf("fakebitbucket: SeedProject: SeedWorkspace stored no workspace %s", project.Workspace.Slug))
 	}
 
+	s.storeProject(project)
+
+	return project
+}
+
+// storeProject keeps project under its workspace and key, as the newest stored; s.mu is held.
+func (s *Server) storeProject(project models.Project) {
 	workspaceUUID := project.Workspace.UUID
 	if s.projects[workspaceUUID] == nil {
 		s.projects[workspaceUUID] = map[string]*storedProject{}
@@ -108,8 +116,6 @@ func (s *Server) SeedProject(project models.Project) models.Project {
 		project: project,
 		seeded:  s.lastSeeded,
 	}
-
-	return project
 }
 
 // HideProject makes the next reads of a stored project answer 404, as many as reads, and keeps it
@@ -192,4 +198,84 @@ func projectLinks(workspaceSlug, key string) models.ProjectLinks {
 		Repositories: models.Link{Href: fmt.Sprintf("%s/repositories/%s?q=project.key=%q", apiAddress, workspaceSlug, key)},
 		Self:         models.Link{Href: fmt.Sprintf("%s/workspaces/%s/projects/%s", apiAddress, workspaceSlug, key)},
 	}
+}
+
+// projectExistsSample is Bitbucket's 400 for a project key the workspace has.
+//
+//go:embed samples/errors/project-exists.json
+var projectExistsSample []byte
+
+// projectNotEmptySample is Bitbucket's 403 for the delete of a project that holds a repository.
+//
+//go:embed samples/errors/project-not-empty.json
+var projectNotEmptySample []byte
+
+// handleCreateProject creates a project in the workspace the path names; a key it has is refused.
+func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	var body models.ProjectRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the project: %v", err))
+		return
+	}
+	if body.Key == "" || body.Name == "" {
+		writeError(w, http.StatusBadRequest, "fakebitbucket takes no project without a key and a name")
+		return
+	}
+	if _, found := s.projects[workspace.UUID][body.Key]; found {
+		writeSample(w, projectExistsSample)
+		return
+	}
+
+	project := NewProject(Project.WithWorkspace(workspace), Project.WithKey(body.Key), Project.WithPrivate(body.IsPrivate))
+	project.Name = body.Name
+	project.Description = body.Description
+	s.storeProject(project)
+
+	answer := struct {
+		models.Project
+		Links     createdProjectLinks `json:"links"`
+		Owner     teamReference       `json:"owner"`
+		Workspace workspaceReference  `json:"workspace"`
+	}{
+		Project: project,
+		Links: createdProjectLinks{
+			Avatar: project.Links.Avatar,
+			HTML:   project.Links.HTML,
+			Self:   project.Links.Self,
+		},
+		Owner:     teamReferenceTo(ownerOf(workspace, project.Owner.Username)),
+		Workspace: workspaceReferenceTo(workspace),
+	}
+
+	writeJSON(w, http.StatusCreated, answer)
+}
+
+// createdProjectLinks are a new project's links as its create answers them.
+type createdProjectLinks struct {
+	// Avatar is the address of the project's picture.
+	Avatar models.Link `json:"avatar"`
+	// HTML is the project's page on bitbucket.org.
+	HTML models.Link `json:"html"`
+	// Repositories is an empty object, where a read's answer has the address that lists them.
+	Repositories struct{} `json:"repositories"`
+	// Self is the project's address in the API.
+	Self models.Link `json:"self"`
+}
+
+// handleDeleteProject deletes the project the path names, and refuses one that holds a repository.
+func (s *Server) handleDeleteProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	key := r.PathValue("project_key")
+	if _, found := s.projects[workspace.UUID][key]; !found {
+		writeSample(w, projectNotFoundSample)
+		return
+	}
+	for _, repository := range s.repositories[workspace.UUID] {
+		if repository.repository.Project.Key == key {
+			writeSample(w, projectNotEmptySample)
+			return
+		}
+	}
+
+	delete(s.projects[workspace.UUID], key)
+	w.WriteHeader(http.StatusNoContent)
 }

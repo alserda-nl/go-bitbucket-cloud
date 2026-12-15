@@ -1,0 +1,160 @@
+package fakebitbucket_test
+
+import (
+	"net/http"
+	"net/url"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+)
+
+func TestServer_RefusesACreateBodyItCannotRead(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	seededRepository(fake, workspace, project, "website")
+
+	for _, path := range []string{
+		"/2.0/workspaces/acme/projects",
+		"/2.0/repositories/acme/other",
+		"/2.0/repositories/acme/website/environments",
+	} {
+		assert.Equal(t, http.StatusBadRequest, sendBody(t, fake, http.MethodPost, path, `not JSON`).status, "POST %s", path)
+	}
+}
+
+func TestServer_AnswersARepositoryCreateItHasNoRecordedAnswerForWith501(t *testing.T) {
+	// The fake has no recorded answer for a project the workspace does not have, or for a workspace
+	// without a project.
+	fake := fakebitbucket.New(t)
+	seededWorkspace(fake, "acme")
+
+	assert.Equal(t, http.StatusNotImplemented, sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website", `{"scm": "git", "is_private": true, "project": {"key": "NOSUCH"}}`).status)
+	assert.Equal(t, http.StatusNotImplemented, sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website", `{"scm": "git", "is_private": true}`).status)
+}
+
+func TestServer_ListsARunnerWithoutTheVersionItsReadHas(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	runner := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+	require.NotNil(t, runner.State.Version, "the runner's sample has a version")
+
+	answer := send(t, fake, http.MethodGet, "/2.0/workspaces/acme/pipelines-config/runners")
+
+	state := answer.body["values"].([]any)[0].(map[string]any)["state"].(map[string]any)
+	assert.NotContains(t, state, "version")
+}
+
+func TestServer_ListsRunnersNewestFirst(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	older := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+	newer := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+
+	answer := send(t, fake, http.MethodGet, "/2.0/workspaces/acme/pipelines-config/runners")
+
+	values := answer.body["values"].([]any)
+	require.Len(t, values, 2)
+	assert.Equal(t, newer.UUID, values[0].(map[string]any)["uuid"])
+	assert.Equal(t, older.UUID, values[1].(map[string]any)["uuid"])
+}
+
+func TestServer_RefusesACreateWithoutItsName(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	seededRepository(fake, workspace, project, "website")
+
+	cases := []struct {
+		name            string
+		path            string
+		body            string
+		expectedMessage string
+	}{
+		{
+			name:            "a project without a name",
+			path:            "/2.0/workspaces/acme/projects",
+			body:            `{"key": "NEW"}`,
+			expectedMessage: "fakebitbucket takes no project without a key and a name",
+		},
+		{
+			name:            "an environment without a name",
+			path:            "/2.0/repositories/acme/website/environments",
+			body:            `{"environment_type": {"name": "Test"}}`,
+			expectedMessage: "fakebitbucket takes no environment without a name",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, http.MethodPost, testCase.path, testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+			assert.Equal(t, testCase.expectedMessage, answer.body["error"].(map[string]any)["message"])
+		})
+	}
+}
+
+func TestServer_ReadsARepositoryByItsUUID(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+
+	answer := send(t, fake, http.MethodGet, "/2.0/repositories/acme/"+url.PathEscape(repository.UUID))
+
+	assert.Equal(t, http.StatusOK, answer.status)
+	assert.Equal(t, "website", answer.body["slug"])
+}
+
+func TestServer_RefusesWhatTheRepositoryHasAlready(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	seededRepository(fake, workspace, project, "website")
+	environment := `{"name": "review", "environment_type": {"name": "Test"}}`
+	sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/environments", environment)
+
+	cases := []struct {
+		name            string
+		path            string
+		body            string
+		expectedMessage string
+	}{
+		{
+			name:            "a repository's slug",
+			path:            "/2.0/repositories/acme/website",
+			body:            `{"scm": "git", "is_private": true}`,
+			expectedMessage: "Repository with this Slug and Owner already exists.",
+		},
+		{
+			name:            "an environment's slug",
+			path:            "/2.0/repositories/acme/website/environments",
+			body:            environment,
+			expectedMessage: "The request body contains invalid properties",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, http.MethodPost, testCase.path, testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+			assert.Contains(t, string(answer.raw), testCase.expectedMessage)
+		})
+	}
+}
+
+func TestServer_HidesAPrivateRepositoryFromAReaderWithoutACredential(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	seededRepository(fake, workspace, project, "website")
+
+	answer := sendAnonymously(t, fake, http.MethodGet, "/2.0/repositories/acme/website")
+
+	assert.Equal(t, http.StatusNotFound, answer.status)
+}

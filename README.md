@@ -34,8 +34,15 @@ An API token needs the scope of each call it makes, as Atlassian's API reference
 | Call | API token scope |
 |---|---|
 | `Workspaces.Get` | `read:workspace:bitbucket` |
-| `Workspaces.ListProjects` | `read:project:bitbucket` |
-| `Projects.Get` | `read:project:bitbucket` |
+| `Workspaces.ListProjects`, `Projects.Get` | `read:project:bitbucket` |
+| `Projects.Create`, `Projects.Delete` | `admin:project:bitbucket` |
+| `Repositories.Get` | `read:repository:bitbucket` |
+| `Repositories.Create` | `admin:repository:bitbucket` |
+| `Repositories.Delete` | `delete:repository:bitbucket` |
+| `Deployments.GetEnvironment`, and the `List...Variables` and `Get...Variable` calls of `Pipelines` | `read:pipeline:bitbucket` |
+| `Deployments.CreateEnvironment`, `Deployments.DeleteEnvironment`, and the `Create`, `Update` and `Delete` variable calls of `Pipelines` | `admin:pipeline:bitbucket` |
+| `Pipelines.ListWorkspaceRunners` | `read:runner:bitbucket` |
+| `Webhooks.ListWorkspaceHooks` | `read:webhook:bitbucket` |
 
 ### Options
 

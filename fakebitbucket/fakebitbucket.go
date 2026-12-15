@@ -1,7 +1,9 @@
 package fakebitbucket
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -41,7 +43,7 @@ const (
 	CredentialBearer = "bearer"
 )
 
-// Request is a request the fake received, without its headers and body.
+// Request is a request the fake received, without its headers.
 type Request struct {
 	// Method is the request's HTTP method.
 	Method string
@@ -54,6 +56,8 @@ type Request struct {
 	// Route is the pattern of the route that answered, such as "GET /2.0/workspaces/{workspace}",
 	// or "/" for a path the fake has no route for.
 	Route string
+	// Body is the body as it was sent, nil for none, so a test can check what a write sent.
+	Body []byte
 }
 
 // Server is the fake Bitbucket, on an httptest.Server whose URL goes to client.WithEndpoint.
@@ -71,6 +75,16 @@ type Server struct {
 	projects map[models.UUID]map[string]*storedProject
 	// lastSeeded is the number SeedProject gave the project it stored last.
 	lastSeeded int
+	// repositories holds the repositories by their workspace's UUID, then by their slug.
+	repositories map[models.UUID]map[string]*storedRepository
+	// workspaceVariables holds the workspaces' pipeline variables by the workspace's UUID.
+	workspaceVariables map[models.UUID]*variables
+	// newVariablesHiddenLists is how many lists of its parent a new variable stays out of.
+	newVariablesHiddenLists int
+	// hooks holds the workspaces' webhooks by the workspace's UUID, oldest first.
+	hooks map[models.UUID][]models.WebhookSubscription
+	// runners holds the workspaces' runners by the workspace's UUID, oldest first.
+	runners map[models.UUID][]models.PipelineRunner
 	// tokens holds the access tokens the token address issued that have not expired.
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
@@ -87,9 +101,13 @@ func New(t testing.TB) *Server {
 	t.Helper()
 
 	server := &Server{
-		workspaces: map[string]models.Workspace{},
-		projects:   map[models.UUID]map[string]*storedProject{},
-		tokens:     map[string]bool{},
+		workspaces:         map[string]models.Workspace{},
+		projects:           map[models.UUID]map[string]*storedProject{},
+		repositories:       map[models.UUID]map[string]*storedRepository{},
+		workspaceVariables: map[models.UUID]*variables{},
+		hooks:              map[models.UUID][]models.WebhookSubscription{},
+		runners:            map[models.UUID][]models.PipelineRunner{},
+		tokens:             map[string]bool{},
 	}
 
 	routes := http.NewServeMux()
@@ -107,11 +125,53 @@ func New(t testing.TB) *Server {
 // routes returns every route the fake serves, by its pattern. TestAnswers sends each one a request,
 // so no route escapes the check TestAnswers' doc describes.
 func (s *Server) routes() map[string]http.HandlerFunc {
+	// The path patterns several routes share.
+	const (
+		repository          = "/2.0/repositories/{workspace}/{repo_slug}"
+		environment         = repository + "/environments/{environment_uuid}"
+		workspaceVariables  = "/2.0/workspaces/{workspace}/pipelines-config/variables"
+		repositoryVariables = repository + "/pipelines_config/variables"
+		deploymentVariables = repository + "/deployments_config/environments/{environment_uuid}/variables"
+		variable            = "/{variable_uuid}"
+	)
+
+	repositoryRoute := func(handle func(http.ResponseWriter, *http.Request, *storedRepository)) http.HandlerFunc {
+		return s.repositoryRoute(repositoryNotFoundSample, handle)
+	}
+	variablesRoute := func(handle func(http.ResponseWriter, *http.Request, *storedRepository)) http.HandlerFunc {
+		return s.repositoryRoute(repositoryVariablesNotFoundSample, handle)
+	}
+
 	return map[string]http.HandlerFunc{
-		fmt.Sprintf("POST %s", TokenPath):                        s.handleToken,
-		"GET /2.0/workspaces/{workspace}":                        s.workspaceRoute(handleGetWorkspace),
-		"GET /2.0/workspaces/{workspace}/projects":               s.workspaceRoute(s.handleListProjects),
-		"GET /2.0/workspaces/{workspace}/projects/{project_key}": s.workspaceRoute(s.handleGetProject),
+		fmt.Sprintf("POST %s", TokenPath):                           s.handleToken,
+		"GET /2.0/workspaces/{workspace}":                           s.workspaceRoute(handleGetWorkspace),
+		"GET /2.0/workspaces/{workspace}/projects":                  s.workspaceRoute(s.handleListProjects),
+		"POST /2.0/workspaces/{workspace}/projects":                 s.workspaceRoute(s.handleCreateProject),
+		"GET /2.0/workspaces/{workspace}/projects/{project_key}":    s.workspaceRoute(s.handleGetProject),
+		"DELETE /2.0/workspaces/{workspace}/projects/{project_key}": s.workspaceRoute(s.handleDeleteProject),
+		"GET /2.0/workspaces/{workspace}/hooks":                     s.workspaceRoute(s.handleListHooks),
+		"GET /2.0/workspaces/{workspace}/pipelines-config/runners":  s.workspaceRoute(s.handleListRunners),
+		"GET " + workspaceVariables:                                 s.workspaceRoute(s.handleWorkspaceVariables),
+		"POST " + workspaceVariables:                                s.workspaceRoute(s.handleWorkspaceVariables),
+		"GET " + workspaceVariables + variable:                      s.workspaceRoute(s.handleWorkspaceVariable),
+		"PUT " + workspaceVariables + variable:                      s.workspaceRoute(s.handleWorkspaceVariable),
+		"DELETE " + workspaceVariables + variable:                   s.workspaceRoute(s.handleWorkspaceVariable),
+		"POST " + repository:                                        s.workspaceRoute(s.handleCreateRepository),
+		"GET " + repository:                                         repositoryRoute(s.handleGetRepository),
+		"DELETE " + repository:                                      repositoryRoute(s.handleDeleteRepository),
+		"POST " + repository + "/environments":                      repositoryRoute(s.handleCreateEnvironment),
+		"GET " + environment:                                        repositoryRoute(s.handleEnvironment),
+		"DELETE " + environment:                                     repositoryRoute(s.handleEnvironment),
+		"GET " + repositoryVariables:                                variablesRoute(s.handleRepositoryVariables),
+		"POST " + repositoryVariables:                               variablesRoute(s.handleRepositoryVariables),
+		"GET " + repositoryVariables + variable:                     variablesRoute(s.handleRepositoryVariable),
+		"PUT " + repositoryVariables + variable:                     variablesRoute(s.handleRepositoryVariable),
+		"DELETE " + repositoryVariables + variable:                  variablesRoute(s.handleRepositoryVariable),
+		"GET " + deploymentVariables:                                variablesRoute(s.handleDeploymentVariables),
+		"POST " + deploymentVariables:                               variablesRoute(s.handleDeploymentVariables),
+		"GET " + deploymentVariables + variable:                     variablesRoute(s.handleDeploymentVariable),
+		"PUT " + deploymentVariables + variable:                     variablesRoute(s.handleDeploymentVariable),
+		"DELETE " + deploymentVariables + variable:                  variablesRoute(s.handleDeploymentVariable),
 	}
 }
 
@@ -157,6 +217,13 @@ func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 
 // record keeps a request for Requests.
 func (s *Server) record(r *http.Request, credential, route string) {
+	// The route reads the body again after it.
+	body, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	if len(body) == 0 {
+		body = nil
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -166,6 +233,7 @@ func (s *Server) record(r *http.Request, credential, route string) {
 		Query:      r.URL.Query(),
 		Credential: credential,
 		Route:      route,
+		Body:       body,
 	})
 }
 

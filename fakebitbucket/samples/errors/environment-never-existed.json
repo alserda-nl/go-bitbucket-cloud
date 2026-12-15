@@ -1,0 +1,14 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {},
+        "key": "unexpected.response.body"
+      },
+      "detail": "Unexpected response body",
+      "message": "Bad request"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "detail": "The value provided is not a valid uuid.",
+      "message": "Not found"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 404
+}

@@ -1,0 +1,26 @@
+{
+  "category": {
+    "name": "Acceptance"
+  },
+  "deployment_gate_enabled": false,
+  "environment_lock_enabled": true,
+  "environment_type": {
+    "name": "Staging",
+    "rank": 1,
+    "type": "deployment_environment_type"
+  },
+  "hidden": false,
+  "lock": {
+    "name": "OPEN",
+    "type": "deployment_environment_lock_open"
+  },
+  "name": "acceptance",
+  "rank": 0,
+  "restrictions": {
+    "admin_only": false,
+    "type": "deployment_restrictions_configuration"
+  },
+  "slug": "acceptance",
+  "type": "deployment_environment",
+  "uuid": "{00000000-0000-4000-8000-000000000001}"
+}
