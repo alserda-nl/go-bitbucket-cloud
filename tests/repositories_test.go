@@ -237,6 +237,64 @@ func TestRepositories_AnUpdateThatSendsTheUnchangedNameChangesTheRest(t *testing
 		and().the_repository_has_the_description("The website")
 }
 
+func TestProjects_AKeyChangeIsSentAgainAfterA429Only(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().bitbucket_answers_the_next_request_with(502).
+		and().the_project_key_is_changed("WEB", "SITE")
+
+	then.the_call_is_refused_with(502).
+		and().the_update_was_sent_once_to("/2.0/workspaces/acme/projects/WEB")
+
+	// The key change goes through once Bitbucket answers 429 instead.
+	when.bitbucket_answers_the_next_request_with(429).
+		and().the_project_key_is_changed("WEB", "SITE")
+
+	then.the_project_kept_its_uuid_under_the_key("SITE")
+}
+
+func TestRepositories_ARenameBySlugIsSentAgainAfterA429Only(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().bitbucket_answers_the_next_request_with(502).
+		and().the_repository_is_renamed("website", "My Site")
+
+	then.the_call_is_refused_with(502).
+		and().the_update_was_sent_once_to("/2.0/repositories/acme/website")
+
+	// The rename goes through once Bitbucket answers 429 instead.
+	when.bitbucket_answers_the_next_request_with(429).
+		and().the_repository_is_renamed("website", "My Site")
+
+	then.the_repository_kept_its_uuid_at_the_slug("my-site")
+}
+
+func TestRepositories_AnUpdateThatKeepsItsAddressIsSentAgainAfterA5xx(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().bitbucket_answers_the_next_request_with(502).
+		and().the_repository_description_is_changed("website", "The website")
+
+	then.the_repository_has_the_description("The website")
+
+	// Addressed by its UUID, the repository keeps its address when the rename moves it.
+	when.bitbucket_answers_the_next_request_with(502).
+		and().the_repository_is_renamed_by_its_uuid("My Site")
+
+	then.the_repository_kept_its_uuid_at_the_slug("my-site")
+}
+
 func TestRepositories_ANewNameMovesTheRepositoryToTheNamesSlug(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 

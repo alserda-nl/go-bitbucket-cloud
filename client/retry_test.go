@@ -19,6 +19,7 @@ func TestRetryTransport_TriesAgainWhatTheAnswerAllows(t *testing.T) {
 		name             string
 		method           string
 		repeatable       bool
+		unrepeatable     bool
 		statuses         []int
 		expectedStatus   int
 		expectedAttempts int
@@ -60,6 +61,22 @@ func TestRetryTransport_TriesAgainWhatTheAnswerAllows(t *testing.T) {
 			expectedAttempts: 2,
 		},
 		{
+			name:             "a PUT that moves its object after a 429",
+			method:           http.MethodPut,
+			unrepeatable:     true,
+			statuses:         []int{429, 200},
+			expectedStatus:   http.StatusOK,
+			expectedAttempts: 2,
+		},
+		{
+			name:             "a PUT that moves its object not after a 5xx, which would go to the address it left",
+			method:           http.MethodPut,
+			unrepeatable:     true,
+			statuses:         []int{503, 200},
+			expectedStatus:   http.StatusServiceUnavailable,
+			expectedAttempts: 1,
+		},
+		{
 			name:             "nothing after a 404",
 			method:           http.MethodGet,
 			statuses:         []int{404, 200},
@@ -75,8 +92,13 @@ func TestRetryTransport_TriesAgainWhatTheAnswerAllows(t *testing.T) {
 				responses = append(responses, stubResponse(status, nil, ""))
 			}
 
+			ctx := t.Context()
+			if testCase.unrepeatable {
+				ctx = withUnrepeatable(ctx)
+			}
+
 			next := &recordingTransport{responses: responses}
-			request, err := http.NewRequest(testCase.method, "https://api.bitbucket.org/2.0/thing", nil)
+			request, err := http.NewRequestWithContext(ctx, testCase.method, "https://api.bitbucket.org/2.0/thing", nil)
 			require.NoError(t, err)
 
 			retries := newRetries(next, 4)

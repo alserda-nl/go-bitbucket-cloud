@@ -89,9 +89,13 @@ func (s *repositoryStage) the_project_privacy_is_set(key string, private bool) *
 	return s
 }
 
+func (s *repositoryStage) bitbucket_answers_the_next_request_with(status int) *repositoryStage {
+	s.fake.FailNext(status, 1)
+	return s
+}
+
 func (s *repositoryStage) the_project_key_is_changed(from, to string) *repositoryStage {
 	s.project, s.err = s.client.Projects.Update(s.t.Context(), s.workspace.Slug, from, models.ProjectUpdate{Key: new(to)})
-	s.require.NoError(s.err)
 	return s
 }
 
@@ -184,6 +188,11 @@ func (s *repositoryStage) the_repository_is_updated_with_its_name_and_the_descri
 
 func (s *repositoryStage) the_repository_is_renamed(slug, name string) *repositoryStage {
 	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{Name: new(name)})
+	return s
+}
+
+func (s *repositoryStage) the_repository_is_renamed_by_its_uuid(name string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, s.repositoryUUID, models.RepositoryUpdate{Name: new(name)})
 	return s
 }
 
@@ -463,6 +472,11 @@ func (s *repositoryStage) the_project_is_public() *repositoryStage {
 	return s
 }
 
+func (s *repositoryStage) the_update_was_sent_once_to(path string) *repositoryStage {
+	s.assert.Len(s.requestsOf(http.MethodPut, path), 1)
+	return s
+}
+
 func (s *repositoryStage) the_project_is_not_found() *repositoryStage {
 	s.assert.ErrorIs(s.err, client.ErrNotFound)
 	return s
@@ -622,11 +636,15 @@ func (s *repositoryStage) the_list_holds_n_environments(count int) *repositorySt
 }
 
 func (s *repositoryStage) the_environments_list_took_one_request_for_a_page_of(pageSize string) *repositoryStage {
-	lists := slices.DeleteFunc(requestsTo(s.fake, "/2.0/repositories/acme/website/environments"), func(request fakebitbucket.Request) bool {
-		return request.Method != http.MethodGet
-	})
-
+	lists := s.requestsOf(http.MethodGet, "/2.0/repositories/acme/website/environments")
 	s.require.Len(lists, 1)
 	s.assert.Equal(pageSize, lists[0].Query.Get("pagelen"))
 	return s
+}
+
+// requestsOf returns the requests with method the fake got for path.
+func (s *repositoryStage) requestsOf(method, path string) []fakebitbucket.Request {
+	return slices.DeleteFunc(requestsTo(s.fake, path), func(request fakebitbucket.Request) bool {
+		return request.Method != method
+	})
 }

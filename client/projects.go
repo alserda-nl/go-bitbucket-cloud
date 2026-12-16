@@ -32,6 +32,10 @@ func (a *ProjectsArea) Create(ctx context.Context, workspace string, project mod
 // its value, and a new Key renames the project, whose old key then answers 404. Bitbucket creates a
 // project at a key the workspace does not have. An API token needs the scope admin:project:bitbucket.
 func (a *ProjectsArea) Update(ctx context.Context, workspace, projectKey string, project models.ProjectUpdate) (*models.Project, error) {
+	if project.Key != nil && *project.Key != projectKey {
+		ctx = withUnrepeatable(ctx)
+	}
+
 	return callFor[models.Project](ctx, a.client, http.MethodPut, apiPath("workspaces", workspace, "projects", projectKey), project)
 }
 

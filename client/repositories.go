@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -33,6 +34,11 @@ func (a *RepositoriesArea) Get(ctx context.Context, workspace, repoSlug string) 
 // a new name moves it to the name's models.RepositorySlug. Bitbucket creates a repository at a slug the
 // workspace does not have. An API token needs the scope admin:repository:bitbucket.
 func (a *RepositoriesArea) Update(ctx context.Context, workspace, repoSlug string, repository models.RepositoryUpdate) (*models.Repository, error) {
+	// A repository addressed by its UUID in braces keeps its address when it moves.
+	if repository.Name != nil && !strings.HasPrefix(repoSlug, "{") && models.RepositorySlug(*repository.Name) != repoSlug {
+		ctx = withUnrepeatable(ctx)
+	}
+
 	return callFor[models.Repository](ctx, a.client, http.MethodPut, apiPath("repositories", workspace, repoSlug), repository)
 }
 
