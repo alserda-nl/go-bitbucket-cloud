@@ -108,6 +108,30 @@ func (s *Server) SeedEnvironment(repository models.Repository, environment model
 	return environment
 }
 
+// HideEnvironment keeps a stored deployment environment out of its repository's next lists, as many as
+// lists, as Bitbucket's list can leave out an environment created moments before. It panics for an
+// environment the fake does not have.
+func (s *Server) HideEnvironment(environment models.DeploymentEnvironment, lists int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for _, repositories := range s.repositories {
+		for _, repository := range repositories {
+			if repository.environmentIndex(environment.UUID) < 0 {
+				continue
+			}
+
+			if repository.hiddenEnvironmentLists == nil {
+				repository.hiddenEnvironmentLists = map[string]int{}
+			}
+			repository.hiddenEnvironmentLists[strings.ToLower(environment.UUID)] = lists
+			return
+		}
+	}
+
+	panic("fakebitbucket: HideEnvironment: the fake has no environment " + environment.UUID)
+}
+
 // handleCreateEnvironment creates an environment in the repository the path names. A name whose slug
 // the repository has is refused, as Bitbucket does where its specification documents 409, and so is
 // an environment beyond environmentsLimit.
@@ -170,6 +194,11 @@ func (s *Server) handleListEnvironments(w http.ResponseWriter, r *http.Request, 
 
 	items := make([]any, 0, len(environments))
 	for _, environment := range environments {
+		if uuid := strings.ToLower(environment.UUID); repository.hiddenEnvironmentLists[uuid] > 0 {
+			repository.hiddenEnvironmentLists[uuid]--
+			continue
+		}
+
 		items = append(items, environment)
 	}
 
