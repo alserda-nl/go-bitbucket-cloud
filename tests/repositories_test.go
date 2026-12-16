@@ -372,7 +372,43 @@ func TestEnvironments_ARenameKeepsTheRestrictions(t *testing.T) {
 		and().the_environment_is_read()
 
 	then.the_environment_has_the_slug("acc").
+		and().the_environment_has_the_name_and_category("acc", "Acc").
 		and().the_environment_is_for_admins_only()
+}
+
+func TestEnvironments_ANewNameOfTheSameSlugIsTaken(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().an_environment_is_created("acceptance").
+		and().the_environment_is_renamed("Acceptance").
+		and().the_environment_is_read()
+
+	then.the_environment_has_the_slug("acceptance").
+		and().the_environment_has_the_name_and_category("Acceptance", "Acceptance")
+}
+
+func TestEnvironments_TheAdminOnlyRestrictionIsLiftedByFalse(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().an_environment_only_admins_may_deploy_to_is_created("production").
+		and().every_member_may_deploy_to_the_environment().
+		and().the_environment_is_read()
+
+	then.every_member_may_deploy_to_it()
+
+	// A create that sends admin_only false leaves the environment open to every member too.
+	when.an_environment_every_member_may_deploy_to_is_created("review").
+		and().the_environment_is_read()
+
+	then.every_member_may_deploy_to_it()
 }
 
 func TestEnvironments_ACreateSetsTheRestrictions(t *testing.T) {
@@ -387,6 +423,20 @@ func TestEnvironments_ACreateSetsTheRestrictions(t *testing.T) {
 
 	then.the_environment_has_the_slug("production").
 		and().the_environment_is_for_admins_only()
+}
+
+func TestEnvironments_TheListAsksForTheLargestPageOnce(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().n_environments_are_created(10).
+		and().the_environments_are_listed()
+
+	then.the_list_holds_n_environments(10).
+		and().the_environments_list_took_one_request_for_a_page_of("100")
 }
 
 func TestEnvironments_ARepositoryHoldsAtMostTenEnvironments(t *testing.T) {

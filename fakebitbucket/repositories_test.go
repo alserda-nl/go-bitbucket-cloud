@@ -178,6 +178,32 @@ func TestServer_HidesAPrivateRepositoryFromARequestWithoutACredential(t *testing
 	assert.Equal(t, http.StatusNotFound, update.status)
 }
 
+func TestServer_ListsEnvironmentsByRankThenUUID(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	staging := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("Staging"))
+	staging.Rank = 1
+	later := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("later"))
+	later.UUID = "{00000000-0000-4000-8000-000000000002}"
+	earlier := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("earlier"))
+	earlier.UUID = "{00000000-0000-4000-8000-000000000001}"
+	fake.SeedEnvironment(repository, staging)
+	fake.SeedEnvironment(repository, later)
+	fake.SeedEnvironment(repository, earlier)
+
+	answer := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/environments")
+
+	values := answer.body["values"].([]any)
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, value.(map[string]any)["name"].(string))
+	}
+
+	assert.Equal(t, []string{"earlier", "later", "Staging"}, names)
+}
+
 func TestServer_RefusesAnEnvironmentChangeOfAnythingButTheNameAndTheRestrictions(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := seededWorkspace(fake, "acme")
@@ -282,6 +308,12 @@ func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(review.UUID) + "/changes",
 			body:   `{"change": {"name": "Staging"}}`,
+		},
+		{
+			name:   "an environment's new name together with a new type",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(review.UUID) + "/changes",
+			body:   `{"change": {"name": "other", "environment_type": {"name": "Production"}}}`,
 		},
 	}
 

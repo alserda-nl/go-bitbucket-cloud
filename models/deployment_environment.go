@@ -27,7 +27,8 @@ type DeploymentEnvironment struct {
 	Lock DeploymentEnvironmentLock `json:"lock"`
 	// Name is the environment's name, from which Bitbucket makes its slug.
 	Name string `json:"name"`
-	// Rank is the environment's place among those of its type.
+	// Rank orders the repository's environments before their UUIDs: 0 for one made through the API, and
+	// 0, 1 and 2 for the hidden Test, Staging and Production Bitbucket makes when pipelines are switched on.
 	Rank int64 `json:"rank"`
 	// Restrictions says who may deploy to the environment.
 	Restrictions DeploymentEnvironmentRestrictions `json:"restrictions"`

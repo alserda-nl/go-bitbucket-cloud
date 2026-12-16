@@ -2,6 +2,7 @@ package fakebitbucket
 
 import (
 	"bytes"
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -78,8 +79,7 @@ func NewEnvironment(opts ...EnvironmentOption) models.DeploymentEnvironment {
 		opt(&environment)
 	}
 
-	environment.Slug = models.DeploymentEnvironmentSlug(environment.Name)
-	environment.Category.Name = capitalised(environment.Name)
+	setEnvironmentName(&environment, environment.Name)
 	environment.EnvironmentType.Rank = environmentRanks[environment.EnvironmentType.Name]
 
 	return environment
@@ -121,8 +121,7 @@ func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	slug := models.DeploymentEnvironmentSlug(body.Name)
-	if slices.ContainsFunc(repository.environments, func(e models.DeploymentEnvironment) bool { return e.Slug == slug }) {
+	if repository.environmentSlugTaken(models.DeploymentEnvironmentSlug(body.Name), "") {
 		writeSample(w, environmentExistsSample)
 		return
 	}
@@ -144,10 +143,7 @@ func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request,
 // handleEnvironment reads or deletes the environment the path names. Deleting one that is not there
 // answers 204, as Bitbucket does, and its variables stay.
 func (s *Server) handleEnvironment(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	index := slices.IndexFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
-		return strings.EqualFold(e.UUID, r.PathValue("environment_uuid"))
-	})
-
+	index := repository.environmentIndex(r.PathValue("environment_uuid"))
 	if r.Method == http.MethodDelete {
 		if index >= 0 {
 			repository.environments = slices.Delete(repository.environments, index, index+1)
@@ -165,11 +161,15 @@ func (s *Server) handleEnvironment(w http.ResponseWriter, r *http.Request, repos
 	writeJSON(w, http.StatusOK, repository.environments[index])
 }
 
-// handleListEnvironments lists the repository's environments, the hidden ones included, in the order the
-// fake stored them.
+// handleListEnvironments lists the repository's environments, the hidden ones included, ordered by rank
+// and then UUID, as Bitbucket orders them.
 func (s *Server) handleListEnvironments(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	items := make([]any, 0, len(repository.environments))
-	for _, environment := range repository.environments {
+	environments := slices.SortedFunc(slices.Values(repository.environments), func(a, b models.DeploymentEnvironment) int {
+		return cmp.Or(cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.UUID, b.UUID))
+	})
+
+	items := make([]any, 0, len(environments))
+	for _, environment := range environments {
 		items = append(items, environment)
 	}
 
@@ -177,12 +177,10 @@ func (s *Server) handleListEnvironments(w http.ResponseWriter, r *http.Request, 
 }
 
 // handleChangeEnvironment changes the environment's name or restrictions and answers 202 without a body,
-// as Bitbucket does, refusing any other field or none. A missing environment, and a name whose slug
-// another environment has, answer 501: the fake has no recorded answer for them.
+// as Bitbucket does, refusing a change of neither. The cases it has no recorded answer for get
+// handleNoRecordedAnswer's 501.
 func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	index := slices.IndexFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
-		return strings.EqualFold(e.UUID, r.PathValue("environment_uuid"))
-	})
+	index := repository.environmentIndex(r.PathValue("environment_uuid"))
 	if index < 0 {
 		handleNoRecordedAnswer(w, r, "a change of an environment the repository does not have")
 		return
@@ -199,27 +197,26 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 
 	// Bitbucket changes only the name and the restrictions, and refuses any other change, an empty one too.
 	var change models.DeploymentEnvironmentChange
-	decoder := json.NewDecoder(bytes.NewReader(body.Change))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&change) != nil || (change.Name == nil && change.Restrictions == nil) {
+	if json.Unmarshal(body.Change, &change) != nil || (change.Name == nil && change.Restrictions == nil) {
 		writeSample(w, environmentChangeNotSupportedSample)
+		return
+	}
+
+	strict := json.NewDecoder(bytes.NewReader(body.Change))
+	strict.DisallowUnknownFields()
+	if strict.Decode(&change) != nil {
+		handleNoRecordedAnswer(w, r, "a change of the name or the restrictions together with another field")
 		return
 	}
 
 	environment := &repository.environments[index]
 	if change.Name != nil {
-		slug := models.DeploymentEnvironmentSlug(*change.Name)
-		taken := slices.ContainsFunc(repository.environments, func(e models.DeploymentEnvironment) bool {
-			return e.Slug == slug && e.UUID != environment.UUID
-		})
-		if taken {
+		if repository.environmentSlugTaken(models.DeploymentEnvironmentSlug(*change.Name), environment.UUID) {
 			handleNoRecordedAnswer(w, r, "a new name whose slug another environment has")
 			return
 		}
 
-		environment.Name = *change.Name
-		environment.Slug = slug
-		environment.Category.Name = capitalised(*change.Name)
+		setEnvironmentName(environment, *change.Name)
 	}
 
 	if change.Restrictions != nil {
@@ -227,6 +224,28 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 	}
 
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// environmentIndex returns the index of the repository's environment with uuid, in any case, or -1.
+func (r *storedRepository) environmentIndex(uuid string) int {
+	return slices.IndexFunc(r.environments, func(e models.DeploymentEnvironment) bool {
+		return strings.EqualFold(e.UUID, uuid)
+	})
+}
+
+// environmentSlugTaken reports whether an environment of the repository, but the one with exceptUUID,
+// has slug.
+func (r *storedRepository) environmentSlugTaken(slug, exceptUUID string) bool {
+	return slices.ContainsFunc(r.environments, func(e models.DeploymentEnvironment) bool {
+		return e.Slug == slug && e.UUID != exceptUUID
+	})
+}
+
+// setEnvironmentName gives the environment name, and the slug and category Bitbucket makes from it.
+func setEnvironmentName(environment *models.DeploymentEnvironment, name string) {
+	environment.Name = name
+	environment.Slug = models.DeploymentEnvironmentSlug(name)
+	environment.Category.Name = capitalised(name)
 }
 
 // hiddenDefaults returns the hidden environments Test, Staging and Production, ranked in that order,

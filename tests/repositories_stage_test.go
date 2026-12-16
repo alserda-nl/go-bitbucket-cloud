@@ -3,6 +3,8 @@ package e2e
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -289,6 +291,16 @@ func (s *repositoryStage) an_environment_only_admins_may_deploy_to_is_created(na
 	return s
 }
 
+func (s *repositoryStage) an_environment_every_member_may_deploy_to_is_created(name string) *repositoryStage {
+	s.environment, s.err = s.client.Deployments.CreateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.DeploymentEnvironmentRequest{
+		Name:            name,
+		EnvironmentType: models.DeploymentEnvironmentTypeName{Name: models.DeploymentEnvironmentTypeTest},
+		Restrictions:    &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: false},
+	})
+	s.require.NoError(s.err)
+	return s
+}
+
 func (s *repositoryStage) n_environments_are_created(count int) *repositoryStage {
 	for number := range count {
 		s.an_environment_is_created(fmt.Sprintf("review-%02d", number))
@@ -317,6 +329,14 @@ func (s *repositoryStage) the_environment_is_renamed(name string) *repositorySta
 func (s *repositoryStage) only_admins_may_deploy_to_the_environment() *repositoryStage {
 	s.err = s.client.Deployments.UpdateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.environment.UUID, models.DeploymentEnvironmentChange{
 		Restrictions: &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: true},
+	})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) every_member_may_deploy_to_the_environment() *repositoryStage {
+	s.err = s.client.Deployments.UpdateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.environment.UUID, models.DeploymentEnvironmentChange{
+		Restrictions: &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: false},
 	})
 	s.require.NoError(s.err)
 	return s
@@ -386,6 +406,13 @@ func (s *repositoryStage) the_call_is_refused_with(status int) *repositoryStage 
 func (s *repositoryStage) the_environment_has_the_slug(slug string) *repositoryStage {
 	s.require.NoError(s.err)
 	s.assert.Equal(slug, s.environment.Slug)
+	return s
+}
+
+func (s *repositoryStage) the_environment_has_the_name_and_category(name, category string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(name, s.environment.Name)
+	s.assert.Equal(category, s.environment.Category.Name)
 	return s
 }
 
@@ -528,6 +555,7 @@ func (s *repositoryStage) the_environments_are_the_hidden_defaults() *repository
 	type environment struct {
 		name, slug, environmentType string
 		hidden                      bool
+		rank                        int64
 	}
 
 	actual := make([]environment, 0, len(s.environments))
@@ -537,27 +565,31 @@ func (s *repositoryStage) the_environments_are_the_hidden_defaults() *repository
 			slug:            e.Slug,
 			environmentType: e.EnvironmentType.Name,
 			hidden:          e.Hidden,
+			rank:            e.Rank,
 		})
 	}
 
-	s.assert.ElementsMatch([]environment{
+	s.assert.Equal([]environment{
 		{
 			name:            "Test",
 			slug:            "test",
 			environmentType: models.DeploymentEnvironmentTypeTest,
 			hidden:          true,
+			rank:            0,
 		},
 		{
 			name:            "Staging",
 			slug:            "staging",
 			environmentType: models.DeploymentEnvironmentTypeStaging,
 			hidden:          true,
+			rank:            1,
 		},
 		{
 			name:            "Production",
 			slug:            "production",
 			environmentType: models.DeploymentEnvironmentTypeProduction,
 			hidden:          true,
+			rank:            2,
 		},
 	}, actual)
 	return s
@@ -575,5 +607,26 @@ func (s *repositoryStage) the_environments_are_named(names ...string) *repositor
 
 func (s *repositoryStage) the_environment_is_for_admins_only() *repositoryStage {
 	s.assert.True(s.environment.Restrictions.AdminOnly)
+	return s
+}
+
+func (s *repositoryStage) every_member_may_deploy_to_it() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.False(s.environment.Restrictions.AdminOnly)
+	return s
+}
+
+func (s *repositoryStage) the_list_holds_n_environments(count int) *repositoryStage {
+	s.assert.Len(s.environments, count)
+	return s
+}
+
+func (s *repositoryStage) the_environments_list_took_one_request_for_a_page_of(pageSize string) *repositoryStage {
+	lists := slices.DeleteFunc(requestsTo(s.fake, "/2.0/repositories/acme/website/environments"), func(request fakebitbucket.Request) bool {
+		return request.Method != http.MethodGet
+	})
+
+	s.require.Len(lists, 1)
+	s.assert.Equal(pageSize, lists[0].Query.Get("pagelen"))
 	return s
 }
