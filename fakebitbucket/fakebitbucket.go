@@ -159,7 +159,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"DELETE " + workspaceVariables + variable:                   s.workspaceRoute(s.handleWorkspaceVariable),
 		"POST " + repository:                                        s.workspaceRoute(s.handleCreateRepository),
 		"GET " + repository:                                         repositoryRoute(s.handleGetRepository),
-		"PUT " + repository:                                         repositoryRoute(s.handleUpdateRepository),
+		"PUT " + repository:                                         s.workspaceRoute(s.handleUpdateRepository),
 		"DELETE " + repository:                                      repositoryRoute(s.handleDeleteRepository),
 		"GET " + repository + "/pipelines_config":                   repositoryRoute(s.handlePipelinesConfig),
 		"PUT " + repository + "/pipelines_config":                   repositoryRoute(s.handlePipelinesConfig),
@@ -298,4 +298,10 @@ func visible(r *http.Request, isPrivate bool) bool {
 // fails instead of looking like a 404.
 func handleNoRoute(w http.ResponseWriter, r *http.Request) {
 	writeError(w, http.StatusNotImplemented, fmt.Sprintf("fakebitbucket has no route for %s %s", r.Method, r.URL.EscapedPath()))
+}
+
+// handleNoRecordedAnswer answers 501 for a request on a route the fake has, but in a case it has no
+// recorded answer for, which the message names.
+func handleNoRecordedAnswer(w http.ResponseWriter, r *http.Request, request string) {
+	writeError(w, http.StatusNotImplemented, fmt.Sprintf("fakebitbucket has no recorded answer for %s %s: %s", r.Method, r.URL.EscapedPath(), request))
 }

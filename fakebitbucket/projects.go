@@ -272,7 +272,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, wor
 	key := r.PathValue("project_key")
 	stored, found := s.projects[workspace.UUID][key]
 	if !found {
-		handleNoRoute(w, r)
+		handleNoRecordedAnswer(w, r, "an update at a key the workspace does not have, where Bitbucket creates a project")
 		return
 	}
 
@@ -284,7 +284,7 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, wor
 	project := stored.project
 	if body.Key != nil && *body.Key != key {
 		if _, taken := s.projects[workspace.UUID][*body.Key]; taken {
-			handleNoRoute(w, r)
+			handleNoRecordedAnswer(w, r, "a new key another project has")
 			return
 		}
 

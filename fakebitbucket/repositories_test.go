@@ -148,15 +148,17 @@ func TestServer_RefusesWhatTheRepositoryHasAlready(t *testing.T) {
 	}
 }
 
-func TestServer_HidesAPrivateRepositoryFromAReaderWithoutACredential(t *testing.T) {
+func TestServer_HidesAPrivateRepositoryFromARequestWithoutACredential(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := seededWorkspace(fake, "acme")
 	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
 	seededRepository(fake, workspace, project, "website")
 
-	answer := sendAnonymously(t, fake, http.MethodGet, "/2.0/repositories/acme/website")
+	read := sendAnonymously(t, fake, http.MethodGet, "/2.0/repositories/acme/website")
+	update := sendAnonymously(t, fake, http.MethodPut, "/2.0/repositories/acme/website")
 
-	assert.Equal(t, http.StatusNotFound, answer.status)
+	assert.Equal(t, http.StatusNotFound, read.status)
+	assert.Equal(t, http.StatusNotFound, update.status)
 }
 
 func TestServer_RefusesAnEnvironmentChangeOfAnythingButTheNameAndTheRestrictions(t *testing.T) {
@@ -233,6 +235,12 @@ func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
 			body:   `{"project": {"key": "NOSUCHPROJECT"}}`,
 		},
 		{
+			name:   "a repository update at a slug the workspace does not have, which Bitbucket creates",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/blog",
+			body:   `{"description": "A blog"}`,
+		},
+		{
 			name:   "a change of an environment the repository does not have",
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/environments/%7B11111111-2222-4333-8444-555555555555%7D/changes",
@@ -251,8 +259,16 @@ func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
 			answer := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
 
 			assert.Equal(t, http.StatusNotImplemented, answer.status)
+			assert.Contains(t, errorMessage(answer.body), "fakebitbucket has no recorded answer for "+testCase.method)
 		})
 	}
+
+	// None of the refused requests changed anything.
+	assert.Equal(t, "WEB", send(t, fake, http.MethodGet, "/2.0/repositories/acme/website").body["project"].(map[string]any)["key"])
+	assert.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, "/2.0/workspaces/acme/projects/WEB").status)
+	assert.Equal(t, http.StatusNotFound, send(t, fake, http.MethodGet, "/2.0/workspaces/acme/projects/NEW").status)
+	assert.Equal(t, http.StatusNotFound, send(t, fake, http.MethodGet, "/2.0/repositories/acme/blog").status)
+	assert.Equal(t, "review", send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/environments/"+url.PathEscape(review.UUID)).body["name"])
 }
 
 func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {

@@ -221,7 +221,7 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 	project, found := s.projectFor(workspace, body.Project)
 	switch {
 	case !found:
-		handleNoRoute(w, r)
+		handleNoRecordedAnswer(w, r, "a repository in a project the workspace does not have")
 		return
 	case project.project.IsPrivate && !body.IsPrivate:
 		writeSample(w, repositoryPublicInPrivateProjectSample)
@@ -277,8 +277,18 @@ func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, rep
 
 // handleUpdateRepository changes the fields the body has, as Bitbucket's PUT does: a name of another slug moves
 // the repository there unless nameTaken finds the name, its own included, and a repository at a slug its name
-// does not make takes nothing else. A project the workspace lacks answers 501: the fake has no recorded answer.
-func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, stored *storedRepository) {
+// does not make takes nothing else. A slug or project the workspace lacks answers 501.
+func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	stored, found := s.findRepository(workspace, r.PathValue("repo_slug"))
+	switch {
+	case !found:
+		handleNoRecordedAnswer(w, r, "an update at a slug the workspace does not have, where Bitbucket creates a repository")
+		return
+	case !visible(r, stored.repository.IsPrivate):
+		writeSample(w, repositoryNotFoundSample)
+		return
+	}
+
 	body, ok := decodeBody[models.RepositoryUpdate](w, r, "repository")
 	if !ok {
 		return
@@ -291,11 +301,10 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	workspace, _ := s.findWorkspace(repository.Workspace.UUID)
 	if body.Project != nil {
 		project, found := s.projectFor(workspace, body.Project)
 		if !found {
-			handleNoRoute(w, r)
+			handleNoRecordedAnswer(w, r, "a move to a project the workspace does not have")
 			return
 		}
 

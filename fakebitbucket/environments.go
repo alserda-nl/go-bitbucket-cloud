@@ -176,7 +176,7 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 		return strings.EqualFold(e.UUID, r.PathValue("environment_uuid"))
 	})
 	if index < 0 {
-		handleNoRoute(w, r)
+		handleNoRecordedAnswer(w, r, "a change of an environment the repository does not have")
 		return
 	}
 
@@ -205,7 +205,7 @@ func (s *Server) handleChangeEnvironment(w http.ResponseWriter, r *http.Request,
 			return e.Slug == slug && e.UUID != environment.UUID
 		})
 		if taken {
-			handleNoRoute(w, r)
+			handleNoRecordedAnswer(w, r, "a new name whose slug another environment has")
 			return
 		}
 
