@@ -2,8 +2,22 @@ package models
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 )
+
+// The fork policies of a repository, as Atlassian's API reference defines them.
+const (
+	// ForkPolicyAllowForks allows every fork.
+	ForkPolicyAllowForks = "allow_forks"
+	// ForkPolicyNoPublicForks allows private forks only.
+	ForkPolicyNoPublicForks = "no_public_forks"
+	// ForkPolicyNoForks allows no fork.
+	ForkPolicyNoForks = "no_forks"
+)
+
+// repositorySlugLongest is the longest slug Bitbucket makes from a name.
+const repositorySlugLongest = 62
 
 // Repository is a Bitbucket repository. Another object embeds a shorter form, with only the full
 // name, links, name, type and UUID, such as a fork's parent.
@@ -15,7 +29,8 @@ type Repository struct {
 	// EnforcedSignedCommits is left out of Bitbucket's specification and answered as null, so its type
 	// is unknown and it stays raw JSON.
 	EnforcedSignedCommits json.RawMessage `json:"enforced_signed_commits"`
-	// ForkPolicy says who may fork the repository: "allow_forks", "no_public_forks" or "no_forks".
+	// ForkPolicy says who may fork the repository: [ForkPolicyAllowForks], [ForkPolicyNoPublicForks] or
+	// [ForkPolicyNoForks]. Bitbucket refuses [ForkPolicyNoPublicForks] for a public repository.
 	ForkPolicy string `json:"fork_policy"`
 	// FullName is the workspace's slug and the repository's slug: "acme/website".
 	FullName string `json:"full_name"`
@@ -111,7 +126,8 @@ type OverrideSettings struct {
 }
 
 // RepositoryRequest is what a repository's create sends: Create(ctx, "acme", "website",
-// RepositoryRequest{SCM: "git", IsPrivate: true, Project: &ProjectKey{Key: "WEB"}}).
+// RepositoryRequest{SCM: "git", IsPrivate: true, Project: &ProjectKey{Key: "WEB"}}). An empty text
+// is left out.
 type RepositoryRequest struct {
 	// SCM is "git", the only kind Bitbucket makes.
 	SCM string `json:"scm"`
@@ -119,10 +135,92 @@ type RepositoryRequest struct {
 	IsPrivate bool `json:"is_private"`
 	// Project is the project to put the repository in; nil puts it in the workspace's oldest project.
 	Project *ProjectKey `json:"project,omitempty"`
+	// Name is the repository's name, repoSlug when left out. A name whose RepositorySlug is not repoSlug
+	// gives a repository that takes only a rename (see RepositoryUpdate.Name). Bitbucket refuses another
+	// repository's name, also in another case or with a space for a dash: "Web Site" next to "web-site".
+	Name string `json:"name,omitempty"`
+	// Description is the repository's description.
+	Description string `json:"description,omitempty"`
+	// Website is the repository's website.
+	Website string `json:"website,omitempty"`
+	// Language is the repository's programming language, such as "go".
+	Language string `json:"language,omitempty"`
+	// ForkPolicy says who may fork the repository; Bitbucket's default is [ForkPolicyAllowForks].
+	ForkPolicy string `json:"fork_policy,omitempty"`
+	// Links holds the repository's avatar.
+	Links *AvatarLinks `json:"links,omitempty"`
+}
+
+// RepositoryUpdate is what a repository's update sends; a nil field keeps its value:
+// Update(ctx, "acme", "website", RepositoryUpdate{Description: new("")}). Bitbucket ignores a slug,
+// so the update has none.
+type RepositoryUpdate struct {
+	// Name renames the repository, which moves it to the slug RepositorySlug makes from the new name; the
+	// old slug then answers 404. A repository at another slug than its name makes takes only such a move:
+	// Bitbucket refuses any other update of it with 400 on name, one with the unchanged name included.
+	Name *string `json:"name,omitempty"`
+	// Description is the repository's description.
+	Description *string `json:"description,omitempty"`
+	// Website is the repository's website.
+	Website *string `json:"website,omitempty"`
+	// Language is the repository's programming language; an empty one clears it.
+	Language *string `json:"language,omitempty"`
+	// IsPrivate is true for a repository only those with access to the workspace may see.
+	IsPrivate *bool `json:"is_private,omitempty"`
+	// ForkPolicy says who may fork the repository.
+	ForkPolicy *string `json:"fork_policy,omitempty"`
+	// Project moves the repository to the project with this key.
+	Project *ProjectKey `json:"project,omitempty"`
+	// Links holds the repository's new avatar.
+	Links *AvatarLinks `json:"links,omitempty"`
+}
+
+// OverrideSettingsUpdate is what a change of a repository's override settings sends; a nil field
+// keeps its value. False puts the repository's own setting in force.
+type OverrideSettingsUpdate struct {
+	// BranchingModel is true for a repository that follows its project's branching model.
+	BranchingModel *bool `json:"branching_model,omitempty"`
+	// DefaultMergeStrategy is true for a repository that follows its project's default merge strategy.
+	DefaultMergeStrategy *bool `json:"default_merge_strategy,omitempty"`
 }
 
 // ProjectKey names a project by its key, as a repository's create takes it.
 type ProjectKey struct {
 	// Key is the project's key, which is case-sensitive.
 	Key string `json:"key"`
+}
+
+// RepositorySlug returns the slug Bitbucket makes from a repository's name, which a rename moves the
+// repository to: "My Site & Docs!" makes "my-site-docs". The name is lowered, and every run of characters
+// but a-z, 0-9, _ and . becomes one dash, none at the ends. A slug over 62 characters is cut at its last
+// dash within the first 63, or at 62 when there is none.
+func RepositorySlug(name string) string {
+	var slug strings.Builder
+	dash := false
+
+	for _, r := range strings.ToLower(name) {
+		switch {
+		case 'a' <= r && r <= 'z', '0' <= r && r <= '9', r == '_', r == '.':
+			if dash {
+				slug.WriteByte('-')
+				dash = false
+			}
+
+			slug.WriteRune(r)
+		default:
+			dash = slug.Len() > 0
+		}
+	}
+
+	made := slug.String()
+	if len(made) <= repositorySlugLongest {
+		return made
+	}
+
+	// The 63rd character is read too, so a dash right after 62 characters keeps all 62.
+	if cut := strings.LastIndexByte(made[:repositorySlugLongest+1], '-'); cut > 0 {
+		return made[:cut]
+	}
+
+	return made[:repositorySlugLongest]
 }

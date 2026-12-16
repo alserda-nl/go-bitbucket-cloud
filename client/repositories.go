@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -27,6 +28,31 @@ func (a *RepositoriesArea) Create(ctx context.Context, workspace, repoSlug strin
 // needs the scope read:repository:bitbucket.
 func (a *RepositoriesArea) Get(ctx context.Context, workspace, repoSlug string) (*models.Repository, error) {
 	return callFor[models.Repository](ctx, a.client, http.MethodGet, apiPath("repositories", workspace, repoSlug), nil)
+}
+
+// Update changes the repository repoSlug and answers it as it is after: a nil field keeps its value, and
+// a new name moves it to the name's models.RepositorySlug; a repository at another slug takes only that
+// move (see models.RepositoryUpdate.Name). At a slug the workspace does not have, Bitbucket creates a
+// repository instead of answering 404. An API token needs the scope admin:repository:bitbucket.
+func (a *RepositoriesArea) Update(ctx context.Context, workspace, repoSlug string, repository models.RepositoryUpdate) (*models.Repository, error) {
+	// A repository addressed by its UUID in braces keeps its address when it moves.
+	if repository.Name != nil && !strings.HasPrefix(repoSlug, "{") && models.RepositorySlug(*repository.Name) != repoSlug {
+		ctx = withUnrepeatable(ctx)
+	}
+
+	return callFor[models.Repository](ctx, a.client, http.MethodPut, apiPath("repositories", workspace, repoSlug), repository)
+}
+
+// GetOverrideSettings reads which of its project's settings a repository follows. An API token needs
+// the scope admin:repository:bitbucket, even to read.
+func (a *RepositoriesArea) GetOverrideSettings(ctx context.Context, workspace, repoSlug string) (*models.OverrideSettings, error) {
+	return callFor[models.OverrideSettings](ctx, a.client, http.MethodGet, apiPath("repositories", workspace, repoSlug, "override-settings"), nil)
+}
+
+// UpdateOverrideSettings changes which of its project's settings a repository follows; a nil field
+// keeps its value. An API token needs the scope admin:repository:bitbucket.
+func (a *RepositoriesArea) UpdateOverrideSettings(ctx context.Context, workspace, repoSlug string, settings models.OverrideSettingsUpdate) error {
+	return a.client.call(ctx, http.MethodPut, apiPath("repositories", workspace, repoSlug, "override-settings"), nil, settings, nil)
 }
 
 // Delete deletes a repository, with everything in it. One that is not there fails with an error

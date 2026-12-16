@@ -62,7 +62,7 @@ func TestServer_ListsRunnersNewestFirst(t *testing.T) {
 	assert.Equal(t, older.UUID, values[1].(map[string]any)["uuid"])
 }
 
-func TestServer_RefusesACreateWithoutItsName(t *testing.T) {
+func TestServer_RefusesAWriteWithoutAKeyOrAName(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := seededWorkspace(fake, "acme")
 	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
@@ -70,27 +70,44 @@ func TestServer_RefusesACreateWithoutItsName(t *testing.T) {
 
 	cases := []struct {
 		name            string
+		method          string
 		path            string
 		body            string
 		expectedMessage string
 	}{
 		{
 			name:            "a project without a name",
+			method:          http.MethodPost,
 			path:            "/2.0/workspaces/acme/projects",
 			body:            `{"key": "NEW"}`,
 			expectedMessage: "fakebitbucket takes no project without a key and a name",
 		},
 		{
 			name:            "an environment without a name",
+			method:          http.MethodPost,
 			path:            "/2.0/repositories/acme/website/environments",
 			body:            `{"environment_type": {"name": "Test"}}`,
 			expectedMessage: "fakebitbucket takes no environment without a name",
+		},
+		{
+			name:            "a project update to an empty key",
+			method:          http.MethodPut,
+			path:            "/2.0/workspaces/acme/projects/WEB",
+			body:            `{"key": ""}`,
+			expectedMessage: "fakebitbucket takes no project without a key",
+		},
+		{
+			name:            "a repository update to a name without a letter or a digit",
+			method:          http.MethodPut,
+			path:            "/2.0/repositories/acme/website",
+			body:            `{"name": "!!"}`,
+			expectedMessage: "fakebitbucket takes no repository name without a letter or a digit",
 		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			answer := sendBody(t, fake, http.MethodPost, testCase.path, testCase.body)
+			answer := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
 
 			assert.Equal(t, http.StatusBadRequest, answer.status)
 			assert.Equal(t, testCase.expectedMessage, answer.body["error"].(map[string]any)["message"])
@@ -148,13 +165,222 @@ func TestServer_RefusesWhatTheRepositoryHasAlready(t *testing.T) {
 	}
 }
 
-func TestServer_HidesAPrivateRepositoryFromAReaderWithoutACredential(t *testing.T) {
+func TestServer_HidesAPrivateRepositoryFromARequestWithoutACredential(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := seededWorkspace(fake, "acme")
 	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
 	seededRepository(fake, workspace, project, "website")
 
-	answer := sendAnonymously(t, fake, http.MethodGet, "/2.0/repositories/acme/website")
+	read := sendAnonymously(t, fake, http.MethodGet, "/2.0/repositories/acme/website")
+	update := sendAnonymously(t, fake, http.MethodPut, "/2.0/repositories/acme/website")
 
-	assert.Equal(t, http.StatusNotFound, answer.status)
+	assert.Equal(t, http.StatusNotFound, read.status)
+	assert.Equal(t, http.StatusNotFound, update.status)
+}
+
+func TestServer_ListsEnvironmentsByRankThenUUID(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	staging := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("Staging"))
+	staging.Rank = 1
+	later := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("later"))
+	later.UUID = "{00000000-0000-4000-8000-000000000002}"
+	earlier := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("earlier"))
+	earlier.UUID = "{00000000-0000-4000-8000-000000000001}"
+	fake.SeedEnvironment(repository, staging)
+	fake.SeedEnvironment(repository, later)
+	fake.SeedEnvironment(repository, earlier)
+
+	answer := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/environments")
+
+	values := answer.body["values"].([]any)
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, value.(map[string]any)["name"].(string))
+	}
+
+	assert.Equal(t, []string{"earlier", "later", "Staging"}, names)
+}
+
+func TestServer_RefusesAnEnvironmentChangeOfAnythingButTheNameAndTheRestrictions(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
+	changes := "/2.0/repositories/acme/website/environments/" + url.PathEscape(environment.UUID) + "/changes"
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "a type",
+			body: `{"change": {"environment_type": {"name": "Production"}}}`,
+		},
+		{
+			name: "a rank",
+			body: `{"change": {"rank": 7}}`,
+		},
+		{
+			name: "an empty change",
+			body: `{"change": {}}`,
+		},
+		{
+			name: "no change at all",
+			body: `{}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, http.MethodPost, changes, testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+			assert.Equal(t, "deploy-service.environment.change-not-supported", answer.body["key"])
+		})
+	}
+}
+
+func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("DOCS")))
+	repository := seededRepository(fake, workspace, project, "website")
+	review := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("review")))
+	fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("staging")))
+	open := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("OPEN"), fakebitbucket.Project.WithPrivate(false)))
+	seededRepository(fake, workspace, open, "open-site")
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+	}{
+		{
+			name:   "a project update at a key the workspace does not have, which Bitbucket creates",
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/NEW",
+			body:   `{"name": "New"}`,
+		},
+		{
+			name:   "a project's new key another project has",
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/WEB",
+			body:   `{"key": "DOCS"}`,
+		},
+		{
+			name:   "a repository moved to a project the workspace does not have",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+			body:   `{"project": {"key": "NOSUCHPROJECT"}}`,
+		},
+		{
+			name:   "a repository in a private project made public",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+			body:   `{"is_private": false}`,
+		},
+		{
+			name:   "a repository made public without public forks",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/open-site",
+			body:   `{"is_private": false, "fork_policy": "no_public_forks"}`,
+		},
+		{
+			name:   "a repository update at a slug the workspace does not have, which Bitbucket creates",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/blog",
+			body:   `{"description": "A blog"}`,
+		},
+		{
+			name:   "a change of an environment the repository does not have",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/%7B11111111-2222-4333-8444-555555555555%7D/changes",
+			body:   `{"change": {"name": "other"}}`,
+		},
+		{
+			name:   "an environment's new name whose slug another environment has",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(review.UUID) + "/changes",
+			body:   `{"change": {"name": "Staging"}}`,
+		},
+		{
+			name:   "an environment's new name together with a new type",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(review.UUID) + "/changes",
+			body:   `{"change": {"name": "other", "environment_type": {"name": "Production"}}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
+
+			assert.Equal(t, http.StatusNotImplemented, answer.status)
+			assert.Contains(t, errorMessage(answer.body), "fakebitbucket has no recorded answer for "+testCase.method)
+		})
+	}
+
+	// None of the refused requests changed anything.
+	website := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website").body
+	assert.Equal(t, "WEB", website["project"].(map[string]any)["key"])
+	assert.Equal(t, true, website["is_private"])
+	assert.Equal(t, true, send(t, fake, http.MethodGet, "/2.0/repositories/acme/open-site").body["is_private"])
+	assert.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, "/2.0/workspaces/acme/projects/WEB").status)
+	assert.Equal(t, http.StatusNotFound, send(t, fake, http.MethodGet, "/2.0/workspaces/acme/projects/NEW").status)
+	assert.Equal(t, http.StatusNotFound, send(t, fake, http.MethodGet, "/2.0/repositories/acme/blog").status)
+	assert.Equal(t, "review", send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/environments/"+url.PathEscape(review.UUID)).body["name"])
+}
+
+func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{
+			name:   "a project's update",
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/projects/WEB",
+		},
+		{
+			name:   "a repository's update",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+		},
+		{
+			name:   "a pipelines setting",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/pipelines_config",
+		},
+		{
+			name:   "override settings",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/override-settings",
+		},
+		{
+			name:   "an environment's change",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(environment.UUID) + "/changes",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, testCase.method, testCase.path, "not JSON")
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+		})
+	}
 }

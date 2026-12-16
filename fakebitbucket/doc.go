@@ -24,14 +24,21 @@
 //   - A list or a project in a workspace that does not exist answers the workspace's 404, where
 //     Bitbucket's own answer may differ.
 //   - A path it has no route for answers 501, so a call to a wrong address fails instead of looking
-//     like a 404, and so does a request it has no recorded answer for: a repository's create in a
-//     project the workspace does not have, or in a workspace without a project.
+//     like a 404. So does a request it has no recorded answer for, such as a project's new key another
+//     project has, or an update at a key or slug the workspace does not have, where Bitbucket creates
+//     the project or repository; the answer's message names the case.
 //   - A body it cannot read answers 400 in the repository endpoints' error shape.
-//   - A create's answer has no Location header.
+//   - A create's answer has no Location header, and neither has the answer of an update that moves
+//     its object to a new key or slug.
 //   - The variables of a repository it does not have answer the 404 Bitbucket answers right after a
 //     repository's create; the fake has no recorded answer for a repository that does not exist.
-//   - In the variables and runners lists, pagelen is the page size, where Bitbucket answers the
-//     number of items on the page.
+//   - In the variables, runners and deployment environments lists, pagelen is the page size, where
+//     Bitbucket answers the number of items on the page.
+//   - The first switch on of a repository's pipelines makes its hidden environments at once, where
+//     Bitbucket takes a few seconds. The fake has no recorded answer for a switch on after a first
+//     switch off, which makes them, or for one after every environment was deleted, which does not.
+//   - A repository name is refused when it makes the slug of another repository, or of another
+//     repository's name; Bitbucket's refusal is known for names that differ in case or a space for a dash.
 //   - The webhooks list answers the oldest first; the fake has no recorded answer that shows
 //     Bitbucket's order.
 //   - A variable's or an environment's UUID in a path matches in any case; Bitbucket's answers write

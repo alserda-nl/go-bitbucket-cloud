@@ -3,7 +3,6 @@ package fakebitbucket
 import (
 	"cmp"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
@@ -27,6 +26,10 @@ var (
 	repositoryExistsSample []byte
 	//go:embed samples/errors/repository-public-in-private-project.json
 	repositoryPublicInPrivateProjectSample []byte
+	//go:embed samples/errors/repository-name-taken.json
+	repositoryNameTakenSample []byte
+	//go:embed samples/errors/repository-public-forks-required.json
+	repositoryPublicForksRequiredSample []byte
 )
 
 // RepositoryOption changes a repository NewRepository makes.
@@ -93,6 +96,11 @@ type storedRepository struct {
 	environments []models.DeploymentEnvironment
 	// hiddenVariableRequests counts the requests to its variables that still answer 404.
 	hiddenVariableRequests int
+	// pipelines says whether its pipelines run; nil until they were switched on or off once.
+	pipelines *bool
+	// pipelinesWereOn is true once its pipelines were switched on; the fake makes the hidden default
+	// environments only at the first switch on.
+	pipelinesWereOn bool
 }
 
 // deploymentVariablesOf returns an environment's variables, made on first use; the lock is held.
@@ -197,8 +205,8 @@ func (s *Server) repositoryRoute(missing []byte, handle func(http.ResponseWriter
 }
 
 // handleCreateRepository creates the repository the path names, in the project the body names or else
-// in the workspace's oldest, and answers 200, as Bitbucket does where its specification says 201. A
-// repository the body leaves public is refused in a private project.
+// in the workspace's oldest, and answers 200, as Bitbucket does where its specification says 201. It
+// refuses a public repository in a private project or without public forks, and a name nameTaken finds.
 func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	slug := r.PathValue("repo_slug")
 	if _, found := s.repositories[workspace.UUID][slug]; found {
@@ -206,22 +214,25 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	var body struct {
-		IsPrivate bool               `json:"is_private"`
-		Project   *models.ProjectKey `json:"project"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the repository: %v", err))
+	body, ok := decodeBody[models.RepositoryRequest](w, r, "repository")
+	if !ok {
 		return
 	}
 
+	name := cmp.Or(body.Name, slug)
 	project, found := s.projectFor(workspace, body.Project)
 	switch {
 	case !found:
-		handleNoRoute(w, r)
+		handleNoRecordedAnswer(w, r, "a repository in a project the workspace does not have")
 		return
 	case project.project.IsPrivate && !body.IsPrivate:
 		writeSample(w, repositoryPublicInPrivateProjectSample)
+		return
+	case !body.IsPrivate && body.ForkPolicy == models.ForkPolicyNoPublicForks:
+		writeSample(w, repositoryPublicForksRequiredSample)
+		return
+	case s.nameTaken(workspace, name):
+		writeSample(w, repositoryNameTakenSample)
 		return
 	}
 
@@ -230,6 +241,11 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 		Repository.WithWorkspace(workspace),
 		Repository.WithProject(project.project),
 	)
+	repository.Name = name
+	repository.Description = body.Description
+	repository.Website = body.Website
+	repository.Language = body.Language
+	repository.ForkPolicy = cmp.Or(body.ForkPolicy, repository.ForkPolicy)
 	repository.IsPrivate = body.IsPrivate
 	repository.CreatedOn = time.Now().UTC()
 	repository.UpdatedOn = repository.CreatedOn
@@ -262,6 +278,103 @@ func (s *Server) projectFor(workspace models.Workspace, named *models.ProjectKey
 func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, repository *storedRepository) {
 	workspace, _ := s.findWorkspace(repository.repository.Workspace.UUID)
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository.repository, workspace))
+}
+
+// handleUpdateRepository changes the fields the body has, as Bitbucket's PUT does: a name of another slug
+// moves the repository there, and a repository at a slug its own name does not make takes nothing else.
+// The cases it has no recorded answer for get handleNoRecordedAnswer's 501.
+func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	stored, found := s.findRepository(workspace, r.PathValue("repo_slug"))
+	switch {
+	case !found:
+		handleNoRecordedAnswer(w, r, "an update at a slug the workspace does not have, where Bitbucket creates a repository")
+		return
+	case !visible(r, stored.repository.IsPrivate):
+		writeSample(w, repositoryNotFoundSample)
+		return
+	}
+
+	body, ok := decodeBody[models.RepositoryUpdate](w, r, "repository")
+	if !ok {
+		return
+	}
+
+	slug, project, ok := s.checkRepositoryUpdate(w, r, workspace, stored.repository, body)
+	if !ok {
+		return
+	}
+
+	repository := stored.repository
+	if slug != repository.Slug {
+		delete(s.repositories[workspace.UUID], repository.Slug)
+		repository.Slug = slug
+		repository.FullName = fmt.Sprintf("%s/%s", workspace.Slug, slug)
+		repository.Links = repositoryLinks(workspace.Slug, slug, repository.UUID)
+		s.repositories[workspace.UUID][slug] = stored
+	}
+
+	if project != nil {
+		repository.Project = projectReferenceTo(project.project)
+	}
+
+	repository.Name = valueOr(body.Name, repository.Name)
+	repository.Description = valueOr(body.Description, repository.Description)
+	repository.Website = valueOr(body.Website, repository.Website)
+	repository.Language = valueOr(body.Language, repository.Language)
+	repository.IsPrivate = valueOr(body.IsPrivate, repository.IsPrivate)
+	repository.ForkPolicy = valueOr(body.ForkPolicy, repository.ForkPolicy)
+	repository.UpdatedOn = time.Now().UTC()
+	stored.repository = repository
+
+	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
+}
+
+// checkRepositoryUpdate returns the slug and the project a repository update leaves the repository
+// with, or writes the answer to an update the fake refuses or has no recorded answer for and reports false.
+func (s *Server) checkRepositoryUpdate(w http.ResponseWriter, r *http.Request, workspace models.Workspace, repository models.Repository, body models.RepositoryUpdate) (string, *storedProject, bool) {
+	slug := repository.Slug
+	if body.Name != nil {
+		slug = models.RepositorySlug(*body.Name)
+	}
+
+	project := s.projects[workspace.UUID][repository.Project.Key]
+	if body.Project != nil {
+		var found bool
+		if project, found = s.projectFor(workspace, body.Project); !found {
+			handleNoRecordedAnswer(w, r, "a move to a project the workspace does not have")
+			return "", nil, false
+		}
+	}
+
+	public := !valueOr(body.IsPrivate, repository.IsPrivate)
+	switch {
+	case slug == "":
+		writeError(w, http.StatusBadRequest, "fakebitbucket takes no repository name without a letter or a digit")
+	case slug == repository.Slug && models.RepositorySlug(repository.Name) != repository.Slug,
+		slug != repository.Slug && s.nameTaken(workspace, *body.Name):
+		writeSample(w, repositoryNameTakenSample)
+	case public && project != nil && project.project.IsPrivate:
+		handleNoRecordedAnswer(w, r, "an update that leaves a public repository in a private project")
+	case public && valueOr(body.ForkPolicy, repository.ForkPolicy) == models.ForkPolicyNoPublicForks:
+		handleNoRecordedAnswer(w, r, "an update that leaves a public repository without public forks")
+	default:
+		return slug, project, true
+	}
+
+	return "", nil, false
+}
+
+// nameTaken reports whether a repository in the workspace has the slug RepositorySlug makes from name,
+// or a name that makes it. The caller holds s.mu.
+func (s *Server) nameTaken(workspace models.Workspace, name string) bool {
+	slug := models.RepositorySlug(name)
+	for _, stored := range s.repositories[workspace.UUID] {
+		if stored.repository.Slug == slug || models.RepositorySlug(stored.repository.Name) == slug {
+			return true
+		}
+	}
+
+	return false
 }
 
 // handleDeleteRepository deletes the repository the path names, with its variables and environments.
@@ -339,9 +452,12 @@ func repositoryLinks(workspaceSlug, slug string, uuid models.UUID) models.Reposi
 	}
 
 	return models.RepositoryLinks{
-		Avatar:       models.Link{Href: fmt.Sprintf("https://bytebucket.org/ravatar/%s?ts=default", strings.NewReplacer("{", "%7B", "}", "%7D").Replace(uuid))},
-		Branches:     link("refs/branches"),
-		Clone:        []models.CloneLink{{Href: fmt.Sprintf("%s/%s/%s.git", webAddress, workspaceSlug, slug), Name: "https"}},
+		Avatar:   models.Link{Href: fmt.Sprintf("https://bytebucket.org/ravatar/%s?ts=default", strings.NewReplacer("{", "%7B", "}", "%7D").Replace(uuid))},
+		Branches: link("refs/branches"),
+		Clone: []models.CloneLink{
+			{Href: fmt.Sprintf("%s/%s/%s.git", webAddress, workspaceSlug, slug), Name: "https"},
+			{Href: fmt.Sprintf("git@ssh.bitbucket.org:%s/%s.git", workspaceSlug, slug), Name: "ssh"},
+		},
 		Commits:      link("commits"),
 		Downloads:    link("downloads"),
 		Forks:        link("forks"),
@@ -352,5 +468,35 @@ func repositoryLinks(workspaceSlug, slug string, uuid models.UUID) models.Reposi
 		Source:       link("src"),
 		Tags:         link("refs/tags"),
 		Watchers:     link("watchers"),
+	}
+}
+
+// repositoryReference is the short form of a repository that Bitbucket embeds in another object, such
+// as its pipelines setting.
+type repositoryReference struct {
+	// FullName is the workspace's slug and the repository's slug.
+	FullName string `json:"full_name"`
+	// Links are the repository's picture, page and address in the API.
+	Links referenceLinks `json:"links"`
+	// Name is the repository's name.
+	Name string `json:"name"`
+	// Type is "repository".
+	Type string `json:"type"`
+	// UUID is the repository's UUID.
+	UUID models.UUID `json:"uuid"`
+}
+
+// repositoryReferenceTo returns repository in the short form another object embeds.
+func repositoryReferenceTo(repository models.Repository) repositoryReference {
+	return repositoryReference{
+		FullName: repository.FullName,
+		Links: referenceLinks{
+			Avatar: repository.Links.Avatar,
+			HTML:   repository.Links.HTML,
+			Self:   repository.Links.Self,
+		},
+		Name: repository.Name,
+		Type: "repository",
+		UUID: repository.UUID,
 	}
 }

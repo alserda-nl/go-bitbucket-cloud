@@ -1,5 +1,7 @@
 package models
 
+import "strings"
+
 // The names of the three types of deployment environment, in rank order.
 const (
 	DeploymentEnvironmentTypeTest       = "Test"
@@ -25,7 +27,8 @@ type DeploymentEnvironment struct {
 	Lock DeploymentEnvironmentLock `json:"lock"`
 	// Name is the environment's name, from which Bitbucket makes its slug.
 	Name string `json:"name"`
-	// Rank is the environment's place among those of its type.
+	// Rank orders the repository's environments before their UUIDs: 0 for one made through the API, and
+	// 0, 1 and 2 for the hidden Test, Staging and Production Bitbucket makes when pipelines are switched on.
 	Rank int64 `json:"rank"`
 	// Restrictions says who may deploy to the environment.
 	Restrictions DeploymentEnvironmentRestrictions `json:"restrictions"`
@@ -77,6 +80,8 @@ type DeploymentEnvironmentRequest struct {
 	Name string `json:"name"`
 	// EnvironmentType is the environment's type, which a create requires.
 	EnvironmentType DeploymentEnvironmentTypeName `json:"environment_type"`
+	// Restrictions says who may deploy to the environment; nil leaves AdminOnly false.
+	Restrictions *DeploymentEnvironmentRestrictionsRequest `json:"restrictions,omitempty"`
 }
 
 // DeploymentEnvironmentTypeName names an environment's type, as a create takes it.
@@ -84,4 +89,25 @@ type DeploymentEnvironmentTypeName struct {
 	// Name is one of [DeploymentEnvironmentTypeTest], [DeploymentEnvironmentTypeStaging] and
 	// [DeploymentEnvironmentTypeProduction].
 	Name string `json:"name"`
+}
+
+// DeploymentEnvironmentChange is what an environment's change sends; a nil field keeps its value.
+// Bitbucket changes only the name and the restrictions, and refuses any other change, an empty one too.
+type DeploymentEnvironmentChange struct {
+	// Name renames the environment, which moves its slug to the new name's.
+	Name *string `json:"name,omitempty"`
+	// Restrictions says who may deploy to the environment.
+	Restrictions *DeploymentEnvironmentRestrictionsRequest `json:"restrictions,omitempty"`
+}
+
+// DeploymentEnvironmentRestrictionsRequest is the restrictions an environment's create or change sends.
+type DeploymentEnvironmentRestrictionsRequest struct {
+	// AdminOnly lets only the repository's administrators deploy to the environment.
+	AdminOnly bool `json:"admin_only"`
+}
+
+// DeploymentEnvironmentSlug returns the slug Bitbucket makes from an environment's name: lower case,
+// each space a dash. DeploymentEnvironmentSlug("My Review App") is "my-review-app".
+func DeploymentEnvironmentSlug(name string) string {
+	return strings.ReplaceAll(strings.ToLower(name), " ", "-")
 }

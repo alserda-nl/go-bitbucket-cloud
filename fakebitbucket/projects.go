@@ -3,11 +3,11 @@ package fakebitbucket
 import (
 	"cmp"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -210,11 +210,16 @@ var projectExistsSample []byte
 //go:embed samples/errors/project-not-empty.json
 var projectNotEmptySample []byte
 
+// projectPrivateWithPublicRepositoriesSample is Bitbucket's 400 for making a project that holds a
+// public repository private.
+//
+//go:embed samples/errors/project-private-with-public-repositories.json
+var projectPrivateWithPublicRepositoriesSample []byte
+
 // handleCreateProject creates a project in the workspace the path names; a key it has is refused.
 func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
-	var body models.ProjectRequest
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("fakebitbucket cannot read the project: %v", err))
+	body, ok := decodeBody[models.ProjectRequest](w, r, "project")
+	if !ok {
 		return
 	}
 	if body.Key == "" || body.Name == "" {
@@ -231,14 +236,20 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, wor
 	project.Description = body.Description
 	s.storeProject(project)
 
-	answer := struct {
+	writeJSON(w, http.StatusCreated, writtenProjectAnswer(project, workspace))
+}
+
+// writtenProjectAnswer is a project as its create and its update answer it: projectAnswer's form, but
+// with the links of writtenProjectLinks.
+func writtenProjectAnswer(project models.Project, workspace models.Workspace) any {
+	return struct {
 		models.Project
-		Links     createdProjectLinks `json:"links"`
+		Links     writtenProjectLinks `json:"links"`
 		Owner     teamReference       `json:"owner"`
 		Workspace workspaceReference  `json:"workspace"`
 	}{
 		Project: project,
-		Links: createdProjectLinks{
+		Links: writtenProjectLinks{
 			Avatar: project.Links.Avatar,
 			HTML:   project.Links.HTML,
 			Self:   project.Links.Self,
@@ -246,12 +257,10 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, wor
 		Owner:     teamReferenceTo(ownerOf(workspace, project.Owner.Username)),
 		Workspace: workspaceReferenceTo(workspace),
 	}
-
-	writeJSON(w, http.StatusCreated, answer)
 }
 
-// createdProjectLinks are a new project's links as its create answers them.
-type createdProjectLinks struct {
+// writtenProjectLinks are a project's links as its create and its update answer them.
+type writtenProjectLinks struct {
 	// Avatar is the address of the project's picture.
 	Avatar models.Link `json:"avatar"`
 	// HTML is the project's page on bitbucket.org.
@@ -260,6 +269,79 @@ type createdProjectLinks struct {
 	Repositories struct{} `json:"repositories"`
 	// Self is the project's address in the API.
 	Self models.Link `json:"self"`
+}
+
+// handleUpdateProject changes the project as Bitbucket's PUT does: only the fields the body has, and a new
+// key moves it with its repositories. It refuses to make a project that holds a public repository private,
+// and the cases it has no recorded answer for get handleNoRecordedAnswer's 501.
+func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	key := r.PathValue("project_key")
+	stored, found := s.projects[workspace.UUID][key]
+	if !found {
+		handleNoRecordedAnswer(w, r, "an update at a key the workspace does not have, where Bitbucket creates a project")
+		return
+	}
+
+	body, ok := decodeBody[models.ProjectUpdate](w, r, "project")
+	if !ok {
+		return
+	}
+
+	project := stored.project
+	switch {
+	case body.Key != nil && *body.Key == "":
+		writeError(w, http.StatusBadRequest, "fakebitbucket takes no project without a key")
+		return
+	case body.IsPrivate != nil && *body.IsPrivate && s.holdsPublicRepository(workspace, project):
+		writeSample(w, projectPrivateWithPublicRepositoriesSample)
+		return
+	}
+
+	if body.Key != nil && *body.Key != key {
+		if _, taken := s.projects[workspace.UUID][*body.Key]; taken {
+			handleNoRecordedAnswer(w, r, "a new key another project has")
+			return
+		}
+
+		delete(s.projects[workspace.UUID], key)
+		s.projects[workspace.UUID][*body.Key] = stored
+		project.Key = *body.Key
+		project.Links = projectLinks(workspace.Slug, project.Key)
+	}
+
+	project.Name = valueOr(body.Name, project.Name)
+	project.Description = valueOr(body.Description, project.Description)
+	project.IsPrivate = valueOr(body.IsPrivate, project.IsPrivate)
+	project.UpdatedOn = time.Now().UTC()
+	stored.project = project
+
+	for _, repository := range s.repositories[workspace.UUID] {
+		if repository.repository.Project.UUID == project.UUID {
+			repository.repository.Project = projectReferenceTo(project)
+		}
+	}
+
+	writeJSON(w, http.StatusOK, writtenProjectAnswer(project, workspace))
+}
+
+// holdsPublicRepository reports whether a public repository of the workspace is in project; s.mu is held.
+func (s *Server) holdsPublicRepository(workspace models.Workspace, project models.Project) bool {
+	for _, stored := range s.repositories[workspace.UUID] {
+		if stored.repository.Project.UUID == project.UUID && !stored.repository.IsPrivate {
+			return true
+		}
+	}
+
+	return false
+}
+
+// valueOr returns *value, or fallback when value is nil, so an update keeps what it does not set.
+func valueOr[T any](value *T, fallback T) T {
+	if value == nil {
+		return fallback
+	}
+
+	return *value
 }
 
 // handleDeleteProject deletes the project the path names, and refuses one that holds a repository.

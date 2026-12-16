@@ -2,6 +2,7 @@ package models_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,4 +131,178 @@ func TestRepositoryRequest_SendsIsPrivateAndLeavesOutAProjectItHasNot(t *testing
 	require.NoError(t, err)
 
 	assert.JSONEq(t, `{"scm": "git", "is_private": false}`, string(encoded))
+}
+
+func TestRepositoryRequest_SendsEveryFieldItHas(t *testing.T) {
+	encoded, err := json.Marshal(models.RepositoryRequest{
+		SCM:         "git",
+		IsPrivate:   true,
+		Project:     &models.ProjectKey{Key: "WEB"},
+		Name:        "Website",
+		Description: "The site",
+		Website:     "https://example.com",
+		Language:    "go",
+		ForkPolicy:  models.ForkPolicyNoPublicForks,
+		Links:       &models.AvatarLinks{Avatar: models.Link{Href: "data:image/png;base64,AAAA"}},
+	})
+	require.NoError(t, err)
+
+	assert.JSONEq(t, `{
+		"scm": "git",
+		"is_private": true,
+		"project": {"key": "WEB"},
+		"name": "Website",
+		"description": "The site",
+		"website": "https://example.com",
+		"language": "go",
+		"fork_policy": "no_public_forks",
+		"links": {"avatar": {"href": "data:image/png;base64,AAAA"}}
+	}`, string(encoded))
+}
+
+func TestRepositoryUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {
+	cases := []struct {
+		name     string
+		update   models.RepositoryUpdate
+		expected string
+	}{
+		{
+			name:     "nothing set sends an empty object",
+			update:   models.RepositoryUpdate{},
+			expected: `{}`,
+		},
+		{
+			name:     "a name alone renames",
+			update:   models.RepositoryUpdate{Name: new("Website")},
+			expected: `{"name": "Website"}`,
+		},
+		{
+			name: "empty texts and false are sent",
+			update: models.RepositoryUpdate{
+				Description: new(""),
+				Website:     new(""),
+				Language:    new(""),
+				IsPrivate:   new(false),
+			},
+			expected: `{"description": "", "website": "", "language": "", "is_private": false}`,
+		},
+		{
+			name: "a fork policy, a project and an avatar",
+			update: models.RepositoryUpdate{
+				ForkPolicy: new(models.ForkPolicyNoForks),
+				Project:    &models.ProjectKey{Key: "WEB"},
+				Links:      &models.AvatarLinks{Avatar: models.Link{Href: "data:image/png;base64,AAAA"}},
+			},
+			expected: `{"fork_policy": "no_forks", "project": {"key": "WEB"}, "links": {"avatar": {"href": "data:image/png;base64,AAAA"}}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			encoded, err := json.Marshal(testCase.update)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expected, string(encoded), "json.Marshal of %+v", testCase.update)
+		})
+	}
+}
+
+func TestOverrideSettingsUpdate_SendsOnlyTheSettingsItHas(t *testing.T) {
+	cases := []struct {
+		name         string
+		settings     models.OverrideSettingsUpdate
+		expectedJSON string
+	}{
+		{
+			name:         "the branching model alone",
+			settings:     models.OverrideSettingsUpdate{BranchingModel: new(false)},
+			expectedJSON: `{"branching_model": false}`,
+		},
+		{
+			name:         "the default merge strategy alone",
+			settings:     models.OverrideSettingsUpdate{DefaultMergeStrategy: new(true)},
+			expectedJSON: `{"default_merge_strategy": true}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			encoded, err := json.Marshal(testCase.settings)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expectedJSON, string(encoded), "json.Marshal(%+v)", testCase.settings)
+		})
+	}
+}
+
+func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
+	cases := []struct {
+		name         string
+		repository   string
+		expectedSlug string
+	}{
+		{
+			name:         "a slug stays as it is",
+			repository:   "rr-slug-a",
+			expectedSlug: "rr-slug-a",
+		},
+		{
+			name:         "capitals become lower case and spaces dashes",
+			repository:   "RR Display Name",
+			expectedSlug: "rr-display-name",
+		},
+		{
+			name:         "other signs are dashes, one where several meet and none at the ends",
+			repository:   "RR Mixed Case & Signs!",
+			expectedSlug: "rr-mixed-case-signs",
+		},
+		{
+			name:         "signs between letters and letters outside ASCII are dashes",
+			repository:   "RR a&b c+d Ünïcode",
+			expectedSlug: "rr-a-b-c-d-n-code",
+		},
+		{
+			name:         "underscores and dots stay",
+			repository:   "TFACC -- Odd_Name.v2 & Ünïcode!",
+			expectedSlug: "tfacc-odd_name.v2-n-code",
+		},
+		{
+			name:         "a name over 62 characters is cut at its last dash within them",
+			repository:   "rr-segment-segment-segment-segment-segment-segment-segment-segment-segment-tail",
+			expectedSlug: "rr-segment-segment-segment-segment-segment-segment-segment",
+		},
+		{
+			name:         "a long name without a dash is cut at 62 characters",
+			repository:   strings.Repeat("a", 70),
+			expectedSlug: strings.Repeat("a", 62),
+		},
+		{
+			name:         "a name of 62 characters stays whole",
+			repository:   strings.Repeat("a", 62),
+			expectedSlug: strings.Repeat("a", 62),
+		},
+		{
+			name:         "a dash right after 62 characters keeps all 62",
+			repository:   "rr" + strings.Repeat("-x", 40),
+			expectedSlug: "rr" + strings.Repeat("-x", 30),
+		},
+		{
+			name:         "a long name whose slug is short stays whole, as the cut is made on the slug",
+			repository:   strings.Repeat("ab &&&& ", 12),
+			expectedSlug: strings.TrimSuffix(strings.Repeat("ab-", 12), "-"),
+		},
+		{
+			name:         "a sign at the start makes no dash",
+			repository:   "!rr",
+			expectedSlug: "rr",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := models.RepositorySlug(testCase.repository)
+
+			assert.Equal(t, testCase.expectedSlug, actual, "RepositorySlug(%q)", testCase.repository)
+		})
+	}
 }

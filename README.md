@@ -35,14 +35,16 @@ An API token needs the scope of each call it makes, as Atlassian's API reference
 |---|---|
 | `Workspaces.Get` | `read:workspace:bitbucket` |
 | `Workspaces.ListProjects`, `Projects.Get` | `read:project:bitbucket` |
-| `Projects.Create`, `Projects.Delete` | `admin:project:bitbucket` |
+| `Projects.Create`, `Projects.Update`, `Projects.Delete` | `admin:project:bitbucket` |
 | `Repositories.Get` | `read:repository:bitbucket` |
-| `Repositories.Create` | `admin:repository:bitbucket` |
+| `Repositories.Create`, `Repositories.Update`, `Repositories.GetOverrideSettings`, `Repositories.UpdateOverrideSettings`, `Pipelines.GetConfig`, `Pipelines.UpdateConfig` | `admin:repository:bitbucket` |
 | `Repositories.Delete` | `delete:repository:bitbucket` |
-| `Deployments.GetEnvironment`, and the `List...Variables` and `Get...Variable` calls of `Pipelines` | `read:pipeline:bitbucket` |
-| `Deployments.CreateEnvironment`, `Deployments.DeleteEnvironment`, and the `Create`, `Update` and `Delete` variable calls of `Pipelines` | `admin:pipeline:bitbucket` |
+| `Deployments.GetEnvironment`, `Deployments.ListEnvironments`, and the `List...Variables` and `Get...Variable` calls of `Pipelines` | `read:pipeline:bitbucket` |
+| `Deployments.CreateEnvironment`, `Deployments.UpdateEnvironment`, `Deployments.DeleteEnvironment`, and the `Create`, `Update` and `Delete` variable calls of `Pipelines` | `admin:pipeline:bitbucket` |
 | `Pipelines.ListWorkspaceRunners` | `read:runner:bitbucket` |
 | `Webhooks.ListWorkspaceHooks` | `read:webhook:bitbucket` |
+
+In `Repositories.Get`, `Update`, `Delete`, `GetOverrideSettings` and `UpdateOverrideSettings`, and in `Pipelines.GetConfig` and `UpdateConfig`, `repoSlug` takes the repository's UUID in braces as well as its slug. Unlike the slug, the UUID stays the same when a rename moves the repository.
 
 ### Options
 
@@ -57,7 +59,7 @@ client.New(credential,
 )
 ```
 
-An answer of 429, 500, 502, 503 or 504 is tried again, waiting 200 milliseconds and doubling up to 5 seconds, plus or minus 20 percent; a `Retry-After` header of up to a minute wins when Bitbucket sends one, and a longer one returns that answer at once. A POST is tried again after a 429 only: after a 5xx Bitbucket may have done the work, and a second POST could, for example, start a pipeline twice. The OAuth consumer's token request is the exception and is tried again after a 5xx too, since a second request only gets another token.
+An answer of 429, 500, 502, 503 or 504 is tried again, waiting 200 milliseconds and doubling up to 5 seconds, plus or minus 20 percent; a `Retry-After` header of up to a minute wins when Bitbucket sends one, and a longer one returns that answer at once. A POST is tried again after a 429 only: after a 5xx Bitbucket may have done the work, and a second POST could, for example, start a pipeline twice. So is an update that moves its object, a project's new key or a repository's new name sent to its slug, which sent again would go to the address the object left; a repository addressed by its UUID in braces keeps its address. The OAuth consumer's token request is the exception and is tried again after a 5xx too, since a second request only gets another token.
 
 The logger gets one line per attempt, the token request's included: the method, the path, the status, the attempt's number and how long it took until the answer's headers. Never the query, a header or a body, which can hold a signed address, a variable's value or the credential. An attempt that got no answer, a 429 or a 5xx logs at warn level, except a 501, which says the address is wrong; every other attempt logs at debug level, so give the logger a handler that shows the level you want:
 

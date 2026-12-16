@@ -27,6 +27,15 @@ func withOneAttempt(ctx context.Context) context.Context {
 	return context.WithValue(ctx, oneAttemptKey{}, true)
 }
 
+// unrepeatableKey marks a context whose requests the retries treat as a POST.
+type unrepeatableKey struct{}
+
+// withUnrepeatable returns a context whose requests the retries treat as a POST, for an update that
+// moves its object: sent again, it would go to the address the object left.
+func withUnrepeatable(ctx context.Context) context.Context {
+	return context.WithValue(ctx, unrepeatableKey{}, true)
+}
+
 // retryTransport tries a request again after a 429, 500, 502, 503 or 504, at most maxRetries
 // times. It waits firstWait, doubling up to longestWait, plus or minus 20 percent; a Retry-After
 // header, which Bitbucket does not document, wins when it comes, up to longestRetryAfter.
@@ -65,7 +74,7 @@ func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 			return nil, err
 		}
-		if attempt > maxRetries || !r.retryable(req.Method, response.StatusCode) {
+		if attempt > maxRetries || !r.retryable(req, response.StatusCode) {
 			return response, nil
 		}
 
@@ -91,15 +100,15 @@ func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 }
 
-// retryable reports whether an answer is worth another attempt. A POST is tried again after a 429
-// only, unless the transport's requests are repeatable: a 5xx can come after Bitbucket did the
-// work, and starting a pipeline twice runs a deploy twice.
-func (r *retryTransport) retryable(method string, status int) bool {
+// retryable reports whether an answer is worth another attempt. A POST, and a request withUnrepeatable
+// marked, is tried again after a 429 only, unless the transport's requests are repeatable: a 5xx can
+// come after Bitbucket did the work, and starting a pipeline twice runs a deploy twice.
+func (r *retryTransport) retryable(req *http.Request, status int) bool {
 	switch status {
 	case http.StatusTooManyRequests:
 		return true
 	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return method != http.MethodPost || r.repeatable
+		return r.repeatable || (req.Method != http.MethodPost && req.Context().Value(unrepeatableKey{}) == nil)
 	default:
 		return false
 	}

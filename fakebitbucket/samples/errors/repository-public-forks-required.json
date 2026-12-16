@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "Public repositories must allow public forks."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}
