@@ -208,10 +208,31 @@ func TestRepositoryUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {
 }
 
 func TestOverrideSettingsRequest_SendsOnlyTheSettingsItHas(t *testing.T) {
-	encoded, err := json.Marshal(models.OverrideSettingsRequest{BranchingModel: new(false)})
-	require.NoError(t, err)
+	cases := []struct {
+		name         string
+		settings     models.OverrideSettingsRequest
+		expectedJSON string
+	}{
+		{
+			name:         "the branching model alone",
+			settings:     models.OverrideSettingsRequest{BranchingModel: new(false)},
+			expectedJSON: `{"branching_model": false}`,
+		},
+		{
+			name:         "the default merge strategy alone",
+			settings:     models.OverrideSettingsRequest{DefaultMergeStrategy: new(true)},
+			expectedJSON: `{"default_merge_strategy": true}`,
+		},
+	}
 
-	assert.JSONEq(t, `{"branching_model": false}`, string(encoded))
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			encoded, err := json.Marshal(testCase.settings)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expectedJSON, string(encoded), "json.Marshal(%+v)", testCase.settings)
+		})
+	}
 }
 
 func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
@@ -254,6 +275,26 @@ func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
 			name:         "a long name without a dash is cut at 62 characters",
 			repository:   strings.Repeat("a", 70),
 			expectedSlug: strings.Repeat("a", 62),
+		},
+		{
+			name:         "a name of 62 characters stays whole",
+			repository:   strings.Repeat("a", 62),
+			expectedSlug: strings.Repeat("a", 62),
+		},
+		{
+			name:         "a dash right after 62 characters keeps all 62",
+			repository:   "rr" + strings.Repeat("-x", 40),
+			expectedSlug: "rr" + strings.Repeat("-x", 30),
+		},
+		{
+			name:         "a long name whose slug is short stays whole, as the cut is made on the slug",
+			repository:   strings.Repeat("ab &&&& ", 12),
+			expectedSlug: strings.TrimSuffix(strings.Repeat("ab-", 12), "-"),
+		},
+		{
+			name:         "a sign at the start makes no dash",
+			repository:   "!rr",
+			expectedSlug: "rr",
 		},
 	}
 

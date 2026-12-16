@@ -319,6 +319,7 @@ func TestRepositories_ARepositoryAtAnotherSlugTakesNothingButAMoveToANewName(t *
 
 	given.a_workspace()
 
+	// The name My Site makes the slug my-site, not website.
 	when.a_project_is_created("WEB").
 		and().a_repository_named_is_created_in("website", "My Site", "WEB").
 		and().the_repository_is_renamed("website", "My Site")
@@ -341,7 +342,7 @@ func TestRepositories_ARepositoryAtAnotherSlugTakesNothingButAMoveToANewName(t *
 	then.the_repository_kept_its_uuid_at_the_slug("our-site")
 }
 
-func TestRepositories_ANameAnotherRepositoryMakesTheSameSlugFromIsRefused(t *testing.T) {
+func TestRepositories_ANameWhoseSlugAnotherRepositoryHasIsRefused(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 
 	given.a_workspace()
@@ -365,19 +366,19 @@ func TestRepositories_PipelinesAreNotFoundUntilSwitchedOnOrOff(t *testing.T) {
 	then.the_pipelines_setting_is_not_found()
 
 	// Switched on, the setting reads on.
-	when.pipelines_are_switched(true).
+	when.pipelines_are_switched_on().
 		and().the_pipelines_setting_is_read()
 
-	then.pipelines_are_on(true)
+	then.pipelines_are_on()
 
 	// Switched off, it reads off.
-	when.pipelines_are_switched(false).
+	when.pipelines_are_switched_off().
 		and().the_pipelines_setting_is_read()
 
-	then.pipelines_are_on(false)
+	then.pipelines_are_off()
 }
 
-func TestRepositories_AnOverrideSettingChangesAlone(t *testing.T) {
+func TestRepositories_ChangingOneOverrideSettingKeepsTheOther(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 
 	given.a_workspace()
@@ -397,7 +398,7 @@ func TestEnvironments_SwitchingPipelinesOnMakesTheHiddenDefaults(t *testing.T) {
 
 	when.a_project_is_created("WEB").
 		and().a_repository_is_created_in("website", "WEB").
-		and().pipelines_are_switched(true).
+		and().pipelines_are_switched_on().
 		and().the_environments_are_listed()
 
 	then.the_environments_are_the_hidden_defaults()
@@ -411,7 +412,7 @@ func TestEnvironments_ARepositoryWithAnEnvironmentGetsNoDefaults(t *testing.T) {
 	when.a_project_is_created("WEB").
 		and().a_repository_is_created_in("website", "WEB").
 		and().an_environment_is_created("acceptance").
-		and().pipelines_are_switched(true).
+		and().pipelines_are_switched_on().
 		and().the_environments_are_listed()
 
 	then.the_environments_are_named("acceptance")
@@ -510,21 +511,40 @@ func TestEnvironments_ARepositoryHoldsAtMostTenEnvironments(t *testing.T) {
 	then.the_call_is_refused_with(400)
 }
 
-func TestEnvironments_TheDefaultsComeOnlyWithTheFirstSwitchOn(t *testing.T) {
+func TestEnvironments_PipelinesSwitchedOffAndOnBringNoDeletedDefaultBack(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 
 	given.a_workspace()
 
 	when.a_project_is_created("WEB").
 		and().a_repository_is_created_in("website", "WEB").
-		and().pipelines_are_switched(true).
+		and().pipelines_are_switched_on().
 		and().the_environments_are_listed().
-		and().every_listed_environment_is_deleted().
-		and().pipelines_are_switched(false).
-		and().pipelines_are_switched(true).
+		and().the_listed_environment_is_deleted("Test").
+		and().pipelines_are_switched_off().
+		and().pipelines_are_switched_on().
+		and().the_environments_are_listed()
+
+	then.the_environments_are_named("Staging", "Production")
+}
+
+func TestEnvironments_PipelinesSwitchedOffFirstMakeNoEnvironmentsUntilSwitchedOn(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().pipelines_are_switched_off().
 		and().the_environments_are_listed()
 
 	then.the_environments_are_named()
+
+	// Switched on after that, the pipelines bring the hidden defaults.
+	when.pipelines_are_switched_on().
+		and().the_environments_are_listed()
+
+	then.the_environments_are_the_hidden_defaults()
 }
 
 func TestRepositories_AProjectKeyMovesTheRepository(t *testing.T) {

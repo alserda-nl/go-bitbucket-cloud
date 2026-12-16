@@ -207,9 +207,13 @@ func (s *repositoryStage) the_repository_description_is_changed(slug, descriptio
 	return s
 }
 
-func (s *repositoryStage) pipelines_are_switched(on bool) *repositoryStage {
-	s.pipelines, s.err = s.client.Pipelines.UpdateConfig(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.PipelinesConfigRequest{Enabled: on})
-	s.require.NoError(s.err)
+func (s *repositoryStage) pipelines_are_switched_on() *repositoryStage {
+	s.switchPipelines(true)
+	return s
+}
+
+func (s *repositoryStage) pipelines_are_switched_off() *repositoryStage {
+	s.switchPipelines(false)
 	return s
 }
 
@@ -357,11 +361,11 @@ func (s *repositoryStage) the_environments_are_listed() *repositoryStage {
 	return s
 }
 
-func (s *repositoryStage) every_listed_environment_is_deleted() *repositoryStage {
-	for _, environment := range s.environments {
-		s.require.NoError(s.client.Deployments.DeleteEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, environment.UUID))
-	}
+func (s *repositoryStage) the_listed_environment_is_deleted(name string) *repositoryStage {
+	index := slices.IndexFunc(s.environments, func(e models.DeploymentEnvironment) bool { return e.Name == name })
+	s.require.GreaterOrEqual(index, 0, "the list has no environment named %s", name)
 
+	s.require.NoError(s.client.Deployments.DeleteEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.environments[index].UUID))
 	return s
 }
 
@@ -553,10 +557,13 @@ func (s *repositoryStage) the_pipelines_setting_is_not_found() *repositoryStage 
 	return s
 }
 
-func (s *repositoryStage) pipelines_are_on(on bool) *repositoryStage {
-	s.require.NoError(s.err)
-	s.assert.Equal(on, s.pipelines.Enabled)
-	s.assert.Equal(s.repositoryUUID, s.pipelines.Repository.UUID)
+func (s *repositoryStage) pipelines_are_on() *repositoryStage {
+	s.checkPipelines(true)
+	return s
+}
+
+func (s *repositoryStage) pipelines_are_off() *repositoryStage {
+	s.checkPipelines(false)
 	return s
 }
 
@@ -647,4 +654,17 @@ func (s *repositoryStage) requestsOf(method, path string) []fakebitbucket.Reques
 	return slices.DeleteFunc(requestsTo(s.fake, path), func(request fakebitbucket.Request) bool {
 		return request.Method != method
 	})
+}
+
+// switchPipelines switches the repository's pipelines on or off.
+func (s *repositoryStage) switchPipelines(on bool) {
+	s.pipelines, s.err = s.client.Pipelines.UpdateConfig(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.PipelinesConfigRequest{Enabled: on})
+	s.require.NoError(s.err)
+}
+
+// checkPipelines checks that the pipelines setting read on or off, for the repository.
+func (s *repositoryStage) checkPipelines(on bool) {
+	s.require.NoError(s.err)
+	s.assert.Equal(on, s.pipelines.Enabled)
+	s.assert.Equal(s.repositoryUUID, s.pipelines.Repository.UUID)
 }
