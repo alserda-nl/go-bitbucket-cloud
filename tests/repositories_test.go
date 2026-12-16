@@ -115,7 +115,8 @@ func TestProjects_ANewKeyRenamesTheProjectAndItsRepositoryFollows(t *testing.T) 
 		and().a_repository_is_created_in("website", "WEB").
 		and().the_project_key_is_changed("WEB", "SITE")
 
-	then.the_project_kept_its_uuid_under_the_key("SITE")
+	then.the_project_kept_its_uuid_under_the_key("SITE").
+		and().the_project_links_name_the_key("SITE")
 
 	// The old key is not found any more.
 	when.the_project_is_read("WEB")
@@ -146,6 +147,96 @@ func TestProjects_AnUpdateChangesOnlyWhatItSends(t *testing.T) {
 	then.the_project_has_the_name_and_description("Website", "")
 }
 
+func TestProjects_AProjectTurnsPrivateAndPublicUnlessItHoldsAPublicRepository(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_public_project_is_created("WEB").
+		and().the_project_privacy_is_set("WEB", true)
+
+	then.the_project_is_private()
+
+	when.the_project_privacy_is_set("WEB", false)
+
+	then.the_project_is_public()
+
+	// With a public repository in it, the project stays public.
+	when.a_public_repository_is_created_in("website", "WEB").
+		and().the_project_privacy_is_set("WEB", true)
+
+	then.the_call_is_refused_with(400)
+
+	when.the_project_is_read("WEB")
+
+	then.the_project_is_public()
+}
+
+func TestRepositories_AnUpdateChangesOnlyWhatItSends(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_with_every_field_is_created_in("website", "WEB").
+		and().the_repository_description_is_changed("website", "The new website").
+		and().the_repository_is_read("website")
+
+	then.the_repository_kept_every_field_but_the_description("The new website")
+
+	// Empty texts are sent, and clear the description, the website and the language.
+	when.the_repository_texts_are_cleared("website").
+		and().the_repository_is_read("website")
+
+	then.the_repository_texts_are_empty()
+
+	// A new fork policy replaces the one the create set.
+	when.the_repository_starts_allowing_forks("website").
+		and().the_repository_is_read("website")
+
+	then.the_repository_allows_forks()
+}
+
+func TestRepositories_ARepositoryTurnsPublicAndPrivateAgain(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_public_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_repository_privacy_is_set("website", false)
+
+	then.the_repository_is_public()
+
+	when.the_repository_privacy_is_set("website", true)
+
+	then.the_repository_is_private()
+}
+
+func TestRepositories_APublicRepositoryMustAllowPublicForks(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_public_project_is_created("WEB").
+		and().a_public_repository_without_public_forks_is_created_in("website", "WEB")
+
+	then.the_call_is_refused_with(400)
+}
+
+func TestRepositories_AnUpdateThatSendsTheUnchangedNameChangesTheRest(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().the_repository_is_updated_with_its_name_and_the_description("website", "website", "The website")
+
+	then.the_repository_kept_its_uuid_at_the_slug("website").
+		and().the_repository_has_the_description("The website")
+}
+
 func TestRepositories_ANewNameMovesTheRepositoryToTheNamesSlug(t *testing.T) {
 	given, when, then := newRepositoryStage(t)
 
@@ -156,6 +247,7 @@ func TestRepositories_ANewNameMovesTheRepositoryToTheNamesSlug(t *testing.T) {
 		and().the_repository_is_renamed("website", "My Site")
 
 	then.the_repository_kept_its_uuid_at_the_slug("my-site").
+		and().the_repository_has_the_full_name("acme/my-site").
 		and().git_clones_it_from_the_slug("my-site")
 
 	// The old slug is not found any more.
@@ -295,6 +387,19 @@ func TestEnvironments_ACreateSetsTheRestrictions(t *testing.T) {
 
 	then.the_environment_has_the_slug("production").
 		and().the_environment_is_for_admins_only()
+}
+
+func TestEnvironments_ARepositoryHoldsAtMostTenEnvironments(t *testing.T) {
+	given, when, then := newRepositoryStage(t)
+
+	given.a_workspace()
+
+	when.a_project_is_created("WEB").
+		and().a_repository_is_created_in("website", "WEB").
+		and().n_environments_are_created(10).
+		and().an_eleventh_environment_is_created()
+
+	then.the_call_is_refused_with(400)
 }
 
 func TestEnvironments_TheDefaultsComeOnlyWithTheFirstSwitchOn(t *testing.T) {

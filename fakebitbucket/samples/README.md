@@ -12,6 +12,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/deployment-variable-read-refused.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | nothing |
 | `errors/environment-change-not-supported.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}/changes` | nothing |
 | `errors/environment-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |
+| `errors/environment-limit.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |
 | `errors/environment-never-existed.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
 | `errors/environment-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 2 UUIDs |
 | `errors/environment-uuid-not-valid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
@@ -22,9 +23,11 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/project-exists.json` | `POST /2.0/workspaces/{workspace}/projects` | nothing |
 | `errors/project-not-empty.json` | `DELETE /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/project-not-found.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
+| `errors/project-private-with-public-repositories.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/repository-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-name-taken.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | nothing |
+| `errors/repository-public-forks-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-variables-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables` | nothing |
 | `errors/runner-not-found.json` | `DELETE /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID |

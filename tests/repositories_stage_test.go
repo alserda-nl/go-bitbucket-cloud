@@ -2,6 +2,8 @@ package e2e
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -74,6 +76,17 @@ func (s *repositoryStage) a_project_with_a_description_is_created(key, descripti
 	return s
 }
 
+func (s *repositoryStage) a_public_project_is_created(key string) *repositoryStage {
+	s.project, s.err = s.client.Projects.Create(s.t.Context(), s.workspace.Slug, models.ProjectRequest{Key: key, Name: key})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_project_privacy_is_set(key string, private bool) *repositoryStage {
+	s.project, s.err = s.client.Projects.Update(s.t.Context(), s.workspace.Slug, key, models.ProjectUpdate{IsPrivate: new(private)})
+	return s
+}
+
 func (s *repositoryStage) the_project_key_is_changed(from, to string) *repositoryStage {
 	s.project, s.err = s.client.Projects.Update(s.t.Context(), s.workspace.Slug, from, models.ProjectUpdate{Key: new(to)})
 	s.require.NoError(s.err)
@@ -120,6 +133,50 @@ func (s *repositoryStage) a_repository_named_is_created_in(slug, name, projectKe
 		s.repositoryUUID = s.repository.UUID
 	}
 
+	return s
+}
+
+func (s *repositoryStage) a_repository_with_every_field_is_created_in(slug, projectKey string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Create(s.t.Context(), s.workspace.Slug, slug, models.RepositoryRequest{
+		SCM:         "git",
+		IsPrivate:   true,
+		Project:     &models.ProjectKey{Key: projectKey},
+		Description: "The website",
+		Website:     "https://example.com",
+		Language:    "go",
+		ForkPolicy:  models.ForkPolicyNoForks,
+	})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_repository_texts_are_cleared(slug string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{
+		Description: new(""),
+		Website:     new(""),
+		Language:    new(""),
+	})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_repository_starts_allowing_forks(slug string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{ForkPolicy: new(models.ForkPolicyAllowForks)})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_repository_privacy_is_set(slug string, private bool) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{IsPrivate: new(private)})
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) the_repository_is_updated_with_its_name_and_the_description(slug, name, description string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, slug, models.RepositoryUpdate{
+		Name:        new(name),
+		Description: new(description),
+	})
 	return s
 }
 
@@ -179,6 +236,15 @@ func (s *repositoryStage) a_public_repository_is_created_in(slug, projectKey str
 	return s
 }
 
+func (s *repositoryStage) a_public_repository_without_public_forks_is_created_in(slug, projectKey string) *repositoryStage {
+	s.repository, s.err = s.client.Repositories.Create(s.t.Context(), s.workspace.Slug, slug, models.RepositoryRequest{
+		SCM:        "git",
+		Project:    &models.ProjectKey{Key: projectKey},
+		ForkPolicy: models.ForkPolicyNoPublicForks,
+	})
+	return s
+}
+
 func (s *repositoryStage) the_repository_is_read(slug string) *repositoryStage {
 	s.repository, s.err = s.client.Repositories.Get(s.t.Context(), s.workspace.Slug, slug)
 	return s
@@ -195,12 +261,22 @@ func (s *repositoryStage) the_project_is_deleted(key string) *repositoryStage {
 }
 
 func (s *repositoryStage) an_environment_is_created(name string) *repositoryStage {
-	s.environment, s.err = s.client.Deployments.CreateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.DeploymentEnvironmentRequest{
+	s.environment, s.err = s.createTestEnvironment(name)
+	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) an_eleventh_environment_is_created() *repositoryStage {
+	s.environment, s.err = s.createTestEnvironment("one-too-many")
+	return s
+}
+
+// createTestEnvironment sends the create of an environment of the Test type.
+func (s *repositoryStage) createTestEnvironment(name string) (*models.DeploymentEnvironment, error) {
+	return s.client.Deployments.CreateEnvironment(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.DeploymentEnvironmentRequest{
 		Name:            name,
 		EnvironmentType: models.DeploymentEnvironmentTypeName{Name: models.DeploymentEnvironmentTypeTest},
 	})
-	s.require.NoError(s.err)
-	return s
 }
 
 func (s *repositoryStage) an_environment_only_admins_may_deploy_to_is_created(name string) *repositoryStage {
@@ -210,6 +286,14 @@ func (s *repositoryStage) an_environment_only_admins_may_deploy_to_is_created(na
 		Restrictions:    &models.DeploymentEnvironmentRestrictionsRequest{AdminOnly: true},
 	})
 	s.require.NoError(s.err)
+	return s
+}
+
+func (s *repositoryStage) n_environments_are_created(count int) *repositoryStage {
+	for number := range count {
+		s.an_environment_is_created(fmt.Sprintf("review-%02d", number))
+	}
+
 	return s
 }
 
@@ -333,6 +417,25 @@ func (s *repositoryStage) the_project_kept_its_uuid_under_the_key(key string) *r
 	return s
 }
 
+func (s *repositoryStage) the_project_links_name_the_key(key string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.True(strings.HasSuffix(s.project.Links.Self.Href, "/projects/"+key), s.project.Links.Self.Href)
+	s.assert.True(strings.HasSuffix(s.project.Links.HTML.Href, "/projects/"+key), s.project.Links.HTML.Href)
+	return s
+}
+
+func (s *repositoryStage) the_project_is_private() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.True(s.project.IsPrivate)
+	return s
+}
+
+func (s *repositoryStage) the_project_is_public() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.False(s.project.IsPrivate)
+	return s
+}
+
 func (s *repositoryStage) the_project_is_not_found() *repositoryStage {
 	s.assert.ErrorIs(s.err, client.ErrNotFound)
 	return s
@@ -353,6 +456,54 @@ func (s *repositoryStage) the_repository_kept_its_uuid_at_the_slug(slug string) 
 	read, err := s.client.Repositories.Get(s.t.Context(), s.workspace.Slug, slug)
 	s.require.NoError(err)
 	s.assert.Equal(s.repositoryUUID, read.UUID)
+	return s
+}
+
+func (s *repositoryStage) the_repository_has_the_full_name(fullName string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(fullName, s.repository.FullName)
+	return s
+}
+
+func (s *repositoryStage) the_repository_kept_every_field_but_the_description(description string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(description, s.repository.Description)
+	s.assert.Equal("https://example.com", s.repository.Website)
+	s.assert.Equal("go", s.repository.Language)
+	s.assert.Equal(models.ForkPolicyNoForks, s.repository.ForkPolicy)
+	s.assert.True(s.repository.IsPrivate)
+	return s
+}
+
+func (s *repositoryStage) the_repository_texts_are_empty() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Empty(s.repository.Description)
+	s.assert.Empty(s.repository.Website)
+	s.assert.Empty(s.repository.Language)
+	return s
+}
+
+func (s *repositoryStage) the_repository_allows_forks() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(models.ForkPolicyAllowForks, s.repository.ForkPolicy)
+	return s
+}
+
+func (s *repositoryStage) the_repository_is_private() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.True(s.repository.IsPrivate)
+	return s
+}
+
+func (s *repositoryStage) the_repository_is_public() *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.False(s.repository.IsPrivate)
+	return s
+}
+
+func (s *repositoryStage) the_repository_has_the_description(description string) *repositoryStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(description, s.repository.Description)
 	return s
 }
 

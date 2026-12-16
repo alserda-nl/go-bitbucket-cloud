@@ -27,13 +27,16 @@ var (
 	environmentExistsSample []byte
 	//go:embed samples/errors/environment-change-not-supported.json
 	environmentChangeNotSupportedSample []byte
+	//go:embed samples/errors/environment-limit.json
+	environmentLimitSample []byte
 )
 
-// The page sizes of the environments list.
+// The number of environments a repository holds, and the page sizes of their list.
 const (
-	// environmentsDefaultPage is the list's page size when none is asked: the ten environments a
-	// repository holds at most.
-	environmentsDefaultPage = 10
+	// environmentsLimit is how many environments a repository holds at most, the hidden ones included.
+	environmentsLimit = 10
+	// environmentsDefaultPage is the list's page size when none is asked, which holds them all.
+	environmentsDefaultPage = environmentsLimit
 	// environmentsLargestPage is the largest page size the fake's environments list takes; Bitbucket's
 	// takes it too.
 	environmentsLargestPage = 100
@@ -106,7 +109,8 @@ func (s *Server) SeedEnvironment(repository models.Repository, environment model
 }
 
 // handleCreateEnvironment creates an environment in the repository the path names. A name whose slug
-// the repository has is refused, as Bitbucket does where its specification documents 409.
+// the repository has is refused, as Bitbucket does where its specification documents 409, and so is
+// an environment beyond environmentsLimit.
 func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	body, ok := decodeBody[models.DeploymentEnvironmentRequest](w, r, "environment")
 	if !ok {
@@ -120,6 +124,10 @@ func (s *Server) handleCreateEnvironment(w http.ResponseWriter, r *http.Request,
 	slug := models.DeploymentEnvironmentSlug(body.Name)
 	if slices.ContainsFunc(repository.environments, func(e models.DeploymentEnvironment) bool { return e.Slug == slug }) {
 		writeSample(w, environmentExistsSample)
+		return
+	}
+	if len(repository.environments) >= environmentsLimit {
+		writeSample(w, environmentLimitSample)
 		return
 	}
 

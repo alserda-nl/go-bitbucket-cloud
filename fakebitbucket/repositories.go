@@ -28,6 +28,8 @@ var (
 	repositoryPublicInPrivateProjectSample []byte
 	//go:embed samples/errors/repository-name-taken.json
 	repositoryNameTakenSample []byte
+	//go:embed samples/errors/repository-public-forks-required.json
+	repositoryPublicForksRequiredSample []byte
 )
 
 // RepositoryOption changes a repository NewRepository makes.
@@ -203,8 +205,8 @@ func (s *Server) repositoryRoute(missing []byte, handle func(http.ResponseWriter
 }
 
 // handleCreateRepository creates the repository the path names, in the project the body names or else
-// in the workspace's oldest, and answers 200, as Bitbucket does where its specification says 201. A
-// repository the body leaves public is refused in a private project, and so is a name nameTaken finds.
+// in the workspace's oldest, and answers 200, as Bitbucket does where its specification says 201. It
+// refuses a public repository in a private project or without public forks, and a name nameTaken finds.
 func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	slug := r.PathValue("repo_slug")
 	if _, found := s.repositories[workspace.UUID][slug]; found {
@@ -225,6 +227,9 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	case project.project.IsPrivate && !body.IsPrivate:
 		writeSample(w, repositoryPublicInPrivateProjectSample)
+		return
+	case !body.IsPrivate && body.ForkPolicy == models.ForkPolicyNoPublicForks:
+		writeSample(w, repositoryPublicForksRequiredSample)
 		return
 	case s.nameTaken(workspace, name):
 		writeSample(w, repositoryNameTakenSample)
@@ -275,9 +280,9 @@ func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, rep
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository.repository, workspace))
 }
 
-// handleUpdateRepository changes the fields the body has, as Bitbucket's PUT does: a name of another slug moves
-// the repository there unless nameTaken finds the name, its own included, and a repository at a slug its name
-// does not make takes nothing else. A slug or project the workspace lacks answers 501.
+// handleUpdateRepository changes the fields the body has, as Bitbucket's PUT does: a name of another slug
+// moves the repository there, and a repository at a slug its own name does not make takes nothing else.
+// The cases it has no recorded answer for get handleNoRecordedAnswer's 501.
 func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	stored, found := s.findRepository(workspace, r.PathValue("repo_slug"))
 	switch {
@@ -294,34 +299,22 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	repository := stored.repository
-	moves := body.Name != nil && models.RepositorySlug(*body.Name) != repository.Slug
-	if !moves && models.RepositorySlug(repository.Name) != repository.Slug {
-		writeSample(w, repositoryNameTakenSample)
+	slug, project, ok := s.checkRepositoryUpdate(w, r, workspace, stored.repository, body)
+	if !ok {
 		return
 	}
 
-	if body.Project != nil {
-		project, found := s.projectFor(workspace, body.Project)
-		if !found {
-			handleNoRecordedAnswer(w, r, "a move to a project the workspace does not have")
-			return
-		}
-
-		repository.Project = projectReferenceTo(project.project)
+	repository := stored.repository
+	if slug != repository.Slug {
+		delete(s.repositories[workspace.UUID], repository.Slug)
+		repository.Slug = slug
+		repository.FullName = fmt.Sprintf("%s/%s", workspace.Slug, slug)
+		repository.Links = repositoryLinks(workspace.Slug, slug, repository.UUID)
+		s.repositories[workspace.UUID][slug] = stored
 	}
 
-	if moves {
-		if s.nameTaken(workspace, *body.Name) {
-			writeSample(w, repositoryNameTakenSample)
-			return
-		}
-
-		delete(s.repositories[workspace.UUID], repository.Slug)
-		repository.Slug = models.RepositorySlug(*body.Name)
-		repository.FullName = fmt.Sprintf("%s/%s", workspace.Slug, repository.Slug)
-		repository.Links = repositoryLinks(workspace.Slug, repository.Slug, repository.UUID)
-		s.repositories[workspace.UUID][repository.Slug] = stored
+	if project != nil {
+		repository.Project = projectReferenceTo(project.project)
 	}
 
 	repository.Name = valueOr(body.Name, repository.Name)
@@ -334,6 +327,41 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 	stored.repository = repository
 
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
+}
+
+// checkRepositoryUpdate returns the slug and the project a repository update leaves the repository
+// with, or writes the answer to an update the fake refuses or has no recorded answer for and reports false.
+func (s *Server) checkRepositoryUpdate(w http.ResponseWriter, r *http.Request, workspace models.Workspace, repository models.Repository, body models.RepositoryUpdate) (string, *storedProject, bool) {
+	slug := repository.Slug
+	if body.Name != nil {
+		slug = models.RepositorySlug(*body.Name)
+	}
+
+	project := s.projects[workspace.UUID][repository.Project.Key]
+	if body.Project != nil {
+		var found bool
+		if project, found = s.projectFor(workspace, body.Project); !found {
+			handleNoRecordedAnswer(w, r, "a move to a project the workspace does not have")
+			return "", nil, false
+		}
+	}
+
+	public := !valueOr(body.IsPrivate, repository.IsPrivate)
+	switch {
+	case slug == "":
+		writeError(w, http.StatusBadRequest, "fakebitbucket takes no repository name without a letter or a digit")
+	case slug == repository.Slug && models.RepositorySlug(repository.Name) != repository.Slug,
+		slug != repository.Slug && s.nameTaken(workspace, *body.Name):
+		writeSample(w, repositoryNameTakenSample)
+	case public && project != nil && project.project.IsPrivate:
+		handleNoRecordedAnswer(w, r, "an update that leaves a public repository in a private project")
+	case public && valueOr(body.ForkPolicy, repository.ForkPolicy) == models.ForkPolicyNoPublicForks:
+		handleNoRecordedAnswer(w, r, "an update that leaves a public repository without public forks")
+	default:
+		return slug, project, true
+	}
+
+	return "", nil, false
 }
 
 // nameTaken reports whether a repository of the workspace has name's slug, or a name of that slug: the

@@ -1,0 +1,11 @@
+{
+  "body": {
+    "arguments": {
+      "environment.count": "You can not create more than 10 environments"
+    },
+    "key": "deploy-service.request.validation-error",
+    "message": "The request body contains invalid properties"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

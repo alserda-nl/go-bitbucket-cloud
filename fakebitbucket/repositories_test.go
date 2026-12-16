@@ -62,7 +62,7 @@ func TestServer_ListsRunnersNewestFirst(t *testing.T) {
 	assert.Equal(t, older.UUID, values[1].(map[string]any)["uuid"])
 }
 
-func TestServer_RefusesACreateWithoutItsName(t *testing.T) {
+func TestServer_RefusesAWriteWithoutAKeyOrAName(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	workspace := seededWorkspace(fake, "acme")
 	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
@@ -70,27 +70,44 @@ func TestServer_RefusesACreateWithoutItsName(t *testing.T) {
 
 	cases := []struct {
 		name            string
+		method          string
 		path            string
 		body            string
 		expectedMessage string
 	}{
 		{
 			name:            "a project without a name",
+			method:          http.MethodPost,
 			path:            "/2.0/workspaces/acme/projects",
 			body:            `{"key": "NEW"}`,
 			expectedMessage: "fakebitbucket takes no project without a key and a name",
 		},
 		{
 			name:            "an environment without a name",
+			method:          http.MethodPost,
 			path:            "/2.0/repositories/acme/website/environments",
 			body:            `{"environment_type": {"name": "Test"}}`,
 			expectedMessage: "fakebitbucket takes no environment without a name",
+		},
+		{
+			name:            "a project update to an empty key",
+			method:          http.MethodPut,
+			path:            "/2.0/workspaces/acme/projects/WEB",
+			body:            `{"key": ""}`,
+			expectedMessage: "fakebitbucket takes no project without a key",
+		},
+		{
+			name:            "a repository update to a name without a letter or a digit",
+			method:          http.MethodPut,
+			path:            "/2.0/repositories/acme/website",
+			body:            `{"name": "!!"}`,
+			expectedMessage: "fakebitbucket takes no repository name without a letter or a digit",
 		},
 	}
 
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			answer := sendBody(t, fake, http.MethodPost, testCase.path, testCase.body)
+			answer := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
 
 			assert.Equal(t, http.StatusBadRequest, answer.status)
 			assert.Equal(t, testCase.expectedMessage, answer.body["error"].(map[string]any)["message"])
@@ -209,6 +226,8 @@ func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
 	repository := seededRepository(fake, workspace, project, "website")
 	review := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("review")))
 	fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("staging")))
+	open := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("OPEN"), fakebitbucket.Project.WithPrivate(false)))
+	seededRepository(fake, workspace, open, "open-site")
 
 	cases := []struct {
 		name   string
@@ -233,6 +252,18 @@ func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
 			method: http.MethodPut,
 			path:   "/2.0/repositories/acme/website",
 			body:   `{"project": {"key": "NOSUCHPROJECT"}}`,
+		},
+		{
+			name:   "a repository in a private project made public",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+			body:   `{"is_private": false}`,
+		},
+		{
+			name:   "a repository made public without public forks",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/open-site",
+			body:   `{"is_private": false, "fork_policy": "no_public_forks"}`,
 		},
 		{
 			name:   "a repository update at a slug the workspace does not have, which Bitbucket creates",
@@ -264,7 +295,10 @@ func TestServer_AnswersAChangeItHasNoRecordedAnswerForWith501(t *testing.T) {
 	}
 
 	// None of the refused requests changed anything.
-	assert.Equal(t, "WEB", send(t, fake, http.MethodGet, "/2.0/repositories/acme/website").body["project"].(map[string]any)["key"])
+	website := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website").body
+	assert.Equal(t, "WEB", website["project"].(map[string]any)["key"])
+	assert.Equal(t, true, website["is_private"])
+	assert.Equal(t, true, send(t, fake, http.MethodGet, "/2.0/repositories/acme/open-site").body["is_private"])
 	assert.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, "/2.0/workspaces/acme/projects/WEB").status)
 	assert.Equal(t, http.StatusNotFound, send(t, fake, http.MethodGet, "/2.0/workspaces/acme/projects/NEW").status)
 	assert.Equal(t, http.StatusNotFound, send(t, fake, http.MethodGet, "/2.0/repositories/acme/blog").status)

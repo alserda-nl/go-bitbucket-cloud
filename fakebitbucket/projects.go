@@ -210,6 +210,12 @@ var projectExistsSample []byte
 //go:embed samples/errors/project-not-empty.json
 var projectNotEmptySample []byte
 
+// projectPrivateWithPublicRepositoriesSample is Bitbucket's 400 for making a project that holds a
+// public repository private.
+//
+//go:embed samples/errors/project-private-with-public-repositories.json
+var projectPrivateWithPublicRepositoriesSample []byte
+
 // handleCreateProject creates a project in the workspace the path names; a key it has is refused.
 func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	body, ok := decodeBody[models.ProjectRequest](w, r, "project")
@@ -266,8 +272,8 @@ type writtenProjectLinks struct {
 }
 
 // handleUpdateProject changes the project as Bitbucket's PUT does: only the fields the body has, and a new
-// key moves it with its repositories. A key the workspace lacks, where Bitbucket's PUT creates a project,
-// and a taken key answer 501: the fake has no recorded answer for them.
+// key moves it with its repositories. It refuses to make a project that holds a public repository private,
+// and the cases it has no recorded answer for get handleNoRecordedAnswer's 501.
 func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	key := r.PathValue("project_key")
 	stored, found := s.projects[workspace.UUID][key]
@@ -282,6 +288,15 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, wor
 	}
 
 	project := stored.project
+	switch {
+	case body.Key != nil && *body.Key == "":
+		writeError(w, http.StatusBadRequest, "fakebitbucket takes no project without a key")
+		return
+	case body.IsPrivate != nil && *body.IsPrivate && s.holdsPublicRepository(workspace, project):
+		writeSample(w, projectPrivateWithPublicRepositoriesSample)
+		return
+	}
+
 	if body.Key != nil && *body.Key != key {
 		if _, taken := s.projects[workspace.UUID][*body.Key]; taken {
 			handleNoRecordedAnswer(w, r, "a new key another project has")
@@ -309,8 +324,18 @@ func (s *Server) handleUpdateProject(w http.ResponseWriter, r *http.Request, wor
 	writeJSON(w, http.StatusOK, writtenProjectAnswer(project, workspace))
 }
 
-// valueOr returns what value points to, or fallback when it is nil: an update's field or the value it
-// keeps.
+// holdsPublicRepository reports whether a public repository of the workspace is in project; s.mu is held.
+func (s *Server) holdsPublicRepository(workspace models.Workspace, project models.Project) bool {
+	for _, stored := range s.repositories[workspace.UUID] {
+		if stored.repository.Project.UUID == project.UUID && !stored.repository.IsPrivate {
+			return true
+		}
+	}
+
+	return false
+}
+
+// valueOr returns *value, or fallback when value is nil, so an update keeps what it does not set.
 func valueOr[T any](value *T, fallback T) T {
 	if value == nil {
 		return fallback
