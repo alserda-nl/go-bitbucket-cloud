@@ -24,15 +24,16 @@ type PipelinesArea struct {
 }
 
 // GetConfig reads whether a repository's pipelines run. Until they are switched on or off once,
-// Bitbucket answers 404, an error matching ErrNotFound that means they are off. An API token needs
-// the scope admin:repository:bitbucket, to read too.
+// Bitbucket answers 404, an error matching ErrNotFound that means they are off, although its message
+// says the repository does not exist; a missing repository answers 404 too, so read it first. An API
+// token needs the scope admin:repository:bitbucket, even to read.
 func (a *PipelinesArea) GetConfig(ctx context.Context, workspace, repoSlug string) (*models.PipelinesConfig, error) {
 	return callFor[models.PipelinesConfig](ctx, a.client, http.MethodGet, apiPath("repositories", workspace, repoSlug, "pipelines_config"), nil)
 }
 
-// UpdateConfig switches a repository's pipelines on or off. Switched on in a repository without
-// deployment environments, they bring the hidden environments Test, Staging and Production a few
-// seconds later. An API token needs the scope admin:repository:bitbucket.
+// UpdateConfig switches a repository's pipelines on or off. Switched on for the first time in a
+// repository without deployment environments, they bring the hidden environments Test, Staging and
+// Production a few seconds later. An API token needs the scope admin:repository:bitbucket.
 func (a *PipelinesArea) UpdateConfig(ctx context.Context, workspace, repoSlug string, config models.PipelinesConfigRequest) (*models.PipelinesConfig, error) {
 	return callFor[models.PipelinesConfig](ctx, a.client, http.MethodPut, apiPath("repositories", workspace, repoSlug, "pipelines_config"), config)
 }

@@ -44,6 +44,8 @@ An API token needs the scope of each call it makes, as Atlassian's API reference
 | `Pipelines.ListWorkspaceRunners` | `read:runner:bitbucket` |
 | `Webhooks.ListWorkspaceHooks` | `read:webhook:bitbucket` |
 
+In `Repositories.Get`, `Update`, `Delete`, `GetOverrideSettings` and `UpdateOverrideSettings`, and in `Pipelines.GetConfig` and `UpdateConfig`, `repoSlug` takes the repository's UUID in braces as well as its slug. Unlike the slug, the UUID stays the same when a rename moves the repository.
+
 ### Options
 
 ```go

@@ -42,9 +42,9 @@ func (a *DeploymentsArea) ListEnvironments(ctx context.Context, workspace, repoS
 	return list[models.DeploymentEnvironment](ctx, a.client, apiPath("repositories", workspace, repoSlug, "environments"), environmentsLargestPage, opts)
 }
 
-// UpdateEnvironment changes a repository's deployment environment, whose name and restrictions are
-// all Bitbucket changes: a nil field keeps its value, and a new name moves the environment's slug to
-// the new name's.
+// UpdateEnvironment changes a deployment environment's name or restrictions, the only fields Bitbucket
+// changes: a nil field keeps its value, a change of neither fails with 400, and a new name moves the
+// environment's slug to the name's. Bitbucket answers without a body; GetEnvironment reads the result.
 func (a *DeploymentsArea) UpdateEnvironment(ctx context.Context, workspace, repoSlug, environmentUUID string, change models.DeploymentEnvironmentChange) error {
 	body := struct {
 		Change models.DeploymentEnvironmentChange `json:"change"`

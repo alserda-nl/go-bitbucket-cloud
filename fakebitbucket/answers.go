@@ -68,8 +68,8 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, answer)
 }
 
-// decodeBody reads a request's JSON body, and answers 400 itself for one it cannot read as a T, which
-// the fake has no recorded answer for; what names the body in that answer.
+// decodeBody reads a request's JSON body as a T. A body it cannot read gets the fake's own 400, whose
+// message names it by what.
 func decodeBody[T any](w http.ResponseWriter, r *http.Request, what string) (T, bool) {
 	var body T
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

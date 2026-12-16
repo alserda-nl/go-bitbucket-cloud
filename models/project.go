@@ -57,7 +57,7 @@ type ProjectRequest struct {
 	Description string `json:"description,omitempty"`
 	// IsPrivate is always sent, as Bitbucket makes a project public when it is left out.
 	IsPrivate bool `json:"is_private"`
-	// Links holds the project's picture.
+	// Links holds the project's avatar.
 	Links *AvatarLinks `json:"links,omitempty"`
 }
 
@@ -73,6 +73,6 @@ type ProjectUpdate struct {
 	// IsPrivate is true for a project only the workspace's members may see. Bitbucket refuses to make a
 	// project that holds a public repository private.
 	IsPrivate *bool `json:"is_private,omitempty"`
-	// Links holds the project's new picture.
+	// Links holds the project's new avatar.
 	Links *AvatarLinks `json:"links,omitempty"`
 }

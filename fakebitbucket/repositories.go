@@ -98,8 +98,8 @@ type storedRepository struct {
 	hiddenVariableRequests int
 	// pipelines says whether its pipelines run; nil until they were switched on or off once.
 	pipelines *bool
-	// pipelinesWereOn is true once its pipelines were switched on, which brings the hidden default
-	// environments only the first time.
+	// pipelinesWereOn is true once its pipelines were switched on; the fake makes the hidden default
+	// environments only at the first switch on.
 	pipelinesWereOn bool
 }
 
@@ -364,8 +364,8 @@ func (s *Server) checkRepositoryUpdate(w http.ResponseWriter, r *http.Request, w
 	return "", nil, false
 }
 
-// nameTaken reports whether a repository of the workspace has name's slug, or a name of that slug: the
-// fake's form of Bitbucket refusing a name another repository has but for case and spacing. s.mu is held.
+// nameTaken reports whether a repository in the workspace has the slug RepositorySlug makes from name,
+// or a name that makes it. The caller holds s.mu.
 func (s *Server) nameTaken(workspace models.Workspace, name string) bool {
 	slug := models.RepositorySlug(name)
 	for _, stored := range s.repositories[workspace.UUID] {

@@ -31,8 +31,9 @@ func (a *RepositoriesArea) Get(ctx context.Context, workspace, repoSlug string) 
 }
 
 // Update changes the repository repoSlug and answers it as it is after: a nil field keeps its value, and
-// a new name moves it to the name's models.RepositorySlug. Bitbucket creates a repository at a slug the
-// workspace does not have. An API token needs the scope admin:repository:bitbucket.
+// a new name moves it to the name's models.RepositorySlug; a repository at another slug takes only that
+// move (see models.RepositoryUpdate.Name). At a slug the workspace does not have, Bitbucket creates a
+// repository instead of answering 404. An API token needs the scope admin:repository:bitbucket.
 func (a *RepositoriesArea) Update(ctx context.Context, workspace, repoSlug string, repository models.RepositoryUpdate) (*models.Repository, error) {
 	// A repository addressed by its UUID in braces keeps its address when it moves.
 	if repository.Name != nil && !strings.HasPrefix(repoSlug, "{") && models.RepositorySlug(*repository.Name) != repoSlug {
@@ -43,7 +44,7 @@ func (a *RepositoriesArea) Update(ctx context.Context, workspace, repoSlug strin
 }
 
 // GetOverrideSettings reads which of its project's settings a repository follows. An API token needs
-// the scope admin:repository:bitbucket, to read too.
+// the scope admin:repository:bitbucket, even to read.
 func (a *RepositoriesArea) GetOverrideSettings(ctx context.Context, workspace, repoSlug string) (*models.OverrideSettings, error) {
 	return callFor[models.OverrideSettings](ctx, a.client, http.MethodGet, apiPath("repositories", workspace, repoSlug, "override-settings"), nil)
 }

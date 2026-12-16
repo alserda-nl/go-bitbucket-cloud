@@ -6,11 +6,14 @@ import (
 	"time"
 )
 
-// The fork policies of a repository: who may fork it.
+// The fork policies of a repository, as Atlassian's API reference defines them.
 const (
-	ForkPolicyAllowForks    = "allow_forks"
+	// ForkPolicyAllowForks allows every fork.
+	ForkPolicyAllowForks = "allow_forks"
+	// ForkPolicyNoPublicForks allows private forks only.
 	ForkPolicyNoPublicForks = "no_public_forks"
-	ForkPolicyNoForks       = "no_forks"
+	// ForkPolicyNoForks allows no fork.
+	ForkPolicyNoForks = "no_forks"
 )
 
 // repositorySlugLongest is the longest slug Bitbucket makes from a name.
@@ -132,8 +135,9 @@ type RepositoryRequest struct {
 	IsPrivate bool `json:"is_private"`
 	// Project is the project to put the repository in; nil puts it in the workspace's oldest project.
 	Project *ProjectKey `json:"project,omitempty"`
-	// Name is the repository's name, the slug when left out. Bitbucket refuses a name that equals another
-	// repository's name when case is ignored and a space counts as a dash, such as "Web Site" next to "web-site".
+	// Name is the repository's name, repoSlug when left out. A name whose RepositorySlug is not repoSlug
+	// gives a repository that takes only a rename (see RepositoryUpdate.Name). Bitbucket refuses another
+	// repository's name, also in another case or with a space for a dash: "Web Site" next to "web-site".
 	Name string `json:"name,omitempty"`
 	// Description is the repository's description.
 	Description string `json:"description,omitempty"`
@@ -143,7 +147,7 @@ type RepositoryRequest struct {
 	Language string `json:"language,omitempty"`
 	// ForkPolicy says who may fork the repository; Bitbucket's default is [ForkPolicyAllowForks].
 	ForkPolicy string `json:"fork_policy,omitempty"`
-	// Links holds the repository's picture.
+	// Links holds the repository's avatar.
 	Links *AvatarLinks `json:"links,omitempty"`
 }
 
@@ -151,9 +155,9 @@ type RepositoryRequest struct {
 // Update(ctx, "acme", "website", RepositoryUpdate{Description: new("")}). Bitbucket ignores a slug,
 // so the update has none.
 type RepositoryUpdate struct {
-	// Name renames the repository, which moves it to the slug RepositorySlug makes from the new name;
-	// the old slug then answers 404. Send it only to rename: Bitbucket refuses the unchanged name of a
-	// repository whose slug is not the one its name makes.
+	// Name renames the repository, which moves it to the slug RepositorySlug makes from the new name; the
+	// old slug then answers 404. A repository at another slug than its name makes takes only such a move:
+	// Bitbucket refuses any other update of it with 400 on name, one with the unchanged name included.
 	Name *string `json:"name,omitempty"`
 	// Description is the repository's description.
 	Description *string `json:"description,omitempty"`
@@ -167,7 +171,7 @@ type RepositoryUpdate struct {
 	ForkPolicy *string `json:"fork_policy,omitempty"`
 	// Project moves the repository to the project with this key.
 	Project *ProjectKey `json:"project,omitempty"`
-	// Links holds the repository's new picture.
+	// Links holds the repository's new avatar.
 	Links *AvatarLinks `json:"links,omitempty"`
 }
 
@@ -187,8 +191,9 @@ type ProjectKey struct {
 }
 
 // RepositorySlug returns the slug Bitbucket makes from a repository's name, which a rename moves the
-// repository to: lower case, a dash for every character but a-z, 0-9, _ and ., one where several meet and
-// none at the ends, at most 62 characters cut at the last dash within them. "My Site & Docs!" makes "my-site-docs".
+// repository to: "My Site & Docs!" makes "my-site-docs". The name is lowered, and every run of characters
+// but a-z, 0-9, _ and . becomes one dash, none at the ends. A slug over 62 characters is cut at its last
+// dash within the first 63, or at 62 when there is none.
 func RepositorySlug(name string) string {
 	var slug strings.Builder
 	dash := false
@@ -212,7 +217,7 @@ func RepositorySlug(name string) string {
 		return made
 	}
 
-	// The cut keeps all 62 characters when the 63rd is a dash, and when none of them is one.
+	// The 63rd character is read too, so a dash right after 62 characters keeps all 62.
 	if cut := strings.LastIndexByte(made[:repositorySlugLongest+1], '-'); cut > 0 {
 		return made[:cut]
 	}

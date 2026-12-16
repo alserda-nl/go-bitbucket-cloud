@@ -80,7 +80,7 @@ type DeploymentEnvironmentRequest struct {
 	Name string `json:"name"`
 	// EnvironmentType is the environment's type, which a create requires.
 	EnvironmentType DeploymentEnvironmentTypeName `json:"environment_type"`
-	// Restrictions says who may deploy to the environment; nil lets every member deploy.
+	// Restrictions says who may deploy to the environment; nil leaves AdminOnly false.
 	Restrictions *DeploymentEnvironmentRestrictionsRequest `json:"restrictions,omitempty"`
 }
 
