@@ -207,20 +207,20 @@ func TestRepositoryUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {
 	}
 }
 
-func TestOverrideSettingsRequest_SendsOnlyTheSettingsItHas(t *testing.T) {
+func TestOverrideSettingsUpdate_SendsOnlyTheSettingsItHas(t *testing.T) {
 	cases := []struct {
 		name         string
-		settings     models.OverrideSettingsRequest
+		settings     models.OverrideSettingsUpdate
 		expectedJSON string
 	}{
 		{
 			name:         "the branching model alone",
-			settings:     models.OverrideSettingsRequest{BranchingModel: new(false)},
+			settings:     models.OverrideSettingsUpdate{BranchingModel: new(false)},
 			expectedJSON: `{"branching_model": false}`,
 		},
 		{
 			name:         "the default merge strategy alone",
-			settings:     models.OverrideSettingsRequest{DefaultMergeStrategy: new(true)},
+			settings:     models.OverrideSettingsUpdate{DefaultMergeStrategy: new(true)},
 			expectedJSON: `{"default_merge_strategy": true}`,
 		},
 	}

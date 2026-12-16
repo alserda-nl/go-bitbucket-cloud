@@ -51,7 +51,7 @@ func (a *RepositoriesArea) GetOverrideSettings(ctx context.Context, workspace, r
 
 // UpdateOverrideSettings changes which of its project's settings a repository follows; a nil field
 // keeps its value. An API token needs the scope admin:repository:bitbucket.
-func (a *RepositoriesArea) UpdateOverrideSettings(ctx context.Context, workspace, repoSlug string, settings models.OverrideSettingsRequest) error {
+func (a *RepositoriesArea) UpdateOverrideSettings(ctx context.Context, workspace, repoSlug string, settings models.OverrideSettingsUpdate) error {
 	return a.client.call(ctx, http.MethodPut, apiPath("repositories", workspace, repoSlug, "override-settings"), nil, settings, nil)
 }
 

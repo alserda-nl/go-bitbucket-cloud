@@ -223,7 +223,7 @@ func (s *repositoryStage) the_pipelines_setting_is_read() *repositoryStage {
 }
 
 func (s *repositoryStage) the_repository_stops_following_its_projects_branching_model() *repositoryStage {
-	s.err = s.client.Repositories.UpdateOverrideSettings(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.OverrideSettingsRequest{BranchingModel: new(false)})
+	s.err = s.client.Repositories.UpdateOverrideSettings(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.OverrideSettingsUpdate{BranchingModel: new(false)})
 	s.require.NoError(s.err)
 	return s
 }

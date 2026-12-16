@@ -58,7 +58,7 @@ func (s *Server) handleOverrideSettings(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	body, ok := decodeBody[models.OverrideSettingsRequest](w, r, "override settings")
+	body, ok := decodeBody[models.OverrideSettingsUpdate](w, r, "override settings")
 	if !ok {
 		return
 	}

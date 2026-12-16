@@ -175,9 +175,9 @@ type RepositoryUpdate struct {
 	Links *AvatarLinks `json:"links,omitempty"`
 }
 
-// OverrideSettingsRequest is what a change of a repository's override settings sends; a nil field
+// OverrideSettingsUpdate is what a change of a repository's override settings sends; a nil field
 // keeps its value. False puts the repository's own setting in force.
-type OverrideSettingsRequest struct {
+type OverrideSettingsUpdate struct {
 	// BranchingModel is true for a repository that follows its project's branching model.
 	BranchingModel *bool `json:"branching_model,omitempty"`
 	// DefaultMergeStrategy is true for a repository that follows its project's default merge strategy.
