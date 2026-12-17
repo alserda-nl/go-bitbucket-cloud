@@ -275,7 +275,11 @@ func TestServer_MatchesACommitsAuthorToTheFakesAccountByItsEmail(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
 	fake.SeedCommit(repository, models.CommitFiles{Author: "Someone <" + fakebitbucket.Email + ">", Files: map[string]string{"a.txt": "a"}})
-	fake.SeedCommit(repository, models.CommitFiles{Author: "Other <other@example.org>", Message: "without a newline", Files: map[string]string{"b.txt": "b"}})
+	fake.SeedCommit(repository, models.CommitFiles{
+		Author:  "Other <other@example.org>",
+		Message: "without a newline",
+		Files:   map[string]string{"b.txt": "b"},
+	})
 
 	commits := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/commits/"+repository.MainBranch.Name).body["values"].([]any)
 

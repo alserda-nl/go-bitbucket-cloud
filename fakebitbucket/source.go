@@ -256,7 +256,11 @@ func (s *Server) SeedCommit(repository models.Repository, commit models.CommitFi
 	defer s.mu.Unlock()
 
 	stored := s.seededRepository("SeedCommit", repository)
-	form := map[string]string{formAuthor: commit.Author, formBranch: commit.Branch, formMessage: commit.Message}
+	form := map[string]string{
+		formAuthor:  commit.Author,
+		formBranch:  commit.Branch,
+		formMessage: commit.Message,
+	}
 	for filePath, content := range commit.Files {
 		form["/"+strings.TrimPrefix(filePath, "/")] = content
 	}
