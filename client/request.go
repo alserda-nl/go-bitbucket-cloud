@@ -175,15 +175,15 @@ const answerLimit = 32 << 20
 
 // readAnswer reads body whole, up to answerLimit, and fails for a longer one.
 func readAnswer(body io.Reader) ([]byte, error) {
-	answer, err := io.ReadAll(io.LimitReader(body, answerLimit+1))
+	content, err := io.ReadAll(io.LimitReader(body, answerLimit+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(answer) > answerLimit {
+	if len(content) > answerLimit {
 		return nil, fmt.Errorf("it is longer than %d MiB, the most the client reads", answerLimit>>20)
 	}
 
-	return answer, nil
+	return content, nil
 }
 
 // attemptOf returns the number the retries gave req's attempt, or 0 for a nil req or one the
