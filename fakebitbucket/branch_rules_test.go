@@ -462,6 +462,58 @@ func TestServer_AnswersARestrictionsValue(t *testing.T) {
 	assert.Equal(t, "production", changed["branch_type"])
 }
 
+func TestServer_AppliesAPushRestrictionToTheWholeNamesItsPatternMatches(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+	for _, pattern := range []string{"stable", "feature/*"} {
+		created := sendBody(t, fake, http.MethodPost, restrictions, fmt.Sprintf(`{"kind": "push", "pattern": %q}`, pattern))
+		require.Equal(t, http.StatusCreated, created.status)
+	}
+
+	cases := []struct {
+		name     string
+		branch   string
+		expected int
+	}{
+		{
+			name:     "the pattern's branch",
+			branch:   "stable",
+			expected: http.StatusBadRequest,
+		},
+		{
+			name:     "a branch that ends in the pattern",
+			branch:   "unstable",
+			expected: http.StatusCreated,
+		},
+		{
+			name:     "a branch that starts with the pattern",
+			branch:   "stable-2",
+			expected: http.StatusCreated,
+		},
+		{
+			name:     "a branch the star matches",
+			branch:   "feature/login",
+			expected: http.StatusBadRequest,
+		},
+		{
+			name:     "a branch the star matches across a slash",
+			branch:   "feature/login/form",
+			expected: http.StatusBadRequest,
+		},
+		{
+			name:     "a branch that holds the glob after its start",
+			branch:   "my-feature/login",
+			expected: http.StatusCreated,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.expected, commitStatus(t, fake, testCase.branch))
+		})
+	}
+}
+
 func TestServer_LetsThroughTheCommitOfTheAccountAPushRestrictionExcepts(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
