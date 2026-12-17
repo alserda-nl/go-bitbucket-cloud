@@ -286,16 +286,16 @@ func existsMessage(existing models.BranchRestriction) string {
 	return fmt.Sprintf("a branch restriction with that kind (%s) and %s (%s) already exists (id=%d)", existing.Kind, match, value, existing.ID)
 }
 
-// handleListBranchRestrictions answers the repository's branch restrictions, the oldest first.
+// handleListBranchRestrictions answers the repository's branch restrictions, the newest first.
 func (s *Server) handleListBranchRestrictions(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	if query := r.URL.Query(); query.Has("kind") || query.Has("pattern") {
 		handleNoRecordedAnswer(w, r, "a filtered list of branch restrictions")
 		return
 	}
 
-	items := make([]any, len(repository.restrictions))
-	for i, restriction := range repository.restrictions {
-		items[i] = repository.branchRestrictionAnswer(restriction)
+	items := make([]any, 0, len(repository.restrictions))
+	for _, restriction := range slices.Backward(repository.restrictions) {
+		items = append(items, repository.branchRestrictionAnswer(restriction))
 	}
 
 	writePage(w, r, items, branchRestrictionsDefaultPage, branchRestrictionsLargestPage)

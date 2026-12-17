@@ -101,6 +101,20 @@ func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {
 	}
 }
 
+func TestServer_ListsTheNewestRestrictionFirst(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+	older := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", `{"kind": "delete", "pattern": "main"}`)
+	newer := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", `{"kind": "force", "pattern": "main"}`)
+
+	listed := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/branch-restrictions")
+
+	values, _ := listed.body["values"].([]any)
+	require.Len(t, values, 2)
+	assert.Equal(t, newer.body["id"], values[0].(map[string]any)["id"])
+	assert.Equal(t, older.body["id"], values[1].(map[string]any)["id"])
+}
+
 func TestServer_KeepsEachSourceBranchAndUserOnce(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededSource(t, fake)
