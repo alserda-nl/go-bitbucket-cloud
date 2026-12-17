@@ -1,0 +1,271 @@
+package fakebitbucket
+
+import (
+	_ "embed"
+	"fmt"
+	"io"
+	"maps"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// commitsSample is Bitbucket's answer for a list of commits, whose author is the account the fake's
+// credentials belong to.
+//
+//go:embed samples/commits.json
+var commitsSample []byte
+
+// The error answers of the src endpoint.
+var (
+	//go:embed samples/errors/no-such-file.json
+	noSuchFileSample []byte
+	//go:embed samples/errors/revision-not-found.json
+	revisionNotFoundSample []byte
+	//go:embed samples/errors/push-refused.json
+	pushRefusedSample []byte
+)
+
+// The fields of a commit's form that are not a file.
+const (
+	formAuthor  = "author"
+	formBranch  = "branch"
+	formMessage = "message"
+)
+
+// defaultCommitMessage is the message Bitbucket gives a commit that names none.
+const defaultCommitMessage = "Edited with Bitbucket\n"
+
+// storedCommit is a commit with the files it holds.
+type storedCommit struct {
+	// commit is the commit as the fake answers it, without the repository it is in.
+	commit models.Commit
+	// files holds the content of every file at the commit by its path, without a leading slash.
+	files map[string]string
+	// number orders the commits: a later commit has a higher one.
+	number int64
+}
+
+// User returns the account the fake's credentials belong to: it authors a commit that names no
+// author, and it is the one user a branch restriction can name.
+func User() models.Account {
+	var page struct {
+		Values []models.Commit `json:"values"`
+	}
+	decodeSample(commitsSample, &page)
+
+	return *page.Values[0].Author.User
+}
+
+// handleCommitFiles commits the files a form names to its branch, or the main branch, and answers 201
+// with the commit's address in Location, as Bitbucket does. A missing branch starts at the main
+// branch's head; a push restriction on the branch that does not except the fake's account refuses it.
+func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/x-www-form-urlencoded" {
+		handleNoRecordedAnswer(w, r, "a commit that is not a URL-encoded form")
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		handleNoRecordedAnswer(w, r, "a form that is not URL-encoded")
+		return
+	}
+
+	form := map[string]string{}
+	for field, values := range r.PostForm {
+		form[field] = values[0]
+	}
+
+	commit, refusal := repository.commitFiles(form, true)
+	switch {
+	case refusal == pushRefused:
+		writeSample(w, pushRefusedSample)
+	case refusal != "":
+		handleNoRecordedAnswer(w, r, refusal)
+	default:
+		w.Header().Set("Location", fmt.Sprintf("%s/commit/%s", repository.repository.Links.Self.Href, commit))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusCreated)
+	}
+}
+
+// pushRefused is the refusal commitFiles gives when a push restriction refuses the commit.
+const pushRefused = "push refused"
+
+// commitFiles makes the commit form asks for and returns its hash, or the case it refuses: pushRefused,
+// when checkPush and a push restriction refuses it, or one the fake has no recorded answer for. The
+// lock is held.
+func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (string, string) {
+	mainBranch := r.repository.MainBranch.Name
+	branch := form[formBranch]
+	if branch == "" {
+		branch = mainBranch
+	}
+
+	// Any field but Bitbucket's five names a file, with or without a leading slash.
+	files := map[string]string{}
+	for field, value := range form {
+		switch field {
+		case formBranch, formMessage, formAuthor:
+		case "parents", "files":
+			return "", fmt.Sprintf("a commit with the field %s", field)
+		default:
+			files[strings.TrimPrefix(field, "/")] = value
+		}
+	}
+
+	head, found := r.branches[branch]
+	switch {
+	case found:
+	case len(r.branches) == 0 && branch != mainBranch:
+		return "", "a first commit on a branch other than the main branch"
+	default:
+		head = r.branches[mainBranch]
+	}
+
+	if checkPush && r.restricted(restrictionKindPush, branch) {
+		return "", pushRefused
+	}
+
+	return r.storeCommit(branch, head, form[formMessage], form[formAuthor], files), ""
+}
+
+// storeCommit stores a commit on branch after head, empty for none, with files changed, and moves
+// the branch to it; it returns the commit's hash. The lock is held.
+func (r *storedRepository) storeCommit(branch, head, message, author string, changed map[string]string) string {
+	id := nextID()
+	hash := fmt.Sprintf("%040x", id)
+
+	files := map[string]string{}
+	var parents []models.Commit
+	if parent, found := r.commits[head]; found {
+		maps.Copy(files, parent.files)
+		parents = []models.Commit{{Hash: head, Type: typeCommit}}
+	}
+	maps.Copy(files, changed)
+
+	if message == "" {
+		message = defaultCommitMessage
+	}
+	if !strings.HasSuffix(message, "\n") {
+		message += "\n"
+	}
+
+	r.commits[hash] = &storedCommit{
+		commit: models.Commit{
+			Author:  authorOf(author),
+			Date:    time.Now().UTC().Truncate(time.Second),
+			Hash:    hash,
+			Message: message,
+			Parents: parents,
+			Type:    typeCommit,
+		},
+		files:  files,
+		number: id,
+	}
+	r.branches[branch] = hash
+
+	return hash
+}
+
+// authorOf returns a commit's author from the author a form names: the fake's account for none, and
+// for one with its email.
+func authorOf(author string) models.CommitAuthor {
+	user := User()
+	if author == "" {
+		return models.CommitAuthor{Raw: fmt.Sprintf("%s <%s>", user.DisplayName, Email), Type: typeAuthor, User: &user}
+	}
+	if strings.HasSuffix(author, "<"+Email+">") {
+		return models.CommitAuthor{Raw: author, Type: typeAuthor, User: &user}
+	}
+
+	return models.CommitAuthor{Raw: author, Type: typeAuthor}
+}
+
+// resolve returns the hash of the commit revision names, a branch or a commit's full hash, and
+// whether it names a branch; it reports false when it names neither. The lock is held.
+func (r *storedRepository) resolve(revision string) (string, bool, bool) {
+	if head, found := r.branches[revision]; found {
+		return head, true, true
+	}
+	if _, found := r.commits[revision]; found {
+		return revision, false, true
+	}
+
+	return "", false, false
+}
+
+// handleGetFile answers a file's content at a revision, as Bitbucket does: it ends the revision at its
+// first slash, gives a read on a branch the content's MD5 as its ETag and a read at a commit an ETag
+// of its own, and answers 304 when If-None-Match sends that ETag.
+func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	revision, _, _ := strings.Cut(r.PathValue("commit"), "/")
+	hash, onBranch, found := repository.resolve(revision)
+	if !found {
+		writeSample(w, revisionNotFoundSample)
+		return
+	}
+
+	commit := repository.commits[hash]
+	path := r.PathValue("path")
+	content, found := commit.files[path]
+	switch {
+	case !found && holdsDirectory(commit.files, path):
+		handleNoRecordedAnswer(w, r, "a directory")
+		return
+	case !found:
+		writeSample(w, noSuchFileSample)
+		return
+	}
+
+	etag := models.FileETag([]byte(content))
+	if !onBranch {
+		etag = fmt.Sprintf(`"cset:1:%s"`, hash)
+	}
+	w.Header().Set("ETag", etag)
+
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.WriteString(w, content)
+}
+
+// holdsDirectory reports whether files holds a file under the directory path.
+func holdsDirectory(files map[string]string, path string) bool {
+	for file := range files {
+		if strings.HasPrefix(file, path+"/") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// SeedCommit commits files to a stored repository as Bitbucket's commit endpoint would, without a push
+// restriction's check, and returns the commit's hash. It panics when SeedRepository did not store that
+// repository first, or when the fake has no answer for the commit, such as a first one on a branch
+// other than the main branch.
+func (s *Server) SeedCommit(repository models.Repository, commit models.CommitFiles) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	stored := s.seededRepository("SeedCommit", repository)
+	form := map[string]string{formAuthor: commit.Author, formBranch: commit.Branch, formMessage: commit.Message}
+	for filePath, content := range commit.Files {
+		form["/"+strings.TrimPrefix(filePath, "/")] = content
+	}
+
+	hash, refusal := stored.commitFiles(form, false)
+	if refusal != "" {
+		panic(fmt.Sprintf("fakebitbucket: SeedCommit: %s", refusal))
+	}
+
+	return hash
+}

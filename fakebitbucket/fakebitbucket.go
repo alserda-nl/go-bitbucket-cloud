@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -127,7 +128,7 @@ func New(t testing.TB) *Server {
 func (s *Server) routes() map[string]http.HandlerFunc {
 	// The path patterns several routes share.
 	const (
-		repository          = "/2.0/repositories/{workspace}/{repo_slug}"
+		repository          = repositoryPattern
 		environment         = repository + "/environments/{environment_uuid}"
 		workspaceVariables  = "/2.0/workspaces/{workspace}/pipelines-config/variables"
 		repositoryVariables = repository + "/pipelines_config/variables"
@@ -142,7 +143,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		return s.repositoryRoute(repositoryVariablesNotFoundSample, handle)
 	}
 
-	return map[string]http.HandlerFunc{
+	routes := map[string]http.HandlerFunc{
 		fmt.Sprintf("POST %s", TokenPath):                           s.handleToken,
 		"GET /2.0/workspaces/{workspace}":                           s.workspaceRoute(handleGetWorkspace),
 		"GET /2.0/workspaces/{workspace}/projects":                  s.workspaceRoute(s.handleListProjects),
@@ -180,6 +181,42 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"GET " + deploymentVariables + variable:                     variablesRoute(s.handleDeploymentVariable),
 		"PUT " + deploymentVariables + variable:                     variablesRoute(s.handleDeploymentVariable),
 		"DELETE " + deploymentVariables + variable:                  variablesRoute(s.handleDeploymentVariable),
+	}
+	maps.Copy(routes, s.sourceRoutes())
+
+	return routes
+}
+
+// repositoryPattern is the path pattern of a repository, which its routes start with.
+const repositoryPattern = "/2.0/repositories/{workspace}/{repo_slug}"
+
+// sourceRoutes returns the routes of a repository's commits, files, branches, branching model and
+// branch restrictions.
+func (s *Server) sourceRoutes() map[string]http.HandlerFunc {
+	const (
+		branches       = repositoryPattern + "/refs/branches"
+		branchingModel = repositoryPattern + "/branching-model/settings"
+		restrictions   = repositoryPattern + "/branch-restrictions"
+	)
+
+	route := func(handle func(http.ResponseWriter, *http.Request, *storedRepository)) http.HandlerFunc {
+		return s.repositoryRoute(repositoryNotFoundSample, handle)
+	}
+
+	return map[string]http.HandlerFunc{
+		"POST " + repositoryPattern + "/src":                   route(s.handleCommitFiles),
+		"GET " + repositoryPattern + "/src/{commit}/{path...}": route(s.handleGetFile),
+		"GET " + repositoryPattern + "/commits/{revision}":     route(s.handleListCommits),
+		"POST " + branches:                  route(s.handleCreateBranch),
+		"GET " + branches + "/{name...}":    route(s.handleGetBranch),
+		"DELETE " + branches + "/{name...}": route(s.handleDeleteBranch),
+		"GET " + branchingModel:             route(s.handleBranchingModel),
+		"PUT " + branchingModel:             route(s.handleBranchingModel),
+		"GET " + restrictions:               route(s.handleListBranchRestrictions),
+		"POST " + restrictions:              route(s.handleCreateBranchRestriction),
+		"GET " + restrictions + "/{id}":     route(s.handleBranchRestriction),
+		"PUT " + restrictions + "/{id}":     route(s.handleBranchRestriction),
+		"DELETE " + restrictions + "/{id}":  route(s.handleBranchRestriction),
 	}
 }
 

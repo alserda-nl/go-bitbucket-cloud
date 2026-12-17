@@ -101,6 +101,14 @@ type storedRepository struct {
 	// pipelinesWereOn is true once its pipelines were switched on; the fake makes the hidden default
 	// environments only at the first switch on.
 	pipelinesWereOn bool
+	// commits holds its commits by their hash.
+	commits map[string]*storedCommit
+	// branches holds the hash of each branch's head commit by the branch's name.
+	branches map[string]string
+	// branchingModel is its own branching model, which it follows once it stops following its project's.
+	branchingModel *models.BranchingModelSettings
+	// restrictions are its branch restrictions, oldest first.
+	restrictions []models.BranchRestriction
 }
 
 // deploymentVariablesOf returns an environment's variables, made on first use; the lock is held.
@@ -159,6 +167,8 @@ func (s *Server) storeRepository(repository models.Repository) {
 	s.repositories[repository.Workspace.UUID][repository.Slug] = &storedRepository{
 		repository:          repository,
 		deploymentVariables: map[string]*variables{},
+		commits:             map[string]*storedCommit{},
+		branches:            map[string]string{},
 	}
 }
 

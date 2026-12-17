@@ -1,0 +1,101 @@
+package fakebitbucket_test
+
+import (
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// commitStatus returns the status of a commit of a file to branch through the API.
+func commitStatus(t *testing.T, fake *fakebitbucket.Server, branch string) int {
+	t.Helper()
+
+	return sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", "branch="+branch+"&%2Fa.txt=a", formHeader()).status
+}
+
+func TestServer_AppliesAPushRestrictionToTheBranchesOfItsBranchType(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	for _, branchType := range []string{"feature", "development", "production"} {
+		fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithBranchType(branchType)))
+	}
+
+	// The development branch is the main branch, and production is off.
+	assert.Equal(t, http.StatusBadRequest, commitStatus(t, fake, "feature/login"), "a feature branch")
+	assert.Equal(t, http.StatusCreated, commitStatus(t, fake, "bugfix/login"), "a bugfix branch")
+	assert.Equal(t, http.StatusBadRequest, commitStatus(t, fake, repository.MainBranch.Name), "the main branch")
+	assert.Equal(t, http.StatusCreated, commitStatus(t, fake, "develop"), "develop before the model names it")
+
+	model := sendBody(t, fake, http.MethodPut, "/2.0/repositories/acme/website/branching-model/settings",
+		`{"development": {"name": "develop", "use_mainbranch": false}, "production": {"enabled": true, "use_mainbranch": true}}`)
+	require.Equal(t, http.StatusOK, model.status)
+
+	assert.Equal(t, http.StatusBadRequest, commitStatus(t, fake, "develop"), "develop as the development branch")
+	assert.Equal(t, http.StatusBadRequest, commitStatus(t, fake, repository.MainBranch.Name), "the main branch as the production branch")
+}
+
+func TestServer_KeepsAModelsDisabledBranchAndAGoneBranchAsSent(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+
+	model := sendBody(t, fake, http.MethodPut, "/2.0/repositories/acme/website/branching-model/settings",
+		`{"development": {"name": "develop", "use_mainbranch": false}, "production": {"enabled": false, "name": "nothing-here", "use_mainbranch": false}, "branch_types": [{"kind": "release", "enabled": false, "prefix": ""}]}`)
+	require.Equal(t, http.StatusOK, model.status)
+	require.Equal(t, http.StatusNoContent, send(t, fake, http.MethodDelete, "/2.0/repositories/acme/website/refs/branches/develop").status)
+
+	read := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/branching-model/settings").body
+
+	assert.Equal(t, map[string]any{"is_valid": false, "name": "develop", "use_mainbranch": false}, read["development"])
+	assert.Equal(t, map[string]any{"enabled": false, "is_valid": false, "name": "nothing-here", "use_mainbranch": false}, read["production"])
+	assert.Contains(t, read["branch_types"], map[string]any{"enabled": false, "kind": "release", "prefix": ""})
+}
+
+func TestServer_KeepsEachSourceBranchAndUserOnce(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+	user := fakebitbucket.User().UUID
+
+	created := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions",
+		fmt.Sprintf(`{"kind": "push", "pattern": " main ", "pipelines_source_branches": ["develop", "develop"], "users": [{"uuid": %q}, {"uuid": %q}]}`, user, user))
+
+	require.Equal(t, http.StatusCreated, created.status)
+	assert.Equal(t, "main", created.body["pattern"])
+	assert.Equal(t, []any{"develop"}, created.body["pipelines_source_branches"])
+	assert.Len(t, created.body["users"], 1)
+}
+
+func TestServer_AnswersARestrictionsValue(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	restriction := fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction(
+		fakebitbucket.BranchRestriction.WithKind("require_approvals_to_merge"),
+		fakebitbucket.BranchRestriction.WithValue(2),
+	))
+	path := fmt.Sprintf("/2.0/repositories/acme/website/branch-restrictions/%d", restriction.ID)
+
+	read := send(t, fake, http.MethodGet, path).body
+	changed := sendBody(t, fake, http.MethodPut, path, `{"value": 3, "branch_match_kind": "branching_model", "branch_type": "production"}`).body
+
+	assert.InDelta(t, 2, read["value"], 0)
+	assert.InDelta(t, 3, changed["value"], 0)
+	assert.Equal(t, "", changed["pattern"])
+	assert.Equal(t, "production", changed["branch_type"])
+}
+
+func TestServer_LetsThroughTheCommitOfTheAccountAPushRestrictionExcepts(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	created := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions",
+		fmt.Sprintf(`{"kind": "push", "pattern": %q, "users": [{"uuid": %q}]}`, repository.MainBranch.Name, fakebitbucket.User().UUID))
+	require.Equal(t, http.StatusCreated, created.status)
+
+	assert.Equal(t, http.StatusCreated, commitStatus(t, fake, repository.MainBranch.Name))
+}

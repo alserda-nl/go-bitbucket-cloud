@@ -1,0 +1,329 @@
+package fakebitbucket_test
+
+import (
+	"fmt"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
+)
+
+// formHeader is the header of a commit's form.
+func formHeader() http.Header {
+	return http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
+}
+
+// seededSource seeds a repository whose main branch holds README.md and docs/guide.md, and returns it.
+func seededSource(t *testing.T, fake *fakebitbucket.Server) models.Repository {
+	t.Helper()
+
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n", "docs/guide.md": "# Guide\n"}})
+
+	return repository
+}
+
+func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	restriction := fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithPattern("frozen")))
+	empty := seededRepository(fake, repository.Workspace, repository.Project, "empty")
+	restrictionPath := fmt.Sprintf("/2.0/repositories/acme/website/branch-restrictions/%d", restriction.ID)
+	mainBranch := repository.MainBranch.Name
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		header http.Header
+	}{
+		{
+			name:   "a commit that is not a form",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   `{"message": "a JSON commit"}`,
+		},
+		{
+			name:   "a form that cannot be read",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   "message=%zz",
+			header: formHeader(),
+		},
+		{
+			name:   "a commit naming its parents",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   "parents=abc&README.md=x",
+			header: formHeader(),
+		},
+		{
+			name:   "a first commit on a branch other than the main branch",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/" + empty.Slug + "/src",
+			body:   "branch=develop&README.md=x",
+			header: formHeader(),
+		},
+		{
+			name:   "a read of a directory",
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/website/src/" + mainBranch + "/docs",
+		},
+		{
+			name:   "commits excluding a revision the repository does not have",
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/website/commits/" + mainBranch + "?exclude=nothing-here",
+		},
+		{
+			name:   "a branch type of an unknown kind",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"branch_types": [{"kind": "experiment", "enabled": true, "prefix": "x/"}]}`,
+		},
+		{
+			name:   "a branch type sent twice",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"branch_types": [{"kind": "feature", "prefix": "f/"}, {"kind": "feature", "prefix": "g/"}]}`,
+		},
+		{
+			name:   "an enabled prefix with a star",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"branch_types": [{"kind": "feature", "enabled": true, "prefix": "f*/"}]}`,
+		},
+		{
+			name:   "an enabled prefix that starts another",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"branch_types": [{"kind": "feature", "enabled": true, "prefix": "bugfix/more/"}]}`,
+		},
+		{
+			name:   "a development branch named next to use_mainbranch",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"development": {"name": "develop", "use_mainbranch": true}}`,
+		},
+		{
+			name:   "a development branch without use_mainbranch or a name",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"development": {"use_mainbranch": false}}`,
+		},
+		{
+			name:   "a restriction without a kind",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"pattern": "main"}`,
+		},
+		{
+			name:   "a restriction's kind without the value it takes",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "require_approvals_to_merge", "pattern": "main", "value": null}`,
+		},
+		{
+			name:   "a value on a kind that takes none",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "delete", "pattern": "main", "value": 1}`,
+		},
+		{
+			name:   "a value that is not a whole number",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "require_approvals_to_merge", "pattern": "main", "value": 1.5}`,
+		},
+		{
+			name:   "a value out of its kind's range",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "require_commits_behind", "pattern": "main", "value": 251}`,
+		},
+		{
+			name:   "a pattern match without a pattern",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "delete", "pattern": "  "}`,
+		},
+		{
+			name:   "a pattern match with a branch type",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "delete", "pattern": "main", "branch_type": "production"}`,
+		},
+		{
+			name:   "a branch type match on an unknown type",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "delete", "branch_match_kind": "branching_model", "branch_type": "experiment"}`,
+		},
+		{
+			name:   "a branch type match with a pattern",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "delete", "branch_match_kind": "branching_model", "branch_type": "production", "pattern": "main"}`,
+		},
+		{
+			name:   "an unknown match kind",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "delete", "branch_match_kind": "regex", "pattern": "main"}`,
+		},
+		{
+			name:   "an empty pipelines source branch",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   `{"kind": "push", "pattern": "main", "pipelines_source_branches": [""]}`,
+		},
+		{
+			name:   "users on a kind that takes none",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   fmt.Sprintf(`{"kind": "delete", "pattern": "main", "users": [{"uuid": %q}]}`, fakebitbucket.User().UUID),
+		},
+		{
+			name:   "a change of a restriction's kind",
+			method: http.MethodPut,
+			path:   restrictionPath,
+			body:   `{"kind": "delete"}`,
+		},
+		{
+			name:   "a change that leaves out an invalid value",
+			method: http.MethodPut,
+			path:   restrictionPath,
+			body:   `{"value": 3}`,
+		},
+		{
+			name:   "a change to a pattern match without a pattern",
+			method: http.MethodPut,
+			path:   restrictionPath,
+			body:   `{"pattern": ""}`,
+		},
+		{
+			name:   "a filtered list of restrictions",
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/website/branch-restrictions?kind=push",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendWithHeader(t, fake, testCase.method, testCase.path, testCase.body, testCase.header)
+
+			assert.Equal(t, http.StatusNotImplemented, answer.status)
+			assert.Contains(t, errorMessage(answer.body), "fakebitbucket has no recorded answer for "+testCase.method)
+		})
+	}
+
+	// None of the refused requests changed the restriction.
+	unchanged := send(t, fake, http.MethodGet, restrictionPath).body
+	assert.Equal(t, "push", unchanged["kind"])
+	assert.Equal(t, "frozen", unchanged["pattern"])
+}
+
+func TestServer_RefusesABodyItCannotReadInTheGitCalls(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	restriction := fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction())
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{
+			name:   "a branch's create",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/refs/branches",
+		},
+		{
+			name:   "a branching model's update",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+		},
+		{
+			name:   "a restriction's create",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+		},
+		{
+			name:   "a restriction's update",
+			method: http.MethodPut,
+			path:   fmt.Sprintf("/2.0/repositories/acme/website/branch-restrictions/%d", restriction.ID),
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, testCase.method, testCase.path, "{")
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+			assert.Contains(t, errorMessage(answer.body), "fakebitbucket cannot read the")
+		})
+	}
+}
+
+func TestServer_MatchesACommitsAuthorToTheFakesAccountByItsEmail(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SeedCommit(repository, models.CommitFiles{Author: "Someone <" + fakebitbucket.Email + ">", Files: map[string]string{"a.txt": "a"}})
+	fake.SeedCommit(repository, models.CommitFiles{Author: "Other <other@example.org>", Message: "without a newline", Files: map[string]string{"b.txt": "b"}})
+
+	commits := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/commits/"+repository.MainBranch.Name).body["values"].([]any)
+
+	require.Len(t, commits, 3)
+	other, someone, first := commits[0].(map[string]any), commits[1].(map[string]any), commits[2].(map[string]any)
+	assert.Equal(t, "Other <other@example.org>", other["author"].(map[string]any)["raw"])
+	assert.NotContains(t, other["author"], "user")
+	assert.Equal(t, "without a newline\n", other["message"])
+	assert.Equal(t, fakebitbucket.User().UUID, someone["author"].(map[string]any)["user"].(map[string]any)["uuid"])
+	assert.Equal(t, "Edited with Bitbucket\n", first["message"])
+	assert.Empty(t, first["parents"])
+}
+
+func TestServer_ListsTheCommitsNoExcludedRevisionReaches(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "feature/a", Files: map[string]string{"b.txt": "b"}})
+	tip := fake.SeedCommit(repository, models.CommitFiles{Branch: "feature/a", Files: map[string]string{"c.txt": "c"}})
+
+	path := fmt.Sprintf("/2.0/repositories/acme/website/commits/feature%%2Fa?exclude=%s&exclude=develop", repository.MainBranch.Name)
+	commits := send(t, fake, http.MethodGet, path).body["values"].([]any)
+
+	require.Len(t, commits, 2)
+	assert.Equal(t, tip, commits[0].(map[string]any)["hash"], "the newest commit comes first")
+}
+
+func TestServer_CreatesABranchAtARefButNotAtACommitItLacks(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+
+	atRef := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/refs/branches", fmt.Sprintf(`{"name": "develop", "target": {"hash": "refs/heads/%s"}}`, repository.MainBranch.Name))
+	named := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/refs/branches", `{"name": "HEAD", "target": {"hash": "develop"}}`)
+	missing := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/refs/branches", `{"name": "lost", "target": {"hash": "0000000000000000000000000000000000000000"}}`)
+
+	assert.Equal(t, http.StatusCreated, atRef.status)
+	assert.Equal(t, http.StatusBadRequest, named.status)
+	assert.Equal(t, "BRANCH_ALREADY_EXISTS", named.body["error"].(map[string]any)["code"])
+	assert.Equal(t, http.StatusBadRequest, missing.status)
+}
+
+func TestSeedCommit_PanicsForAFirstCommitOffTheMainBranch(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+
+	assert.PanicsWithValue(t, "fakebitbucket: SeedCommit: a first commit on a branch other than the main branch", func() {
+		fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	})
+}
