@@ -15,8 +15,11 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// modelSettings is the branching model of the repository seededSource makes.
-const modelSettings = "/2.0/repositories/acme/website/branching-model/settings"
+// The branching model's and the branch restrictions' paths in the repository seededSource makes.
+const (
+	modelSettings = "/2.0/repositories/acme/website/branching-model/settings"
+	restrictions  = "/2.0/repositories/acme/website/branch-restrictions"
+)
 
 // commitStatus returns the status of a commit of a file to branch through the API.
 func commitStatus(t *testing.T, fake *fakebitbucket.Server, branch string) int {
@@ -39,7 +42,7 @@ func TestServer_AppliesAPushRestrictionToTheBranchesOfItsBranchType(t *testing.T
 	assert.Equal(t, http.StatusBadRequest, commitStatus(t, fake, repository.MainBranch.Name), "the main branch")
 	assert.Equal(t, http.StatusCreated, commitStatus(t, fake, "develop"), "develop before the model names it")
 
-	model := sendBody(t, fake, http.MethodPut, "/2.0/repositories/acme/website/branching-model/settings",
+	model := sendBody(t, fake, http.MethodPut, modelSettings,
 		`{"development": {"name": "develop", "use_mainbranch": false}, "production": {"enabled": true, "use_mainbranch": true}}`)
 	require.Equal(t, http.StatusOK, model.status)
 
@@ -52,12 +55,12 @@ func TestServer_KeepsAModelsDisabledBranchAndAGoneBranchAsSent(t *testing.T) {
 	repository := seededSource(t, fake)
 	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
 
-	model := sendBody(t, fake, http.MethodPut, "/2.0/repositories/acme/website/branching-model/settings",
+	model := sendBody(t, fake, http.MethodPut, modelSettings,
 		`{"development": {"name": "develop", "use_mainbranch": false}, "production": {"enabled": false, "name": "nothing-here", "use_mainbranch": false}, "branch_types": [{"kind": "release", "enabled": false, "prefix": ""}]}`)
 	require.Equal(t, http.StatusOK, model.status)
 	require.Equal(t, http.StatusNoContent, send(t, fake, http.MethodDelete, "/2.0/repositories/acme/website/refs/branches/develop").status)
 
-	read := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/branching-model/settings").body
+	read := send(t, fake, http.MethodGet, modelSettings).body
 
 	assert.Equal(t, map[string]any{"is_valid": false, "name": "develop", "use_mainbranch": false}, read["development"])
 	assert.Equal(t, map[string]any{"enabled": false, "is_valid": false, "name": "nothing-here", "use_mainbranch": false}, read["production"])
@@ -189,10 +192,10 @@ func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {
 			fake := fakebitbucket.New(t)
 			seededSource(t, fake)
 			body := `{"kind": "delete", ` + testCase.match + `}`
-			first := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", body)
+			first := sendBody(t, fake, http.MethodPost, restrictions, body)
 			require.Equal(t, http.StatusCreated, first.status)
 
-			second := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", body)
+			second := sendBody(t, fake, http.MethodPost, restrictions, body)
 
 			// The recorded answer, with the match and the id of this restriction.
 			expected := recordedBody(t, "errors/branch-restriction-exists.json")
@@ -240,7 +243,7 @@ func TestServer_RefusesARestrictionAsBitbucketDoes(t *testing.T) {
 			fake := fakebitbucket.New(t)
 			seededSource(t, fake)
 
-			refused := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", testCase.body)
+			refused := sendBody(t, fake, http.MethodPost, restrictions, testCase.body)
 
 			assert.Equal(t, http.StatusBadRequest, refused.status)
 			assert.Equal(t, recordedBody(t, testCase.sample), refused.body)
@@ -253,7 +256,7 @@ func TestServer_TakesEveryPipelinesSourceBranchGitTakes(t *testing.T) {
 	seededSource(t, fake)
 	branches := []any{"HEAD", "release/1.0", "does-not-exist"}
 
-	created := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions",
+	created := sendBody(t, fake, http.MethodPost, restrictions,
 		`{"kind": "push", "pattern": "main", "pipelines_source_branches": ["HEAD", "release/1.0", "does-not-exist"]}`)
 
 	require.Equal(t, http.StatusCreated, created.status)
@@ -310,7 +313,7 @@ func TestServer_NamesTheFirstPipelinesSourceBranchItRefuses(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			refused := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", string(body))
+			refused := sendBody(t, fake, http.MethodPost, restrictions, string(body))
 
 			// The recorded answer, with this branch.
 			expected := recordedBody(t, "errors/branch-restriction-source-branch-invalid.json")
@@ -325,10 +328,10 @@ func TestServer_NamesTheFirstPipelinesSourceBranchItRefuses(t *testing.T) {
 func TestServer_ListsTheNewestRestrictionFirst(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededSource(t, fake)
-	older := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", `{"kind": "delete", "pattern": "main"}`)
-	newer := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", `{"kind": "force", "pattern": "main"}`)
+	older := sendBody(t, fake, http.MethodPost, restrictions, `{"kind": "delete", "pattern": "main"}`)
+	newer := sendBody(t, fake, http.MethodPost, restrictions, `{"kind": "force", "pattern": "main"}`)
 
-	listed := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/branch-restrictions")
+	listed := send(t, fake, http.MethodGet, restrictions)
 
 	values, _ := listed.body["values"].([]any)
 	require.Len(t, values, 2)
@@ -341,7 +344,7 @@ func TestServer_KeepsEachSourceBranchAndUserOnce(t *testing.T) {
 	seededSource(t, fake)
 	user := fakebitbucket.User().UUID
 
-	created := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions",
+	created := sendBody(t, fake, http.MethodPost, restrictions,
 		fmt.Sprintf(`{"kind": "push", "pattern": " main ", "pipelines_source_branches": ["develop", "develop"], "users": [{"uuid": %q}, {"uuid": %q}]}`, user, user))
 
 	require.Equal(t, http.StatusCreated, created.status)
@@ -385,7 +388,7 @@ func TestServer_AnswersARestrictionsValue(t *testing.T) {
 func TestServer_LetsThroughTheCommitOfTheAccountAPushRestrictionExcepts(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
-	created := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions",
+	created := sendBody(t, fake, http.MethodPost, restrictions,
 		fmt.Sprintf(`{"kind": "push", "pattern": %q, "users": [{"uuid": %q}]}`, repository.MainBranch.Name, fakebitbucket.User().UUID))
 	require.Equal(t, http.StatusCreated, created.status)
 
