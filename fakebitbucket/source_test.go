@@ -109,6 +109,20 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			header: formHeader(),
 		},
 		{
+			name:   "a commit by a name alone",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   "author=Jane+Doe&README.md=x",
+			header: formHeader(),
+		},
+		{
+			name:   "a commit by an email alone",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   url.Values{"author": {"<jane@example.com>"}, "README.md": {"x"}}.Encode(),
+			header: formHeader(),
+		},
+		{
 			name:   "a commit to a new branch whose name git refuses",
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/src",

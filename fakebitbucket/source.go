@@ -7,6 +7,7 @@ import (
 	"maps"
 	"mime"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -132,6 +133,10 @@ func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (
 		}
 	}
 
+	if author := form[formAuthor]; author != "" && !authorShape.MatchString(author) {
+		return "", "an author that is not a name and an email in brackets, which Bitbucket refuses"
+	}
+
 	head, found := r.branches[branch]
 	switch {
 	case found:
@@ -149,6 +154,9 @@ func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (
 
 	return r.storeCommit(branch, head, form[formMessage], form[formAuthor], files), ""
 }
+
+// authorShape matches a commit's author as Bitbucket takes it: "Name <email>".
+var authorShape = regexp.MustCompile(`^[^<>]+ <[^<>@]+@[^<>@]+>$`)
 
 // committedPath returns the path Bitbucket stores a form field's file at, or the case it refuses:
 // directoryRefused, or one the fake has no recorded answer for.
