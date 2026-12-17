@@ -243,23 +243,23 @@ func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
 	}{
 		{
 			name:         "a slug stays as it is",
-			repository:   "rr-slug-a",
-			expectedSlug: "rr-slug-a",
+			repository:   "xy-slug-a",
+			expectedSlug: "xy-slug-a",
 		},
 		{
 			name:         "capitals become lower case and spaces dashes",
-			repository:   "RR Display Name",
-			expectedSlug: "rr-display-name",
+			repository:   "XY Display Name",
+			expectedSlug: "xy-display-name",
 		},
 		{
 			name:         "other signs are dashes, one where several meet and none at the ends",
-			repository:   "RR Mixed Case & Signs!",
-			expectedSlug: "rr-mixed-case-signs",
+			repository:   "XY Mixed Case & Signs!",
+			expectedSlug: "xy-mixed-case-signs",
 		},
 		{
 			name:         "signs between letters and letters outside ASCII are dashes",
-			repository:   "RR a&b c+d Ünïcode",
-			expectedSlug: "rr-a-b-c-d-n-code",
+			repository:   "XY a&b c+d Ünïcode",
+			expectedSlug: "xy-a-b-c-d-n-code",
 		},
 		{
 			name:         "underscores and dots stay",
@@ -268,8 +268,8 @@ func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
 		},
 		{
 			name:         "a name over 62 characters is cut at its last dash within them",
-			repository:   "rr-segment-segment-segment-segment-segment-segment-segment-segment-segment-tail",
-			expectedSlug: "rr-segment-segment-segment-segment-segment-segment-segment",
+			repository:   "xy-segment-segment-segment-segment-segment-segment-segment-segment-segment-tail",
+			expectedSlug: "xy-segment-segment-segment-segment-segment-segment-segment",
 		},
 		{
 			name:         "a long name without a dash is cut at 62 characters",
@@ -283,8 +283,8 @@ func TestRepositorySlug_MakesTheSlugBitbucketMakesFromAName(t *testing.T) {
 		},
 		{
 			name:         "a dash right after 62 characters keeps all 62",
-			repository:   "rr" + strings.Repeat("-x", 40),
-			expectedSlug: "rr" + strings.Repeat("-x", 30),
+			repository:   "xy" + strings.Repeat("-x", 40),
+			expectedSlug: "xy" + strings.Repeat("-x", 30),
 		},
 		{
 			name:         "a long name whose slug is short stays whole, as the cut is made on the slug",
