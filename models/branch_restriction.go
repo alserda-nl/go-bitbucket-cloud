@@ -10,13 +10,21 @@ const (
 	BranchMatchKindBranchingModel = "branching_model"
 )
 
+// The branches a restriction matches by the branching model, besides the Kind of each BranchType.
+const (
+	// RestrictionBranchTypeDevelopment matches the model's development branch.
+	RestrictionBranchTypeDevelopment = "development"
+	// RestrictionBranchTypeProduction matches the model's production branch.
+	RestrictionBranchTypeProduction = "production"
+)
+
 // BranchRestriction is a rule on the branches a pattern or a branch type matches, such as who may
 // push to them or how many approvals a pull request into them needs.
 type BranchRestriction struct {
 	// BranchMatchKind is BranchMatchKindGlob or BranchMatchKindBranchingModel.
 	BranchMatchKind string `json:"branch_match_kind"`
-	// BranchType is the branching model's kind of branch it matches, such as production or feature;
-	// empty for a pattern.
+	// BranchType is the branch a BranchMatchKindBranchingModel restriction matches:
+	// RestrictionBranchTypeDevelopment, RestrictionBranchTypeProduction or a BranchType's Kind.
 	BranchType string `json:"branch_type,omitempty"`
 	// Groups are the groups a push or restrict_merges restriction excepts; their form is not
 	// modelled, so each stays raw JSON.

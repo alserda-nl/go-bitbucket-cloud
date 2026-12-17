@@ -6,7 +6,7 @@ import (
 	"strconv"
 )
 
-// The kinds of branch type a branching model has, all four in every model.
+// The Kind of each BranchType in a branching model, all four in every model.
 const (
 	BranchTypeBugfix  = "bugfix"
 	BranchTypeFeature = "feature"
