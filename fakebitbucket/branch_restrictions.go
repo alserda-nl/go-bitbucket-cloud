@@ -67,7 +67,7 @@ var restrictionValueRanges = map[string][2]int{
 // restrictionBranchTypes are the branch types a restriction can match.
 //
 //nolint:gochecknoglobals // a fixed table of Bitbucket's
-var restrictionBranchTypes = []string{"development", "production", models.BranchTypeFeature, models.BranchTypeBugfix, models.BranchTypeRelease, models.BranchTypeHotfix}
+var restrictionBranchTypes = slices.Concat([]string{developmentBranch, productionBranch}, branchTypeKinds)
 
 // branchRestrictionWrite is a branch restriction's create or update as the fake reads it, telling a
 // field left out from one sent empty.
@@ -381,9 +381,9 @@ func (r *storedRepository) matches(restriction models.BranchRestriction, model m
 	}
 
 	switch restriction.BranchType {
-	case "development":
+	case developmentBranch:
 		return r.branchOf(model.Development) == branch
-	case "production":
+	case productionBranch:
 		return *model.Production.Enabled && r.branchOf(model.Production) == branch
 	default:
 		return slices.ContainsFunc(model.BranchTypes, func(branchType models.BranchType) bool {

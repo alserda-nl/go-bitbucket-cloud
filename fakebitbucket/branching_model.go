@@ -164,7 +164,7 @@ func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSetti
 	if sent := body.Production; sent != nil {
 		enabled := valueOr(sent.Enabled, *model.Production.Enabled)
 		model.Production.Enabled = &enabled
-		if refused, unrecorded := r.applyBranch(&model.Production, "production", sent, enabled); refused != nil || unrecorded != "" {
+		if refused, unrecorded := r.applyBranch(&model.Production, productionBranch, sent, enabled); refused != nil || unrecorded != "" {
 			return refused, unrecorded
 		}
 	}
@@ -176,8 +176,12 @@ func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSetti
 	return nil, ""
 }
 
-// developmentBranch names the development branch in a model, and in Bitbucket's refusals of it.
-const developmentBranch = "development"
+// The names of a model's development and production branches: also a restriction's branch types, and
+// the start of the field names in Bitbucket's refusals.
+const (
+	developmentBranch = "development"
+	productionBranch  = "production"
+)
 
 // applyBranch changes the model's development or production branch, as which names, the way sent asks:
 // a name left out keeps the stored one, and an enabled branch must exist. The lock is held.
