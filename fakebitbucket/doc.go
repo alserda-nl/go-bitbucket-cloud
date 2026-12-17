@@ -48,6 +48,8 @@
 //     without.
 //   - A file read of a directory answers 501, where Bitbucket answers the directory's listing.
 //   - The commits list's next link pages by number; Atlassian's reference pages that list by iterator.
+//   - A commit has one parent: the fake makes no merge, so it has no branch whose own commits the main
+//     branch holds through one.
 //   - A branch restriction excepts only the account the fake's credentials belong to; another account
 //     gets Bitbucket's 400 for an account it does not know.
 //   - A restriction's pattern matches with * as any run of characters, a slash included; the fake has
