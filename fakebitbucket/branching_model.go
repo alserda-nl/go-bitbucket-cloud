@@ -1,21 +1,13 @@
 package fakebitbucket
 
 import (
-	_ "embed"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
-)
-
-// The error answers of the branching model's settings.
-var (
-	//go:embed samples/errors/development-branch-not-found.json
-	developmentBranchNotFoundSample []byte
-	//go:embed samples/errors/production-branch-not-found.json
-	productionBranchNotFoundSample []byte
 )
 
 // branchTypeKinds are the four kinds of branch type, in the order a repository's own model lists them.
@@ -61,9 +53,39 @@ type branchingModelUpdate struct {
 	// DefaultBranchDeletion sets the default for a pull request's source branch; nil keeps it.
 	DefaultBranchDeletion *models.StringBool `json:"default_branch_deletion"`
 	// Development is the development branch; nil keeps it.
-	Development *models.BranchingModelBranchUpdate `json:"development"`
+	Development *branchUpdate `json:"development"`
 	// Production is the production branch; nil keeps it.
-	Production *models.BranchingModelBranchUpdate `json:"production"`
+	Production *branchUpdate `json:"production"`
+}
+
+// branchUpdate is a development or production branch in a model's update, telling a name left out,
+// which keeps the stored one, from one sent as null.
+type branchUpdate struct {
+	// Enabled turns the production branch on or off; nil keeps it.
+	Enabled *bool `json:"enabled"`
+	// Name is the branch's name as sent: nil when left out, null to clear it.
+	Name json.RawMessage `json:"name"`
+	// UseMainBranch makes the branch the repository's main branch; nil keeps it.
+	UseMainBranch *bool `json:"use_mainbranch"`
+}
+
+// fieldRefusal is Bitbucket's 400 for a field it refuses, with message under field.
+type fieldRefusal struct {
+	// field is the refused field, such as development.name.
+	field string
+	// message is Bitbucket's message for it.
+	message string
+}
+
+// write answers the refusal.
+func (f *fieldRefusal) write(w http.ResponseWriter) {
+	writeJSON(w, http.StatusBadRequest, map[string]any{
+		"type": "error",
+		"error": map[string]any{
+			"message": "Bad request",
+			"fields":  map[string]string{f.field: f.message},
+		},
+	})
 }
 
 // handleBranchingModel reads or changes the repository's branching model: a read answers its
@@ -81,9 +103,9 @@ func (s *Server) handleBranchingModel(w http.ResponseWriter, r *http.Request, re
 	}
 
 	model := repository.ownBranchingModel()
-	switch sample, unrecorded := repository.applyBranchingModel(&model, body); {
-	case sample != nil:
-		writeSample(w, sample)
+	switch refused, unrecorded := repository.applyBranchingModel(&model, body); {
+	case refused != nil:
+		refused.write(w)
 		return
 	case unrecorded != "":
 		handleNoRecordedAnswer(w, r, unrecorded)
@@ -134,9 +156,9 @@ func (r *storedRepository) branchingModelAnswer() models.BranchingModelSettings 
 	return model
 }
 
-// applyBranchingModel changes model as body asks and returns the sample of a refusal Bitbucket gave,
-// or a case the fake has no recorded answer for. The lock is held.
-func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSettings, body branchingModelUpdate) ([]byte, string) {
+// applyBranchingModel changes model as body asks and returns the refusal Bitbucket gave, or a case the
+// fake has no recorded answer for. The lock is held.
+func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSettings, body branchingModelUpdate) (*fieldRefusal, string) {
 	sentKinds := map[string]bool{}
 	for _, sent := range body.BranchTypes {
 		index := slices.IndexFunc(model.BranchTypes, func(branchType models.BranchType) bool { return branchType.Kind == sent.Kind })
@@ -154,15 +176,15 @@ func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSetti
 	}
 
 	if sent := body.Development; sent != nil {
-		if sample, unrecorded := r.applyBranch(&model.Development, sent, true, developmentBranchNotFoundSample); sample != nil || unrecorded != "" {
-			return sample, unrecorded
+		if refused, unrecorded := r.applyBranch(&model.Development, developmentBranch, sent, true); refused != nil || unrecorded != "" {
+			return refused, unrecorded
 		}
 	}
 	if sent := body.Production; sent != nil {
 		enabled := valueOr(sent.Enabled, *model.Production.Enabled)
 		model.Production.Enabled = &enabled
-		if sample, unrecorded := r.applyBranch(&model.Production, sent, enabled, productionBranchNotFoundSample); sample != nil || unrecorded != "" {
-			return sample, unrecorded
+		if refused, unrecorded := r.applyBranch(&model.Production, "production", sent, enabled); refused != nil || unrecorded != "" {
+			return refused, unrecorded
 		}
 	}
 
@@ -173,25 +195,56 @@ func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSetti
 	return nil, ""
 }
 
-// applyBranch changes a model's development or production branch as sent asks; an enabled branch
-// must exist, or the answer is missing. The lock is held.
-func (r *storedRepository) applyBranch(branch *models.BranchingModelBranch, sent *models.BranchingModelBranchUpdate, enabled bool, missing []byte) ([]byte, string) {
-	switch {
-	case sent.UseMainBranch && sent.Name != nil:
-		return nil, "a branch named next to use_mainbranch"
-	case sent.UseMainBranch:
+// developmentBranch names the development branch in a model, and in Bitbucket's refusals of it.
+const developmentBranch = "development"
+
+// applyBranch changes the model's development or production branch, as which names, the way sent asks:
+// a name left out keeps the stored one, and an enabled branch must exist. The lock is held.
+func (r *storedRepository) applyBranch(branch *models.BranchingModelBranch, which string, sent *branchUpdate, enabled bool) (*fieldRefusal, string) {
+	if sent.UseMainBranch == nil && sent.Name != nil {
+		return nil, "a branch name without use_mainbranch"
+	}
+
+	name := sentName(sent.Name, branch.Name)
+	switch useMainBranch := valueOr(sent.UseMainBranch, branch.UseMainBranch); {
+	case useMainBranch && name != nil && which == developmentBranch:
+		return &fieldRefusal{
+			field:   which + ".name",
+			message: fmt.Sprintf("Trying to update development branch to track '%s' and main branch at the same time.", *name),
+		}, ""
+	case useMainBranch && name != nil:
+		return nil, "a production branch named next to use_mainbranch"
+	case useMainBranch:
 		branch.Name, branch.UseMainBranch = nil, true
-	case sent.Name == nil:
+	case name == nil:
 		return nil, "use_mainbranch false without a name"
 	default:
-		if _, exists := r.branches[*sent.Name]; !exists && enabled {
-			return missing, ""
+		if _, exists := r.branches[*name]; !exists && enabled {
+			return &fieldRefusal{
+				field:   which + ".name",
+				message: fmt.Sprintf("Branch '%s' does not exist.", *name),
+			}, ""
 		}
 
-		branch.Name, branch.UseMainBranch = sent.Name, false
+		branch.Name, branch.UseMainBranch = name, false
 	}
 
 	return nil, ""
+}
+
+// sentName returns a branch's name after an update that sent name: the stored one when it left the name
+// out, none when it sent null.
+func sentName(sent json.RawMessage, stored *string) *string {
+	if sent == nil {
+		return stored
+	}
+
+	var name *string
+	if json.Unmarshal(sent, &name) != nil {
+		return stored
+	}
+
+	return name
 }
 
 // refusedPrefixes names a case of an enabled branch type's prefix that Bitbucket refuses and the fake

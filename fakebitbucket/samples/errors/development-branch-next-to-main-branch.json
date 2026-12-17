@@ -1,0 +1,13 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "development.name": "Trying to update development branch to track 'master' and main branch at the same time."
+      },
+      "message": "Bad request"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

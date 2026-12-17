@@ -19,6 +19,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/branch-restriction-user-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 UUID |
 | `errors/commit-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/deployment-variable-read-refused.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | nothing |
+| `errors/development-branch-next-to-main-branch.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/development-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/environment-change-not-supported.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}/changes` | nothing |
 | `errors/environment-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |

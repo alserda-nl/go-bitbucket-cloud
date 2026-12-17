@@ -14,6 +14,9 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
+// modelSettings is the branching model of the repository seededSource makes.
+const modelSettings = "/2.0/repositories/acme/website/branching-model/settings"
+
 // commitStatus returns the status of a commit of a file to branch through the API.
 func commitStatus(t *testing.T, fake *fakebitbucket.Server, branch string) int {
 	t.Helper()
@@ -58,6 +61,108 @@ func TestServer_KeepsAModelsDisabledBranchAndAGoneBranchAsSent(t *testing.T) {
 	assert.Equal(t, map[string]any{"is_valid": false, "name": "develop", "use_mainbranch": false}, read["development"])
 	assert.Equal(t, map[string]any{"enabled": false, "is_valid": false, "name": "nothing-here", "use_mainbranch": false}, read["production"])
 	assert.Contains(t, read["branch_types"], map[string]any{"enabled": false, "kind": "release", "prefix": ""})
+}
+
+func TestServer_RefusesADevelopmentBranchNamedNextToTheMainBranch(t *testing.T) {
+	cases := []struct {
+		name   string
+		update string
+	}{
+		{
+			name:   "both sent",
+			update: `{"development": {"name": "develop", "use_mainbranch": true}}`,
+		},
+		{
+			name:   "the stored name, which an update leaving it out keeps",
+			update: `{"development": {"use_mainbranch": true}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			repository := seededSource(t, fake)
+			fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+			named := sendBody(t, fake, http.MethodPut, modelSettings, `{"development": {"name": "develop", "use_mainbranch": false}}`)
+			require.Equal(t, http.StatusOK, named.status)
+
+			refused := sendBody(t, fake, http.MethodPut, modelSettings, testCase.update)
+
+			// The recorded answer, with this branch's name.
+			expected := recordedBody(t, "errors/development-branch-next-to-main-branch.json")
+			withBranchName(expected, "development.name", "'master'", "'develop'")
+
+			assert.Equal(t, http.StatusBadRequest, refused.status)
+			assert.Equal(t, expected, refused.body)
+		})
+	}
+}
+
+func TestServer_ClearsADevelopmentBranchNameSentAsNullNextToTheMainBranch(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
+	named := sendBody(t, fake, http.MethodPut, modelSettings, `{"development": {"name": "develop", "use_mainbranch": false}}`)
+	require.Equal(t, http.StatusOK, named.status)
+
+	cleared := sendBody(t, fake, http.MethodPut, modelSettings, `{"development": {"name": null, "use_mainbranch": true}}`)
+
+	require.Equal(t, http.StatusOK, cleared.status)
+	assert.Equal(t, map[string]any{"is_valid": true, "name": nil, "use_mainbranch": true}, cleared.body["development"])
+}
+
+func TestServer_NamesTheModelBranchThatDoesNotExist(t *testing.T) {
+	cases := []struct {
+		name     string
+		stored   string
+		update   string
+		sample   string
+		field    string
+		recorded string
+	}{
+		{
+			name:     "development",
+			update:   `{"development": {"name": "nothing-here", "use_mainbranch": false}}`,
+			sample:   "errors/development-branch-not-found.json",
+			field:    "development.name",
+			recorded: "'develop'",
+		},
+		{
+			name:     "production, enabled with the name it was given while off",
+			stored:   `{"production": {"enabled": false, "name": "nothing-here", "use_mainbranch": false}}`,
+			update:   `{"production": {"enabled": true}}`,
+			sample:   "errors/production-branch-not-found.json",
+			field:    "production.name",
+			recorded: "'release'",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			seededSource(t, fake)
+			if testCase.stored != "" {
+				require.Equal(t, http.StatusOK, sendBody(t, fake, http.MethodPut, modelSettings, testCase.stored).status)
+			}
+
+			refused := sendBody(t, fake, http.MethodPut, modelSettings, testCase.update)
+
+			// The recorded answer, with this branch's name.
+			expected := recordedBody(t, testCase.sample)
+			withBranchName(expected, testCase.field, testCase.recorded, "'nothing-here'")
+
+			assert.Equal(t, http.StatusBadRequest, refused.status)
+			assert.Equal(t, expected, refused.body)
+		})
+	}
+}
+
+// withBranchName replaces the recorded branch name in a refusal's message for field.
+func withBranchName(refusal map[string]any, field, recorded, name string) {
+	refused, _ := refusal["error"].(map[string]any)
+	fields, _ := refused["fields"].(map[string]any)
+	message, _ := fields[field].(string)
+	fields[field] = strings.Replace(message, recorded, name, 1)
 }
 
 func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {

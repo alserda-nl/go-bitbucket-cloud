@@ -106,10 +106,16 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			body:   `{"branch_types": [{"kind": "feature", "enabled": true, "prefix": "bugfix/more/"}]}`,
 		},
 		{
-			name:   "a development branch named next to use_mainbranch",
+			name:   "a production branch named next to use_mainbranch",
 			method: http.MethodPut,
 			path:   "/2.0/repositories/acme/website/branching-model/settings",
-			body:   `{"development": {"name": "develop", "use_mainbranch": true}}`,
+			body:   `{"production": {"enabled": true, "name": "develop", "use_mainbranch": true}}`,
+		},
+		{
+			name:   "a branch named without use_mainbranch",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/branching-model/settings",
+			body:   `{"development": {"name": "develop"}}`,
 		},
 		{
 			name:   "a development branch without use_mainbranch or a name",
