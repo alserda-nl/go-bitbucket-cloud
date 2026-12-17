@@ -65,7 +65,8 @@ func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string
 // a missing file or revision with ErrNotFound. An API token needs read:repository:bitbucket.
 func (a *SourceArea) GetFile(ctx context.Context, workspace, repoSlug, revision, filePath, ifNoneMatch string) (*models.File, error) {
 	if strings.Contains(revision, "/") {
-		return nil, fmt.Errorf("%w: the revision %q holds a slash; read the file at the branch's head commit", ErrInvalidOption, revision)
+		return nil, fmt.Errorf("%w: the revision %q holds a slash, and Bitbucket ends a revision at its first slash; "+
+			"read the file at the branch's head commit, Refs.GetBranch's Target.Hash", ErrInvalidOption, revision)
 	}
 
 	segments := append(apiPath("repositories", workspace, repoSlug, "src", revision), strings.Split(filePath, "/")...)
