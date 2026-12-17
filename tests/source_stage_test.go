@@ -142,7 +142,7 @@ func (s *sourceStage) the_file_is_not_modified() *sourceStage {
 
 func (s *sourceStage) the_read_is_refused_before_it_is_sent() *sourceStage {
 	s.assert.ErrorIs(s.err, client.ErrInvalidOption)
-	s.checkRequestCount(fmt.Sprintf("/2.0/repositories/acme/website/src/%s/%s", "feature/login", "login.txt"), 0)
+	s.checkRequestCount("/2.0/repositories/acme/website/src/feature/login/login.txt", 0)
 	return s
 }
 
