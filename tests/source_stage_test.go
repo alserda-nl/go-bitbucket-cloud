@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"errors"
 	"fmt"
 	"testing"
 
@@ -153,9 +152,7 @@ func (s *sourceStage) it_is_not_found() *sourceStage {
 }
 
 func (s *sourceStage) the_call_is_refused_with(status int) *sourceStage {
-	var apiErr *client.APIError
-	s.require.True(errors.As(s.err, &apiErr), "the call should fail with an *client.APIError, got %v", s.err)
-	s.assert.Equal(status, apiErr.StatusCode)
+	s.checkRefusedWith(s.err, status)
 	return s
 }
 

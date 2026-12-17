@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/alserda-nl/go-bitbucket-cloud/client"
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -55,6 +56,13 @@ func (s *stage) checkALinePerAttempt(lines []string) {
 	for i, line := range lines {
 		s.assert.Contains(logged[i], line, "line %d of the log", i+1)
 	}
+}
+
+// checkRefusedWith checks that err is Bitbucket's refusal with status.
+func (s *stage) checkRefusedWith(err error, status int) {
+	var apiErr *client.APIError
+	s.require.ErrorAs(err, &apiErr)
+	s.assert.Equal(status, apiErr.StatusCode)
 }
 
 // checkRequestCount checks that the fake got count requests for path.

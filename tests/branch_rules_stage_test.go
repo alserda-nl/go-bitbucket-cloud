@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -199,9 +198,7 @@ func (s *branchRulesStage) pull_requests_delete_their_branch() *branchRulesStage
 }
 
 func (s *branchRulesStage) the_call_is_refused_with(status int) *branchRulesStage {
-	var apiErr *client.APIError
-	s.require.True(errors.As(s.err, &apiErr), "the call should fail with an *client.APIError, got %v", s.err)
-	s.assert.Equal(status, apiErr.StatusCode)
+	s.checkRefusedWith(s.err, status)
 	return s
 }
 
