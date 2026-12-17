@@ -1,8 +1,10 @@
 package fakebitbucket_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -324,7 +326,116 @@ func TestServer_CreatesABranchAtARefButNotAtACommitItLacks(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, atRef.status)
 	assert.Equal(t, http.StatusBadRequest, named.status)
 	assert.Equal(t, "BRANCH_ALREADY_EXISTS", named.body["error"].(map[string]any)["code"])
+	assert.Equal(t, `Branch "HEAD" already exists`, named.body["error"].(map[string]any)["message"])
 	assert.Equal(t, http.StatusBadRequest, missing.status)
+}
+
+func TestServer_RefusesABranchNameAsBitbucketDoes(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+
+	cases := []struct {
+		name            string
+		branch          string
+		expectedStatus  int
+		expectedMessage string
+	}{
+		{
+			name:            "a space",
+			branch:          "with space",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name can't contain ' '",
+		},
+		{
+			name:            "a caret",
+			branch:          "release^1",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name can't contain '^'",
+		},
+		{
+			name:            "a backslash",
+			branch:          `release\1`,
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: `Branch name can't contain '\'`,
+		},
+		{
+			name:            "two dots in a row",
+			branch:          "release..1",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name can't contain '..'",
+		},
+		{
+			name:            "a leading dash",
+			branch:          "-release",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name can't start with '-'",
+		},
+		{
+			name:            "a trailing slash",
+			branch:          "release/",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name can't end with '/'",
+		},
+		{
+			name:            "a part starting with a dot",
+			branch:          "release/.1",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name segment can't start with '.'",
+		},
+		{
+			name:            "a part ending in .lock",
+			branch:          "release.lock",
+			expectedStatus:  http.StatusBadRequest,
+			expectedMessage: "Branch name segment can't end with '.lock'",
+		},
+		{
+			name:            "245 characters",
+			branch:          strings.Repeat("b", 245),
+			expectedStatus:  http.StatusInternalServerError,
+			expectedMessage: "Failed to create branch.",
+		},
+		{
+			name:            "a part of 256 bytes",
+			branch:          strings.Repeat("é", 128) + "/x",
+			expectedStatus:  http.StatusInternalServerError,
+			expectedMessage: "Failed to create branch.",
+		},
+		{
+			name:            "a last part of 251 bytes",
+			branch:          strings.Repeat("é", 125) + "b",
+			expectedStatus:  http.StatusInternalServerError,
+			expectedMessage: "Failed to create branch.",
+		},
+		{
+			name:           "an empty part, which has no recorded answer",
+			branch:         "release//1",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "two refusals, which have no recorded answer",
+			branch:         "release 1~",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "244 characters in two parts of 240 and 246 bytes",
+			branch:         strings.Repeat("é", 120) + "/" + strings.Repeat("é", 123),
+			expectedStatus: http.StatusCreated,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			body, err := json.Marshal(map[string]any{"name": testCase.branch, "target": map[string]string{"hash": "HEAD"}})
+			require.NoError(t, err)
+
+			actual := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/refs/branches", string(body))
+
+			assert.Equal(t, testCase.expectedStatus, actual.status)
+			if testCase.expectedMessage != "" {
+				assert.Equal(t, testCase.expectedMessage, actual.body["error"].(map[string]any)["message"])
+			}
+		})
+	}
 }
 
 func TestSeedCommit_PanicsForAFirstCommitOffTheMainBranch(t *testing.T) {

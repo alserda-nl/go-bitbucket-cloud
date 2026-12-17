@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -22,8 +23,12 @@ var branchSample []byte
 
 // The error answers of the branch endpoints.
 var (
+	//go:embed samples/errors/branch-create-failed.json
+	branchCreateFailedSample []byte
 	//go:embed samples/errors/branch-exists.json
 	branchExistsSample []byte
+	//go:embed samples/errors/branch-name-invalid.json
+	branchNameInvalidSample []byte
 	//go:embed samples/errors/branch-not-found.json
 	branchNotFoundSample []byte
 	//go:embed samples/errors/commit-not-found.json
@@ -48,15 +53,20 @@ const (
 )
 
 // handleCreateBranch creates the branch a body names at the commit its target names: a branch, a
-// commit's full hash, a ref under refs/heads/ or HEAD, the main branch's head.
+// commit's full hash, a ref under refs/heads/ or HEAD, the main branch's head. A name Bitbucket
+// refuses gets its refusal.
 func (s *Server) handleCreateBranch(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	body, ok := decodeBody[models.BranchRequest](w, r, "branch")
 	if !ok {
 		return
 	}
 
+	if refusals := branchNameRefusals(body.Name); len(refusals) > 0 {
+		writeBranchNameRefusal(w, r, refusals)
+		return
+	}
 	if _, found := repository.branches[body.Name]; found || body.Name == "HEAD" {
-		writeSample(w, branchExistsSample)
+		writeSampleWithMessage(w, branchExistsSample, fmt.Sprintf(`Branch "%s" already exists`, body.Name))
 		return
 	}
 
@@ -73,6 +83,71 @@ func (s *Server) handleCreateBranch(w http.ResponseWriter, r *http.Request, repo
 
 	repository.branches[body.Name] = hash
 	writeJSON(w, http.StatusCreated, repository.branchAnswer(body.Name))
+}
+
+// The longest branch name Bitbucket makes, in characters, and its longest part between slashes and
+// last part, in bytes.
+const (
+	branchNameLimit     = 244
+	branchPartLimit     = 255
+	branchLastPartLimit = 250
+)
+
+// The reasons to refuse a branch's name that are not the message of a 400.
+const (
+	// branchNameTooLong is a name past Bitbucket's limits, which it answers with 500.
+	branchNameTooLong = "too long"
+	// branchNameEmptyPart is a name with an empty part between slashes, which has no recorded answer.
+	branchNameEmptyPart = "an empty part"
+)
+
+// branchNameRefusals returns why Bitbucket refuses a branch's name: the message of each of git's rules
+// it breaks, branchNameTooLong and branchNameEmptyPart.
+func branchNameRefusals(name string) []string {
+	var refusals []string
+	for _, refused := range []string{" ", "~", ":", "?", `\`, "^", "*", "[", ".."} {
+		if strings.Contains(name, refused) {
+			refusals = append(refusals, fmt.Sprintf("Branch name can't contain '%s'", refused))
+		}
+	}
+	if strings.HasPrefix(name, "-") {
+		refusals = append(refusals, "Branch name can't start with '-'")
+	}
+	if strings.HasSuffix(name, "/") {
+		refusals = append(refusals, "Branch name can't end with '/'")
+	}
+
+	parts := strings.Split(strings.TrimSuffix(name, "/"), "/")
+	if slices.Contains(parts, "") {
+		refusals = append(refusals, branchNameEmptyPart)
+	}
+	if slices.ContainsFunc(parts, func(part string) bool { return strings.HasPrefix(part, ".") }) {
+		refusals = append(refusals, "Branch name segment can't start with '.'")
+	}
+	if slices.ContainsFunc(parts, func(part string) bool { return strings.HasSuffix(part, ".lock") }) {
+		refusals = append(refusals, "Branch name segment can't end with '.lock'")
+	}
+	if utf8.RuneCountInString(name) > branchNameLimit || len(parts[len(parts)-1]) > branchLastPartLimit ||
+		slices.ContainsFunc(parts, func(part string) bool { return len(part) > branchPartLimit }) {
+		refusals = append(refusals, branchNameTooLong)
+	}
+
+	return refusals
+}
+
+// writeBranchNameRefusal answers Bitbucket's refusal of a branch's name, or a 501 where the fake has no
+// recorded answer: for an empty part, and for more than one refusal.
+func writeBranchNameRefusal(w http.ResponseWriter, r *http.Request, refusals []string) {
+	switch {
+	case len(refusals) > 1:
+		handleNoRecordedAnswer(w, r, "a branch name Bitbucket refuses for more than one reason")
+	case refusals[0] == branchNameEmptyPart:
+		handleNoRecordedAnswer(w, r, "a branch name with an empty part")
+	case refusals[0] == branchNameTooLong:
+		writeSample(w, branchCreateFailedSample)
+	default:
+		writeSampleWithMessage(w, branchNameInvalidSample, refusals[0])
+	}
 }
 
 // handleGetBranch answers the branch the path names.

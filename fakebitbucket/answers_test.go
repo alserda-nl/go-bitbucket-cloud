@@ -275,6 +275,16 @@ func TestAnswers(t *testing.T) {
 			path:   "/2.0/repositories/acme/source/refs/branches",
 			body:   `{"name": "feature", "target": {"hash": "HEAD"}}`,
 		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/refs/branches",
+			body:   `{"name": "release^1", "target": {"hash": "HEAD"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/refs/branches",
+			body:   `{"name": "` + strings.Repeat("b", 245) + `", "target": {"hash": "HEAD"}}`,
+		},
 		{method: http.MethodGet, path: "/2.0/repositories/acme/source/refs/branches/develop"},
 		{method: http.MethodGet, path: "/2.0/repositories/acme/source/refs/branches/nothing-here"},
 		{method: http.MethodDelete, path: "/2.0/repositories/acme/source/refs/branches/" + mainBranch},

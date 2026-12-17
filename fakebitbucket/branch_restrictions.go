@@ -293,17 +293,7 @@ func sourceBranchRefusal(branches []string) *fieldRefusal {
 // validBranchName reports whether name is a branch name by git's rules, as Bitbucket checks a pipelines
 // source branch, which takes HEAD and no limit the fake knows of on its length.
 func validBranchName(name string) bool {
-	if strings.ContainsAny(name, " ~^:?*[\\") || strings.Contains(name, "..") || strings.HasPrefix(name, "-") {
-		return false
-	}
-
-	for part := range strings.SplitSeq(name, "/") {
-		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
-			return false
-		}
-	}
-
-	return true
+	return !slices.ContainsFunc(branchNameRefusals(name), func(refusal string) bool { return refusal != branchNameTooLong })
 }
 
 // withoutRepeats returns values with each value once, in the order they first appear.
