@@ -65,56 +65,96 @@ func (c *Client) call(ctx context.Context, method string, segments []string, que
 }
 
 // send sends one request with body as JSON, when there is one, and decodes the answer into out,
-// when out is not nil. An answer of 400 or above becomes an *APIError, and one longer than
-// answerLimit fails.
+// when out is not nil, as exchange sends and answers it.
 func (c *Client) send(ctx context.Context, method string, address *url.URL, body, out any) error {
-	path := address.EscapedPath()
-
-	var content io.Reader
+	var content []byte
 	if body != nil {
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("bitbucket: %s %s: encoding the body: %w", method, path, err)
+			return fmt.Errorf("bitbucket: %s %s: encoding the body: %w", method, address.EscapedPath(), err)
 		}
 
-		// A bytes.Reader lets the retry and the OAuth login send the body again.
-		content = bytes.NewReader(encoded)
+		content = encoded
 	}
 
-	request, err := http.NewRequestWithContext(ctx, method, address.String(), content)
+	got, err := c.exchange(ctx, method, address, content, jsonMediaType, nil)
 	if err != nil {
-		return fmt.Errorf("bitbucket: %s %s: %w", method, path, err)
-	}
-
-	request.Header.Set("Accept", jsonMediaType)
-	if body != nil {
-		request.Header.Set("Content-Type", jsonMediaType)
-	}
-
-	response, err := c.httpClient.Do(request)
-	if err != nil {
-		return fmt.Errorf("bitbucket: %s %s: %w", method, path, withCause(ctx, withoutURL(err)))
-	}
-	defer func() { _ = response.Body.Close() }()
-
-	answer, err := readAnswer(response.Body)
-	if err != nil {
-		return fmt.Errorf("bitbucket: %s %s: reading %s: %w", method, path, describeAnswer(response), withCause(ctx, err))
-	}
-	if response.StatusCode >= http.StatusBadRequest {
-		apiErr := newAPIError(method, path, response.StatusCode, response.Header.Get("Content-Type"), answer)
-		apiErr.Attempts = attemptOf(response.Request)
-		return apiErr
+		return err
 	}
 	if out == nil {
 		return nil
 	}
 
-	if err := json.Unmarshal(answer, out); err != nil {
-		return fmt.Errorf("bitbucket: %s %s: decoding %s: %w", method, path, describeAnswer(response), err)
+	if err := json.Unmarshal(got.body, out); err != nil {
+		return fmt.Errorf("bitbucket: %s %s: decoding %s: %w", method, address.EscapedPath(), got.describe(), err)
 	}
 
 	return nil
+}
+
+// answer is what a request got back: its status, its headers and its body, read whole.
+type answer struct {
+	// status is the answer's HTTP status.
+	status int
+	// header holds the answer's headers.
+	header http.Header
+	// body is the answer's body.
+	body []byte
+}
+
+// describe names an answer by its status and its content type, if any, never by its body: "the
+// 200 answer (text/html)".
+func (a *answer) describe() string {
+	if contentType := a.header.Get("Content-Type"); contentType != "" {
+		return fmt.Sprintf("the %d answer (%s)", a.status, contentType)
+	}
+
+	return fmt.Sprintf("the %d answer", a.status)
+}
+
+// exchange sends one request with content, of contentType, when content is not nil, and the
+// headers in header, and returns the answer. An answer of 400 or above becomes an *APIError, and
+// one longer than answerLimit fails.
+func (c *Client) exchange(ctx context.Context, method string, address *url.URL, content []byte, contentType string, header http.Header) (*answer, error) {
+	path := address.EscapedPath()
+
+	var body io.Reader
+	if content != nil {
+		// A bytes.Reader lets the retry and the OAuth login send the body again.
+		body = bytes.NewReader(content)
+	}
+
+	request, err := http.NewRequestWithContext(ctx, method, address.String(), body)
+	if err != nil {
+		return nil, fmt.Errorf("bitbucket: %s %s: %w", method, path, err)
+	}
+
+	for name, values := range header {
+		request.Header[name] = values
+	}
+	request.Header.Set("Accept", jsonMediaType)
+	if content != nil {
+		request.Header.Set("Content-Type", contentType)
+	}
+
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("bitbucket: %s %s: %w", method, path, withCause(ctx, withoutURL(err)))
+	}
+	defer func() { _ = response.Body.Close() }()
+
+	got := &answer{status: response.StatusCode, header: response.Header}
+	got.body, err = readAnswer(response.Body)
+	if err != nil {
+		return nil, fmt.Errorf("bitbucket: %s %s: reading %s: %w", method, path, got.describe(), withCause(ctx, err))
+	}
+	if response.StatusCode >= http.StatusBadRequest {
+		apiErr := newAPIError(method, path, response.StatusCode, response.Header.Get("Content-Type"), got.body)
+		apiErr.Attempts = attemptOf(response.Request)
+		return nil, apiErr
+	}
+
+	return got, nil
 }
 
 // withCause adds the cause of ctx's end to err when err does not hold it already: Go's HTTP/2
@@ -144,16 +184,6 @@ func readAnswer(body io.Reader) ([]byte, error) {
 	}
 
 	return answer, nil
-}
-
-// describeAnswer names an answer by its status and its content type, if any, never by its body:
-// "the 200 answer (text/html)".
-func describeAnswer(response *http.Response) string {
-	if contentType := response.Header.Get("Content-Type"); contentType != "" {
-		return fmt.Sprintf("the %d answer (%s)", response.StatusCode, contentType)
-	}
-
-	return fmt.Sprintf("the %d answer", response.StatusCode)
 }
 
 // attemptOf returns the number the retries gave req's attempt, or 0 for a nil req or one the
