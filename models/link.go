@@ -12,3 +12,9 @@ type AvatarLinks struct {
 	// Avatar is the image, such as Link{Href: "data:image/png;base64,..."}.
 	Avatar Link `json:"avatar"`
 }
+
+// SelfLinks are the "links" of an object whose only link is its own address in the API.
+type SelfLinks struct {
+	// Self is the object's address in the API.
+	Self Link `json:"self"`
+}

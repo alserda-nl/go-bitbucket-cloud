@@ -108,14 +108,6 @@ type CloneLink struct {
 	Name string `json:"name"`
 }
 
-// Branch is a branch as a repository names it: its main branch.
-type Branch struct {
-	// Name is the branch's name, such as main.
-	Name string `json:"name"`
-	// Type is "branch".
-	Type string `json:"type"`
-}
-
 // OverrideSettings say which of its project's settings a repository follows, as a new repository
 // follows both: false puts the repository's own setting in force.
 type OverrideSettings struct {
