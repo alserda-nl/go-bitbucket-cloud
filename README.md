@@ -36,8 +36,10 @@ An API token needs the scope of each call it makes, as Atlassian's API reference
 | `Workspaces.Get` | `read:workspace:bitbucket` |
 | `Workspaces.ListProjects`, `Projects.Get` | `read:project:bitbucket` |
 | `Projects.Create`, `Projects.Update`, `Projects.Delete` | `admin:project:bitbucket` |
-| `Repositories.Get` | `read:repository:bitbucket` |
-| `Repositories.Create`, `Repositories.Update`, `Repositories.GetOverrideSettings`, `Repositories.UpdateOverrideSettings`, `Pipelines.GetConfig`, `Pipelines.UpdateConfig` | `admin:repository:bitbucket` |
+| `Repositories.Get`, `Source.GetFile`, `Refs.GetBranch`, `Commits.List` | `read:repository:bitbucket` |
+| `Source.CommitFiles`, `Refs.DeleteBranch` | `write:repository:bitbucket` |
+| `Refs.CreateBranch` | `read:repository:bitbucket` and `write:repository:bitbucket` |
+| `Repositories.Create`, `Repositories.Update`, `Repositories.GetOverrideSettings`, `Repositories.UpdateOverrideSettings`, `Pipelines.GetConfig`, `Pipelines.UpdateConfig`, the `BranchingModel` and `BranchRestrictions` calls | `admin:repository:bitbucket` |
 | `Repositories.Delete` | `delete:repository:bitbucket` |
 | `Deployments.GetEnvironment`, `Deployments.ListEnvironments`, and the `List...Variables` and `Get...Variable` calls of `Pipelines` | `read:pipeline:bitbucket` |
 | `Deployments.CreateEnvironment`, `Deployments.UpdateEnvironment`, `Deployments.DeleteEnvironment`, and the `Create`, `Update` and `Delete` variable calls of `Pipelines` | `admin:pipeline:bitbucket` |

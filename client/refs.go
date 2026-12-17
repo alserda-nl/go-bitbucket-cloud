@@ -13,10 +13,9 @@ type RefsArea struct {
 	client *Client
 }
 
-// CreateBranch creates a branch at the commit its target names: CreateBranch(ctx, "acme", "website",
-// models.BranchRequest{Name: "develop", Target: models.BranchTarget{Hash: "main"}}). A name the
-// repository has, and HEAD, fail with 400 and the code BRANCH_ALREADY_EXISTS. An API token needs the
-// scopes read:repository:bitbucket and write:repository:bitbucket.
+// CreateBranch creates a branch at the commit its target names, by hash or branch name. A name the
+// repository has, and HEAD, fail with 400 and the code BRANCH_ALREADY_EXISTS. An API token needs
+// read:repository:bitbucket and write:repository:bitbucket.
 func (a *RefsArea) CreateBranch(ctx context.Context, workspace, repoSlug string, branch models.BranchRequest) (*models.Branch, error) {
 	return callFor[models.Branch](ctx, a.client, http.MethodPost, apiPath("repositories", workspace, repoSlug, "refs", "branches"), branch)
 }

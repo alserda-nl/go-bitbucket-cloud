@@ -20,10 +20,9 @@ type SourceArea struct {
 	client *Client
 }
 
-// CommitFiles commits files and returns the new commit's hash: CommitFiles(ctx, "acme", "website",
-// models.CommitFiles{Branch: "main", Files: map[string]string{"README.md": "# Website\n"}}). A push
-// restriction on the branch refuses it with 400 unless it excepts the credential's account. An API
-// token needs the scope write:repository:bitbucket.
+// CommitFiles commits files to a branch and returns the new commit's hash. A push restriction on the
+// branch refuses it with 400 unless it excepts the credential's account. An API token needs
+// write:repository:bitbucket.
 func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string, commit models.CommitFiles) (string, error) {
 	address, err := a.client.apiURL(apiPath("repositories", workspace, repoSlug, "src"), nil)
 	if err != nil {
@@ -55,11 +54,9 @@ func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string
 	return path.Base(location.Path), nil
 }
 
-// GetFile reads a file at revision, a commit's hash or a branch's name; with ifNoneMatch, an entity
-// tag from an earlier read or models.FileETag, it answers NotModified while the file is unchanged.
-// Bitbucket ends a revision at its first slash, so a branch whose name holds one is read at its
-// head commit: GetFile refuses such a revision with ErrInvalidOption. A missing file or revision
-// fails with an error matching ErrNotFound. An API token needs the scope read:repository:bitbucket.
+// GetFile reads a file at a commit's hash or a branch's name, or answers NotModified while it matches
+// ifNoneMatch, a tag from an earlier read. A revision with a slash fails with ErrInvalidOption, a
+// missing file or revision with ErrNotFound. An API token needs read:repository:bitbucket.
 func (a *SourceArea) GetFile(ctx context.Context, workspace, repoSlug, revision, filePath, ifNoneMatch string) (*models.File, error) {
 	if strings.Contains(revision, "/") {
 		return nil, fmt.Errorf("%w: the revision %q holds a slash; read the file at the branch's head commit", ErrInvalidOption, revision)

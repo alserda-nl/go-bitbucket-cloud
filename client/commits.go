@@ -17,9 +17,9 @@ type CommitsArea struct {
 	client *Client
 }
 
-// List returns the commits that revision reaches and none of exclude does: List(ctx, "acme",
-// "website", "feature/login", []string{"main"}, WithLimit(1)) is empty when main holds every commit
-// of feature/login. A revision that is not there fails with an error matching ErrNotFound.
+// List returns the commits that revision reaches and none of exclude does: with exclude main and
+// WithLimit(1), it is empty when main holds every commit of revision. A missing revision fails with an
+// error matching ErrNotFound. An API token needs read:repository:bitbucket.
 func (a *CommitsArea) List(ctx context.Context, workspace, repoSlug, revision string, exclude []string, opts ...ListOption) ([]models.Commit, error) {
 	opts = append([]ListOption{withQuery(url.Values{"exclude": exclude})}, opts...)
 

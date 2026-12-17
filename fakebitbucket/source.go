@@ -248,10 +248,9 @@ func holdsDirectory(files map[string]string, path string) bool {
 	return false
 }
 
-// SeedCommit commits files to a stored repository as Bitbucket's commit endpoint would, without a push
-// restriction's check, and returns the commit's hash. It panics when SeedRepository did not store that
-// repository first, or when the fake has no answer for the commit, such as a first one on a branch
-// other than the main branch.
+// SeedCommit commits files to a stored repository as the commit endpoint would, without a push
+// restriction's check, and returns the commit's hash. It panics on a repository SeedRepository did not
+// store, or on a commit the fake has no answer for, such as a first one on a branch other than main.
 func (s *Server) SeedCommit(repository models.Repository, commit models.CommitFiles) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
