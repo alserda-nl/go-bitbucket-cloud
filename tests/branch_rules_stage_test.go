@@ -33,11 +33,7 @@ func (s *branchRulesStage) and() *branchRulesStage { return s }
 
 func (s *branchRulesStage) a_repository_with_the_branch(branch string) *branchRulesStage {
 	s.workspace = seedWorkspace(s.fake, "acme")
-	s.repository = s.fake.SeedRepository(fakebitbucket.NewRepository(
-		fakebitbucket.Repository.WithWorkspace(s.workspace),
-		fakebitbucket.Repository.WithProject(seedProject(s.fake, s.workspace, "WEB")),
-		fakebitbucket.Repository.WithSlug("website"),
-	))
+	s.repository = seedRepository(s.fake, s.workspace, "website")
 	s.fake.SeedCommit(s.repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n"}})
 	s.fake.SeedCommit(s.repository, models.CommitFiles{Branch: branch, Files: map[string]string{"CHANGELOG.md": "# Changes\n"}})
 	return s

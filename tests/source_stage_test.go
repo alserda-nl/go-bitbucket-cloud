@@ -34,11 +34,7 @@ func (s *sourceStage) and() *sourceStage { return s }
 
 func (s *sourceStage) a_repository() *sourceStage {
 	s.workspace = seedWorkspace(s.fake, "acme")
-	s.repository = s.fake.SeedRepository(fakebitbucket.NewRepository(
-		fakebitbucket.Repository.WithWorkspace(s.workspace),
-		fakebitbucket.Repository.WithProject(seedProject(s.fake, s.workspace, "WEB")),
-		fakebitbucket.Repository.WithSlug("website"),
-	))
+	s.repository = seedRepository(s.fake, s.workspace, "website")
 	return s
 }
 

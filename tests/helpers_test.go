@@ -69,6 +69,15 @@ func seedProject(fake *fakebitbucket.Server, workspace models.Workspace, key str
 	}, opts...)...))
 }
 
+// seedRepository stores a repository with slug in a new project WEB of workspace and returns it.
+func seedRepository(fake *fakebitbucket.Server, workspace models.Workspace, slug string) models.Repository {
+	return fake.SeedRepository(fakebitbucket.NewRepository(
+		fakebitbucket.Repository.WithWorkspace(workspace),
+		fakebitbucket.Repository.WithProject(seedProject(fake, workspace, "WEB")),
+		fakebitbucket.Repository.WithSlug(slug),
+	))
+}
+
 // requestsTo returns the requests the fake got for path.
 func requestsTo(fake *fakebitbucket.Server, path string) []fakebitbucket.Request {
 	return slices.DeleteFunc(fake.Requests(), func(request fakebitbucket.Request) bool {
