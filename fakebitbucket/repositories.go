@@ -94,8 +94,8 @@ type storedRepository struct {
 	deploymentVariables map[string]*variables
 	// environments are its deployment environments, oldest first.
 	environments []models.DeploymentEnvironment
-	// hiddenEnvironmentLists counts, by the environment's UUID in lowercase, the lists that still leave
-	// an environment out.
+	// hiddenEnvironmentLists counts, by the environment's UUID in lowercase, the list requests that still
+	// leave an environment out.
 	hiddenEnvironmentLists map[string]int
 	// hiddenVariableRequests counts the requests to its variables that still answer 404.
 	hiddenVariableRequests int

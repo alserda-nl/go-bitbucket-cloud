@@ -108,9 +108,9 @@ func (s *Server) SeedEnvironment(repository models.Repository, environment model
 	return environment
 }
 
-// HideEnvironment keeps a stored deployment environment out of its repository's next lists, as many as
-// lists, as Bitbucket's list can leave out an environment created moments before. It panics for an
-// environment the fake does not have.
+// HideEnvironment keeps a stored deployment environment out of its repository's next list requests, as
+// many as lists, as Bitbucket's list can leave out an environment created moments before. It panics for
+// an environment the fake does not have.
 func (s *Server) HideEnvironment(environment models.DeploymentEnvironment, lists int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
