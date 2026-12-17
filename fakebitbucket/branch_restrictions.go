@@ -15,8 +15,6 @@ import (
 
 // The error answers of the branch restriction endpoints.
 var (
-	//go:embed samples/errors/branch-restriction-exists.json
-	branchRestrictionExistsSample []byte
 	//go:embed samples/errors/branch-restriction-not-found.json
 	branchRestrictionNotFoundSample []byte
 	//go:embed samples/errors/branch-restriction-premium.json
@@ -183,12 +181,12 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 		restriction.Users = []models.Account{user}
 	}
 
-	switch {
-	case slices.Contains(premiumRestrictionKinds, restriction.Kind):
+	if slices.Contains(premiumRestrictionKinds, restriction.Kind) {
 		writeSample(w, branchRestrictionPremiumSample)
 		return false
-	case r.duplicated(*restriction):
-		writeSample(w, branchRestrictionExistsSample)
+	}
+	if existing, found := r.duplicate(*restriction); found {
+		writeError(w, http.StatusConflict, existsMessage(existing))
 		return false
 	}
 
@@ -263,12 +261,29 @@ func withoutRepeats(values []string) []string {
 	return unique
 }
 
-// duplicated reports whether another restriction has restriction's kind and match. The lock is held.
-func (r *storedRepository) duplicated(restriction models.BranchRestriction) bool {
-	return slices.ContainsFunc(r.restrictions, func(other models.BranchRestriction) bool {
+// duplicate returns another restriction with restriction's kind and match, if there is one. The lock
+// is held.
+func (r *storedRepository) duplicate(restriction models.BranchRestriction) (models.BranchRestriction, bool) {
+	i := slices.IndexFunc(r.restrictions, func(other models.BranchRestriction) bool {
 		return other.ID != restriction.ID && other.Kind == restriction.Kind && other.BranchMatchKind == restriction.BranchMatchKind &&
 			other.Pattern == restriction.Pattern && other.BranchType == restriction.BranchType
 	})
+	if i < 0 {
+		return models.BranchRestriction{}, false
+	}
+
+	return r.restrictions[i], true
+}
+
+// existsMessage is Bitbucket's 409 message for a restriction of existing's kind and match, which names
+// existing's id.
+func existsMessage(existing models.BranchRestriction) string {
+	match, value := "pattern", existing.Pattern
+	if existing.BranchMatchKind == models.BranchMatchKindBranchingModel {
+		match, value = "branch type", existing.BranchType
+	}
+
+	return fmt.Sprintf("a branch restriction with that kind (%s) and %s (%s) already exists (id=%d)", existing.Kind, match, value, existing.ID)
 }
 
 // handleListBranchRestrictions answers the repository's branch restrictions, the oldest first.

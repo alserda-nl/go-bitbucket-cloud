@@ -3,6 +3,8 @@ package fakebitbucket_test
 import (
 	"fmt"
 	"net/http"
+	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -56,6 +58,47 @@ func TestServer_KeepsAModelsDisabledBranchAndAGoneBranchAsSent(t *testing.T) {
 	assert.Equal(t, map[string]any{"is_valid": false, "name": "develop", "use_mainbranch": false}, read["development"])
 	assert.Equal(t, map[string]any{"enabled": false, "is_valid": false, "name": "nothing-here", "use_mainbranch": false}, read["production"])
 	assert.Contains(t, read["branch_types"], map[string]any{"enabled": false, "kind": "release", "prefix": ""})
+}
+
+func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {
+	cases := []struct {
+		name  string
+		match string
+		kept  string
+	}{
+		{
+			name:  "by pattern",
+			match: `"pattern": "main"`,
+			kept:  "pattern (main)",
+		},
+		{
+			name:  "by branch type",
+			match: `"branch_match_kind": "branching_model", "branch_type": "production"`,
+			kept:  "branch type (production)",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			seededSource(t, fake)
+			body := `{"kind": "delete", ` + testCase.match + `}`
+			first := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", body)
+			require.Equal(t, http.StatusCreated, first.status)
+
+			second := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", body)
+
+			// The recorded answer, with the match and the id of this restriction.
+			expected := recordedBody(t, "errors/branch-restriction-exists.json")
+			recorded, _ := expected["error"].(map[string]any)
+			message, _ := recorded["message"].(string)
+			message = strings.Replace(message, "pattern (main)", testCase.kept, 1)
+			recorded["message"] = regexp.MustCompile(`id=[0-9]+`).ReplaceAllString(message, fmt.Sprintf("id=%.0f", first.body["id"]))
+
+			assert.Equal(t, http.StatusConflict, second.status)
+			assert.Equal(t, expected, second.body)
+		})
+	}
 }
 
 func TestServer_KeepsEachSourceBranchAndUserOnce(t *testing.T) {
