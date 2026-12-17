@@ -225,7 +225,7 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			answer := sendWithHeader(t, fake, testCase.method, testCase.path, testCase.body, testCase.header)
 
 			assert.Equal(t, http.StatusNotImplemented, answer.status)
-			assert.Contains(t, errorMessage(answer.body), "fakebitbucket has no recorded answer for "+testCase.method)
+			assert.Contains(t, errorMessage(answer.body), fmt.Sprintf("fakebitbucket has no recorded answer for %s", testCase.method))
 		})
 	}
 
@@ -280,7 +280,7 @@ func TestServer_RefusesABodyItCannotReadInTheGitCalls(t *testing.T) {
 func TestServer_MatchesACommitsAuthorToTheFakesAccountByItsEmail(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
-	fake.SeedCommit(repository, models.CommitFiles{Author: "Someone <" + fakebitbucket.Email + ">", Files: map[string]string{"a.txt": "a"}})
+	fake.SeedCommit(repository, models.CommitFiles{Author: fmt.Sprintf("Someone <%s>", fakebitbucket.Email), Files: map[string]string{"a.txt": "a"}})
 	fake.SeedCommit(repository, models.CommitFiles{
 		Author:  "Other <other@example.org>",
 		Message: "without a newline",

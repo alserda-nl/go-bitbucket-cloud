@@ -25,7 +25,7 @@ const (
 func commitStatus(t *testing.T, fake *fakebitbucket.Server, branch string) int {
 	t.Helper()
 
-	return sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", "branch="+branch+"&%2Fa.txt=a", formHeader()).status
+	return sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", fmt.Sprintf("branch=%s&%%2Fa.txt=a", branch), formHeader()).status
 }
 
 func TestServer_AppliesAPushRestrictionToTheBranchesOfItsBranchType(t *testing.T) {
@@ -191,7 +191,7 @@ func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {
 		t.Run(testCase.name, func(t *testing.T) {
 			fake := fakebitbucket.New(t)
 			seededSource(t, fake)
-			body := `{"kind": "delete", ` + testCase.match + `}`
+			body := fmt.Sprintf(`{"kind": "delete", %s}`, testCase.match)
 			first := sendBody(t, fake, http.MethodPost, restrictions, body)
 			require.Equal(t, http.StatusCreated, first.status)
 
@@ -317,7 +317,7 @@ func TestServer_NamesTheFirstPipelinesSourceBranchItRefuses(t *testing.T) {
 
 			// The recorded answer, with this branch.
 			expected := recordedBody(t, "errors/branch-restriction-source-branch-invalid.json")
-			withBranchName(expected, "pipelines_source_branches.1", "'release/*'", "'"+testCase.branch+"'")
+			withBranchName(expected, "pipelines_source_branches.1", "'release/*'", fmt.Sprintf("'%s'", testCase.branch))
 
 			assert.Equal(t, http.StatusBadRequest, refused.status)
 			assert.Equal(t, expected, refused.body)
