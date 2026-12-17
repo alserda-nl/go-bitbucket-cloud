@@ -19,6 +19,17 @@ func TestSource_ACommittedFileReadsBackAndIsNotSentAgainWhileUnchanged(t *testin
 	then.the_file_is_not_modified()
 }
 
+func TestSource_AFileInADirectoryReadsBack(t *testing.T) {
+	given, when, then := newSourceStage(t)
+
+	given.a_repository().
+		and().a_commit_of("docs/guide/README.md", "# Guide\n")
+
+	when.the_file_is_read_on_the_main_branch("docs/guide/README.md")
+
+	then.the_file_holds("# Guide\n")
+}
+
 func TestSource_ACommitToANewBranchStartsItAtTheMainBranch(t *testing.T) {
 	given, when, then := newSourceStage(t)
 
