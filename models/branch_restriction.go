@@ -29,7 +29,7 @@ type BranchRestriction struct {
 	Links SelfLinks `json:"links"`
 	// Pattern is the glob the branch names match, such as release/*; empty for a branch type.
 	Pattern string `json:"pattern"`
-	// PipelinesSourceBranches are the branches whose pipelines a push restriction lets push.
+	// PipelinesSourceBranches are the source branch names a push restriction takes; other kinds take none.
 	PipelinesSourceBranches []string `json:"pipelines_source_branches"`
 	// Type is "branchrestriction".
 	Type string `json:"type"`
@@ -50,7 +50,7 @@ type BranchRestrictionRequest struct {
 	Kind string `json:"kind"`
 	// Pattern is the glob to match, with BranchMatchKindGlob.
 	Pattern string `json:"pattern"`
-	// PipelinesSourceBranches are the branches whose pipelines a push restriction lets push; nil sends none.
+	// PipelinesSourceBranches are the source branch names, for a push restriction only; nil sends none.
 	PipelinesSourceBranches []string `json:"pipelines_source_branches"`
 	// Users are the accounts a push or restrict_merges restriction excepts; nil sends none.
 	Users []AccountUUID `json:"users"`

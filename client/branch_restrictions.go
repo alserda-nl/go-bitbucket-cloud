@@ -8,7 +8,7 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// branchRestrictionsLargestPage is the largest page the branch restrictions list takes.
+// branchRestrictionsLargestPage is the largest page the branch restrictions list is asked for.
 const branchRestrictionsLargestPage = 100
 
 // BranchRestrictionsArea holds the calls of the Branch restrictions group of Atlassian's API reference.
