@@ -17,13 +17,19 @@ func formHeader() http.Header {
 	return http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 }
 
+// seededEmptySource seeds a repository without a commit, and returns it.
+func seededEmptySource(fake *fakebitbucket.Server) models.Repository {
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+
+	return seededRepository(fake, workspace, project, "website")
+}
+
 // seededSource seeds a repository whose main branch holds README.md and docs/guide.md, and returns it.
 func seededSource(t *testing.T, fake *fakebitbucket.Server) models.Repository {
 	t.Helper()
 
-	workspace := seededWorkspace(fake, "acme")
-	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
-	repository := seededRepository(fake, workspace, project, "website")
+	repository := seededEmptySource(fake)
 	fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n", "docs/guide.md": "# Guide\n"}})
 
 	return repository
@@ -323,9 +329,7 @@ func TestServer_CreatesABranchAtARefButNotAtACommitItLacks(t *testing.T) {
 
 func TestSeedCommit_PanicsForAFirstCommitOffTheMainBranch(t *testing.T) {
 	fake := fakebitbucket.New(t)
-	workspace := seededWorkspace(fake, "acme")
-	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
-	repository := seededRepository(fake, workspace, project, "website")
+	repository := seededEmptySource(fake)
 
 	assert.PanicsWithValue(t, "fakebitbucket: SeedCommit: a first commit on a branch other than the main branch", func() {
 		fake.SeedCommit(repository, models.CommitFiles{Branch: "develop", Files: map[string]string{"a.txt": "a"}})
