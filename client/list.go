@@ -20,6 +20,8 @@ type listSettings struct {
 	limit int
 	// limited tells a WithLimit(0) from no limit; WithFullWalk clears it.
 	limited bool
+	// query holds what the list's first address asks besides the page size.
+	query url.Values
 }
 
 // WithPageSize asks for pages of size items instead of the list's largest page, the default. A
@@ -37,6 +39,11 @@ func WithLimit(limit int) ListOption {
 // WithFullWalk fetches every page, as a list call does by default; it undoes a WithLimit given before it.
 func WithFullWalk() ListOption {
 	return func(s *listSettings) { s.limit, s.limited = 0, false }
+}
+
+// withQuery adds query to what a list's first address asks, for a list that filters.
+func withQuery(query url.Values) ListOption {
+	return func(s *listSettings) { s.query = query }
 }
 
 // page is one page of a list as Bitbucket answers it: {"values": [...], "next": "..."}. Only a
@@ -70,7 +77,12 @@ func list[T any](ctx context.Context, c *Client, segments []string, largestPage 
 		pageSize = min(pageSize, settings.limit)
 	}
 
-	first, err := c.apiURL(segments, url.Values{"pagelen": {strconv.Itoa(pageSize)}})
+	query := url.Values{"pagelen": {strconv.Itoa(pageSize)}}
+	for name, values := range settings.query {
+		query[name] = values
+	}
+
+	first, err := c.apiURL(segments, query)
 	if err != nil {
 		return nil, err
 	}
