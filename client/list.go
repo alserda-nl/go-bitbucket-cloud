@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -78,9 +79,7 @@ func list[T any](ctx context.Context, c *Client, segments []string, largestPage 
 	}
 
 	query := url.Values{"pagelen": {strconv.Itoa(pageSize)}}
-	for name, values := range settings.query {
-		query[name] = values
-	}
+	maps.Copy(query, settings.query)
 
 	first, err := c.apiURL(segments, query)
 	if err != nil {
