@@ -188,28 +188,10 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			body:   `{"pattern": "main"}`,
 		},
 		{
-			name:   "a restriction's kind without the value it takes",
+			name:   "a value that is not a whole number on a kind that takes none",
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/branch-restrictions",
-			body:   `{"kind": "require_approvals_to_merge", "pattern": "main", "value": null}`,
-		},
-		{
-			name:   "a value on a kind that takes none",
-			method: http.MethodPost,
-			path:   "/2.0/repositories/acme/website/branch-restrictions",
-			body:   `{"kind": "delete", "pattern": "main", "value": 1}`,
-		},
-		{
-			name:   "a value that is not a whole number",
-			method: http.MethodPost,
-			path:   "/2.0/repositories/acme/website/branch-restrictions",
-			body:   `{"kind": "require_approvals_to_merge", "pattern": "main", "value": 1.5}`,
-		},
-		{
-			name:   "a value out of its kind's range",
-			method: http.MethodPost,
-			path:   "/2.0/repositories/acme/website/branch-restrictions",
-			body:   `{"kind": "require_commits_behind", "pattern": "main", "value": 251}`,
+			body:   `{"kind": "delete", "pattern": "main", "value": "1"}`,
 		},
 		{
 			name:   "a pattern match without a pattern",
@@ -252,12 +234,6 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			method: http.MethodPut,
 			path:   restrictionPath,
 			body:   `{"kind": "delete"}`,
-		},
-		{
-			name:   "a change that leaves out an invalid value",
-			method: http.MethodPut,
-			path:   restrictionPath,
-			body:   `{"value": 3}`,
 		},
 		{
 			name:   "a change to a pattern match without a pattern",

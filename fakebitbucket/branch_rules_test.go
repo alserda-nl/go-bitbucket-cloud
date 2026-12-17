@@ -251,6 +251,83 @@ func TestServer_RefusesARestrictionAsBitbucketDoes(t *testing.T) {
 	}
 }
 
+func TestServer_RefusesARestrictionsValueAsBitbucketDoes(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	restriction := fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithPattern("frozen")))
+	restrictionPath := fmt.Sprintf("%s/%d", restrictions, restriction.ID)
+
+	cases := []struct {
+		name            string
+		method          string
+		path            string
+		body            string
+		expectedMessage string
+	}{
+		{
+			name:            "a kind that takes a value, without one",
+			method:          http.MethodPost,
+			path:            restrictions,
+			body:            `{"kind": "require_approvals_to_merge", "pattern": "main", "value": null}`,
+			expectedMessage: "kind require_approvals_to_merge requires value",
+		},
+		{
+			name:            "a value on a kind that takes none",
+			method:          http.MethodPost,
+			path:            restrictions,
+			body:            `{"kind": "delete", "pattern": "main", "value": 1}`,
+			expectedMessage: "kind delete can't accept non-null value",
+		},
+		{
+			name:            "a change that gives a push restriction a value",
+			method:          http.MethodPut,
+			path:            restrictionPath,
+			body:            `{"value": 3}`,
+			expectedMessage: "kind push can't accept non-null value",
+		},
+		{
+			name:            "a value as a string",
+			method:          http.MethodPost,
+			path:            restrictions,
+			body:            `{"kind": "require_approvals_to_merge", "pattern": "main", "value": "2"}`,
+			expectedMessage: "malformed value",
+		},
+		{
+			name:            "a value as a fraction",
+			method:          http.MethodPost,
+			path:            restrictions,
+			body:            `{"kind": "require_approvals_to_merge", "pattern": "main", "value": 1.5}`,
+			expectedMessage: "malformed value",
+		},
+		{
+			name:            "a value below its kind's range",
+			method:          http.MethodPost,
+			path:            restrictions,
+			body:            `{"kind": "require_approvals_to_merge", "pattern": "main", "value": 0}`,
+			expectedMessage: "value out of range: 0",
+		},
+		{
+			name:            "a value above its kind's range",
+			method:          http.MethodPost,
+			path:            restrictions,
+			body:            `{"kind": "require_commits_behind", "pattern": "main", "value": 251}`,
+			expectedMessage: "value out of range: 251",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			refused := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, refused.status)
+			assert.Equal(t, map[string]any{"error": map[string]any{"message": testCase.expectedMessage}, "type": "error"}, refused.body)
+		})
+	}
+
+	// None of the refused changes changed the restriction.
+	assert.Nil(t, send(t, fake, http.MethodGet, restrictionPath).body["value"])
+}
+
 func TestServer_TakesEveryPipelinesSourceBranchGitTakes(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededSource(t, fake)

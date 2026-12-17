@@ -160,7 +160,11 @@ func (s *Server) handleBranchRestriction(w http.ResponseWriter, r *http.Request,
 // writeBranchRestriction changes restriction as body asks and reports whether it could; when it could
 // not, it has answered the refusal. The lock is held.
 func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *http.Request, restriction *models.BranchRestriction, body branchRestrictionWrite) bool {
-	if unrecorded := applyRestrictionValue(restriction, body.Value); unrecorded != "" {
+	switch refusal, unrecorded := applyRestrictionValue(restriction, body.Value); {
+	case refusal != "":
+		writeError(w, http.StatusBadRequest, refusal)
+		return false
+	case unrecorded != "":
 		handleNoRecordedAnswer(w, req, unrecorded)
 		return false
 	}
@@ -213,32 +217,34 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 }
 
 // applyRestrictionValue sets restriction's value from the one a body sends, nil when it sends none, and
-// names a case Bitbucket refuses and the fake has no recorded answer for.
-func applyRestrictionValue(restriction *models.BranchRestriction, sent json.RawMessage) string {
+// returns Bitbucket's message refusing it, or a case it refuses that the fake has no recorded answer for.
+func applyRestrictionValue(restriction *models.BranchRestriction, sent json.RawMessage) (refusal, unrecorded string) {
 	valueRange, valued := restrictionValueRanges[restriction.Kind]
 	if sent == nil || string(sent) == "null" {
 		if valued {
-			return fmt.Sprintf("the kind %s without a value", restriction.Kind)
+			return fmt.Sprintf("kind %s requires value", restriction.Kind), ""
 		}
 
 		restriction.Value = nil
 
-		return ""
+		return "", ""
 	}
 
 	value, err := strconv.Atoi(string(sent))
 	switch {
+	case !valued && err != nil:
+		return "", fmt.Sprintf("a value that is not a whole number on the kind %s", restriction.Kind)
 	case !valued:
-		return fmt.Sprintf("a value on the kind %s", restriction.Kind)
+		return fmt.Sprintf("kind %s can't accept non-null value", restriction.Kind), ""
 	case err != nil:
-		return "a value that is not a whole number"
+		return "malformed value", ""
 	case value < valueRange[0] || value > valueRange[1]:
-		return fmt.Sprintf("the value %d, out of the kind's range", value)
+		return fmt.Sprintf("value out of range: %d", value), ""
 	}
 
 	restriction.Value = &value
 
-	return ""
+	return "", ""
 }
 
 // applyRestrictionMatch sets restriction's match from a body: a pattern, which Bitbucket stores
