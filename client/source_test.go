@@ -11,9 +11,12 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
+// testHash is a commit's hash, made up.
+const testHash = "0123456789abcdef0123456789abcdef01234567"
+
 func TestCommitFiles_SendsEachPathWithOneLeadingSlashAndOnlyTheFieldsItHas(t *testing.T) {
 	transport := &recordingTransport{responses: []*http.Response{
-		stubResponse(http.StatusCreated, http.Header{"Location": {"https://api.bitbucket.org/2.0/repositories/acme/website/commit/abc"}}, ""),
+		stubResponse(http.StatusCreated, http.Header{"Location": {"https://api.bitbucket.org/2.0/repositories/acme/website/commit/" + testHash}}, ""),
 	}}
 
 	hash, err := newTestClient(t, transport).Source.CommitFiles(t.Context(), "acme", "website", models.CommitFiles{
@@ -26,7 +29,7 @@ func TestCommitFiles_SendsEachPathWithOneLeadingSlashAndOnlyTheFieldsItHas(t *te
 	})
 	require.NoError(t, err)
 
-	assert.Equal(t, "abc", hash)
+	assert.Equal(t, testHash, hash)
 	form, err := url.ParseQuery(transport.bodies[0])
 	require.NoError(t, err)
 	assert.Equal(t, url.Values{
@@ -51,13 +54,40 @@ func TestCommitFiles_RefusesTwoFilesAtOnePath(t *testing.T) {
 }
 
 func TestCommitFiles_FailsWhenTheAnswerNamesNoCommit(t *testing.T) {
-	transport := &recordingTransport{responses: []*http.Response{stubResponse(http.StatusCreated, nil, "")}}
+	cases := []struct {
+		name     string
+		location string
+	}{
+		{
+			name:     "no Location",
+			location: "",
+		},
+		{
+			name:     "the root",
+			location: "/",
+		},
+		{
+			name:     "a repository",
+			location: "https://api.bitbucket.org/2.0/repositories/acme/website",
+		},
+		{
+			name:     "a commit without a whole hash",
+			location: "https://api.bitbucket.org/2.0/repositories/acme/website/commit/abc",
+		},
+	}
 
-	_, err := newTestClient(t, transport).Source.CommitFiles(t.Context(), "acme", "website", models.CommitFiles{
-		Files: map[string]string{"README.md": "# Website"},
-	})
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			header := http.Header{"Location": {testCase.location}}
+			transport := &recordingTransport{responses: []*http.Response{stubResponse(http.StatusCreated, header, "")}}
 
-	assert.ErrorContains(t, err, "names no commit in Location")
+			_, err := newTestClient(t, transport).Source.CommitFiles(t.Context(), "acme", "website", models.CommitFiles{
+				Files: map[string]string{"README.md": "# Website"},
+			})
+
+			assert.ErrorContains(t, err, "names no commit in Location")
+		})
+	}
 }
 
 func TestSourceCalls_RefuseAPathPartThatWouldAskForAnotherPath(t *testing.T) {

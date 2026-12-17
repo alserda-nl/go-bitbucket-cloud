@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"path"
+	"regexp"
 	"strings"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
@@ -51,13 +51,17 @@ func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string
 		return "", err
 	}
 
-	// The answer has no body: the new commit's address is in Location.
+	// The answer has no body: the new commit's address, ending in /commit/ and its hash, is in Location.
 	location, err := url.Parse(got.header.Get("Location"))
-	if err != nil || location.Path == "" {
+	var found []string
+	if err == nil {
+		found = regexp.MustCompile(`/commit/([0-9a-f]{40})$`).FindStringSubmatch(location.Path)
+	}
+	if found == nil {
 		return "", fmt.Errorf("bitbucket: POST %s: %s names no commit in Location", address.EscapedPath(), got.describe())
 	}
 
-	return path.Base(location.Path), nil
+	return found[1], nil
 }
 
 // GetFile reads a file, or a directory's listing as JSON, at a commit's hash or a branch's name, or
