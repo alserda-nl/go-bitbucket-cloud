@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -82,6 +83,8 @@ type Server struct {
 	workspaceVariables map[models.UUID]*variables
 	// newVariablesHiddenLists is how many lists of its parent a new variable stays out of.
 	newVariablesHiddenLists int
+	// commitTime is how long a commit through the API takes; SlowCommits sets it.
+	commitTime time.Duration
 	// hooks holds the workspaces' webhooks by the workspace's UUID, oldest first.
 	hooks map[models.UUID][]models.WebhookSubscription
 	// runners holds the workspaces' runners by the workspace's UUID, oldest first.

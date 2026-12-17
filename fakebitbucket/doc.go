@@ -47,6 +47,8 @@
 //     message that ends in a newline is stored as sent; Bitbucket's added newline is known only for one
 //     without.
 //   - A file read of a directory answers 501, where Bitbucket answers the directory's listing.
+//   - A commit takes no time unless SlowCommits sets one, so commits to one branch at once all succeed,
+//     where Bitbucket answers a commit made while another to its branch is in progress with a 500.
 //   - The commits list's next link pages by number; Atlassian's reference pages that list by iterator.
 //   - A commit has one parent: the fake makes no merge, so it has no branch whose own commits the main
 //     branch holds through one.

@@ -108,6 +108,8 @@ type storedRepository struct {
 	commits map[string]*storedCommit
 	// branches holds the hash of each branch's head commit by the branch's name.
 	branches map[string]string
+	// committing holds the branches a commit through the API is in progress on, for SlowCommits.
+	committing map[string]bool
 	// branchingModel is its own branching model, which it follows once it stops following its project's.
 	branchingModel *models.BranchingModelSettings
 	// restrictions are its branch restrictions, oldest first.
@@ -182,6 +184,7 @@ func (s *Server) storeRepository(repository models.Repository) {
 		deploymentVariables: map[string]*variables{},
 		commits:             map[string]*storedCommit{},
 		branches:            map[string]string{},
+		committing:          map[string]bool{},
 	}
 }
 
