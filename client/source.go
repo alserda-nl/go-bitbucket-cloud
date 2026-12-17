@@ -61,8 +61,9 @@ func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string
 }
 
 // GetFile reads a file, or a directory's listing as JSON, at a commit's hash or a branch's name, or
-// answers NotModified while it matches ifNoneMatch. A revision with a slash fails with ErrInvalidOption,
-// a missing file or revision with ErrNotFound. An API token needs read:repository:bitbucket.
+// answers NotModified while it matches ifNoneMatch, a tag the same kind of read gave. A revision with a
+// slash fails with ErrInvalidOption, a missing file or revision with ErrNotFound. An API token needs
+// read:repository:bitbucket.
 func (a *SourceArea) GetFile(ctx context.Context, workspace, repoSlug, revision, filePath, ifNoneMatch string) (*models.File, error) {
 	if strings.Contains(revision, "/") {
 		return nil, fmt.Errorf("%w: the revision %q holds a slash, and Bitbucket ends a revision at its first slash; "+
