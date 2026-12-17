@@ -210,6 +210,46 @@ func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {
 	}
 }
 
+func TestServer_TakesARestrictionThatDiffersFromTheOthersInItsKindOrMatch(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+	first := sendBody(t, fake, http.MethodPost, restrictions, `{"kind": "delete", "pattern": "main"}`)
+	require.Equal(t, http.StatusCreated, first.status)
+
+	// Each case adds to the ones before it.
+	cases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "another kind",
+			body: `{"kind": "force", "pattern": "main"}`,
+		},
+		{
+			name: "another pattern",
+			body: `{"kind": "delete", "pattern": "stable"}`,
+		},
+		{
+			name: "a branch type",
+			body: `{"kind": "delete", "branch_match_kind": "branching_model", "branch_type": "production"}`,
+		},
+		{
+			name: "another branch type",
+			body: `{"kind": "delete", "branch_match_kind": "branching_model", "branch_type": "development"}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, http.StatusCreated, sendBody(t, fake, http.MethodPost, restrictions, testCase.body).status)
+		})
+	}
+
+	// An update that keeps the restriction's own match collides with nothing.
+	updated := sendBody(t, fake, http.MethodPut, fmt.Sprintf("%s/%.0f", restrictions, first.body["id"]), `{"kind": "delete", "pattern": "main"}`)
+	assert.Equal(t, http.StatusOK, updated.status)
+}
+
 func TestServer_RefusesARestrictionAsBitbucketDoes(t *testing.T) {
 	cases := []struct {
 		name   string
