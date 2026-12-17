@@ -181,8 +181,7 @@ func (r *storedRepository) branchAnswer(name string) branchAnswer {
 	var sample models.Branch
 	decodeSample(branchSample, &sample)
 
-	api := fmt.Sprintf("%s/repositories/%s", apiAddress, r.repository.FullName)
-	web := fmt.Sprintf("%s/%s", webAddress, r.repository.FullName)
+	api, web := r.apiBase(), r.webBase()
 	escaped := url.PathEscape(name)
 
 	return branchAnswer{
@@ -320,14 +319,14 @@ func (r *storedRepository) commitAnswer(commit *storedCommit, inList bool) commi
 
 // commitLinks returns the links of the commit hash as Bitbucket writes them.
 func (r *storedRepository) commitLinks(hash string) models.CommitLinks {
-	api := fmt.Sprintf("%s/repositories/%s", apiAddress, r.repository.FullName)
+	api := r.apiBase()
 	commit := fmt.Sprintf("%s/commit/%s", api, hash)
 
 	return models.CommitLinks{
 		Approve:  models.Link{Href: commit + "/approve"},
 		Comments: models.Link{Href: commit + "/comments"},
 		Diff:     models.Link{Href: fmt.Sprintf("%s/diff/%s", api, hash)},
-		HTML:     models.Link{Href: fmt.Sprintf("%s/%s/commits/%s", webAddress, r.repository.FullName, hash)},
+		HTML:     models.Link{Href: fmt.Sprintf("%s/commits/%s", r.webBase(), hash)},
 		Patch:    models.Link{Href: fmt.Sprintf("%s/patch/%s", api, hash)},
 		Self:     models.Link{Href: commit},
 		Statuses: models.Link{Href: commit + "/statuses"},

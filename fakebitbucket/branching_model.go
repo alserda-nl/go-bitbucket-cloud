@@ -132,7 +132,7 @@ func (r *storedRepository) branchingModelInForce() models.BranchingModelSettings
 // branchingModelAnswer returns the model in force as Bitbucket answers it. The lock is held.
 func (r *storedRepository) branchingModelAnswer() models.BranchingModelSettings {
 	model := r.branchingModelInForce()
-	model.Links.Self.Href = fmt.Sprintf("%s/repositories/%s/branching-model/settings", apiAddress, r.repository.FullName)
+	model.Links.Self.Href = r.apiBase() + "/branching-model/settings"
 
 	return model
 }

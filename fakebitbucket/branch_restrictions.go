@@ -442,7 +442,7 @@ func (r *storedRepository) branchRestrictionAnswer(restriction models.BranchRest
 		Users:                   []userReference{},
 		Value:                   restriction.Value,
 	}
-	answer.Links.Self.Href = fmt.Sprintf("%s/repositories/%s/branch-restrictions/%d", apiAddress, r.repository.FullName, restriction.ID)
+	answer.Links.Self.Href = fmt.Sprintf("%s/branch-restrictions/%d", r.apiBase(), restriction.ID)
 	if answer.Groups == nil {
 		answer.Groups = []json.RawMessage{}
 	}

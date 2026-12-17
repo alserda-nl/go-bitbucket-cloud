@@ -114,6 +114,16 @@ type storedRepository struct {
 	restrictions []models.BranchRestriction
 }
 
+// apiBase returns the repository's address in the API.
+func (r *storedRepository) apiBase() string {
+	return fmt.Sprintf("%s/repositories/%s", apiAddress, r.repository.FullName)
+}
+
+// webBase returns the repository's page on bitbucket.org.
+func (r *storedRepository) webBase() string {
+	return fmt.Sprintf("%s/%s", webAddress, r.repository.FullName)
+}
+
 // deploymentVariablesOf returns an environment's variables, made on first use; the lock is held.
 func (r *storedRepository) deploymentVariablesOf(environmentUUID string) *variables {
 	key := strings.ToLower(environmentUUID)
