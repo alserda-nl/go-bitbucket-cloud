@@ -176,10 +176,18 @@ func (r *storedRepository) storeCommit(branch, head, message, author string, cha
 func authorOf(author string) models.CommitAuthor {
 	user := User()
 	if author == "" {
-		return models.CommitAuthor{Raw: fmt.Sprintf("%s <%s>", user.DisplayName, Email), Type: typeAuthor, User: &user}
+		return models.CommitAuthor{
+			Raw:  fmt.Sprintf("%s <%s>", user.DisplayName, Email),
+			Type: typeAuthor,
+			User: &user,
+		}
 	}
 	if strings.HasSuffix(author, "<"+Email+">") {
-		return models.CommitAuthor{Raw: author, Type: typeAuthor, User: &user}
+		return models.CommitAuthor{
+			Raw:  author,
+			Type: typeAuthor,
+			User: &user,
+		}
 	}
 
 	return models.CommitAuthor{Raw: author, Type: typeAuthor}

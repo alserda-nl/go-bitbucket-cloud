@@ -25,7 +25,11 @@ func defaultBranchingModel(own bool) models.BranchingModelSettings {
 		Type:        "branching_model_settings",
 	}
 	for _, kind := range branchTypeKinds {
-		model.BranchTypes = append(model.BranchTypes, models.BranchType{Enabled: true, Kind: kind, Prefix: kind + "/"})
+		model.BranchTypes = append(model.BranchTypes, models.BranchType{
+			Enabled: true,
+			Kind:    kind,
+			Prefix:  kind + "/",
+		})
 	}
 
 	if own {
