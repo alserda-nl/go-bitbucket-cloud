@@ -2,16 +2,16 @@
   "default_merge_strategy": "merge_commit",
   "links": {
     "commits": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/commits/develop"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/commits/develop"
     },
     "html": {
-      "href": "https://bitbucket.org/name-1/brw-life/branch/develop"
+      "href": "https://bitbucket.org/name-1/name-2/branch/develop"
     },
     "pullrequest_create": {
-      "href": "https://bitbucket.org/name-1/brw-life/pull-requests/new?source=develop&t=1"
+      "href": "https://bitbucket.org/name-1/name-2/pull-requests/new?source=develop&t=1"
     },
     "self": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/refs/branches/develop"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/refs/branches/develop"
     }
   },
   "merge_strategies": [
@@ -29,11 +29,11 @@
   ],
   "target": {
     "author": {
-      "raw": "name-2 <<redacted: string, 24 chars>>",
+      "raw": "name-3 <<redacted: string, 24 chars>>",
       "type": "author",
       "user": {
         "account_id": "557058:00000000-0000-4000-8000-000000000001",
-        "display_name": "name-2",
+        "display_name": "name-3",
         "links": {
           "avatar": {
             "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
@@ -45,52 +45,52 @@
             "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000002%7D"
           }
         },
-        "nickname": "name-2",
+        "nickname": "name-3",
         "type": "user",
         "uuid": "{00000000-0000-4000-8000-000000000002}"
       }
     },
     "date": "2026-10-15T21:43:45+00:00",
-    "hash": "e0ada0a5555a41022082ba46bdfd53fe5eecba9a",
+    "hash": "0000000000000000000000000000000000000001",
     "links": {
       "approve": {
-        "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/commit/e0ada0a5555a41022082ba46bdfd53fe5eecba9a/approve"
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/commit/0000000000000000000000000000000000000001/approve"
       },
       "comments": {
-        "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/commit/e0ada0a5555a41022082ba46bdfd53fe5eecba9a/comments"
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/commit/0000000000000000000000000000000000000001/comments"
       },
       "diff": {
-        "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/diff/e0ada0a5555a41022082ba46bdfd53fe5eecba9a"
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/diff/0000000000000000000000000000000000000001"
       },
       "html": {
-        "href": "https://bitbucket.org/name-1/brw-life/commits/e0ada0a5555a41022082ba46bdfd53fe5eecba9a"
+        "href": "https://bitbucket.org/name-1/name-2/commits/0000000000000000000000000000000000000001"
       },
       "patch": {
-        "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/patch/e0ada0a5555a41022082ba46bdfd53fe5eecba9a"
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/patch/0000000000000000000000000000000000000001"
       },
       "self": {
-        "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/commit/e0ada0a5555a41022082ba46bdfd53fe5eecba9a"
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/commit/0000000000000000000000000000000000000001"
       },
       "statuses": {
-        "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life/commit/e0ada0a5555a41022082ba46bdfd53fe5eecba9a/statuses"
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/commit/0000000000000000000000000000000000000001/statuses"
       }
     },
     "message": "first commit\n",
     "parents": [],
     "repository": {
-      "full_name": "name-1/brw-life",
+      "full_name": "name-1/name-2",
       "links": {
         "avatar": {
           "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000003%7D?ts=default"
         },
         "html": {
-          "href": "https://bitbucket.org/name-1/brw-life"
+          "href": "https://bitbucket.org/name-1/name-2"
         },
         "self": {
-          "href": "https://api.bitbucket.org/2.0/repositories/name-1/brw-life"
+          "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2"
         }
       },
-      "name": "brw-life",
+      "name": "name-2",
       "type": "repository",
       "uuid": "{00000000-0000-4000-8000-000000000003}"
     },

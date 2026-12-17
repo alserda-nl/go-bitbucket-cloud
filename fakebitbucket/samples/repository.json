@@ -3,7 +3,7 @@
   "description": "",
   "enforced_signed_commits": null,
   "fork_policy": "allow_forks",
-  "full_name": "name-1/rr-whole",
+  "full_name": "name-1/name-2",
   "is_private": true,
   "language": "",
   "links": {
@@ -11,54 +11,54 @@
       "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000001%7D?ts=default"
     },
     "branches": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/refs/branches"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/refs/branches"
     },
     "clone": [
       {
-        "href": "https://<redacted: string, 26 chars>/name-1/rr-whole.git",
+        "href": "https://<redacted: string, 26 chars>/name-1/name-2.git",
         "name": "https"
       },
       {
-        "href": "<redacted: string, 17 chars>:name-1/rr-whole.git",
+        "href": "<redacted: string, 17 chars>:name-1/name-2.git",
         "name": "ssh"
       }
     ],
     "commits": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/commits"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/commits"
     },
     "downloads": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/downloads"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/downloads"
     },
     "forks": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/forks"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/forks"
     },
     "hooks": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/hooks"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/hooks"
     },
     "html": {
-      "href": "https://bitbucket.org/name-1/rr-whole"
+      "href": "https://bitbucket.org/name-1/name-2"
     },
     "pullrequests": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/pullrequests"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/pullrequests"
     },
     "self": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2"
     },
     "source": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/src"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/src"
     },
     "tags": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/refs/tags"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/refs/tags"
     },
     "watchers": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rr-whole/watchers"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/watchers"
     }
   },
   "mainbranch": {
     "name": "master",
     "type": "branch"
   },
-  "name": "rr-whole",
+  "name": "name-2",
   "override_settings": {
     "branching_model": true,
     "default_merge_strategy": true
@@ -67,7 +67,7 @@
     "display_name": "name-1",
     "links": {
       "avatar": {
-        "href": "https://bitbucket.org/account/name-2/avatar/"
+        "href": "https://bitbucket.org/account/name-3/avatar/"
       },
       "html": {
         "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000002%7D/"
@@ -77,7 +77,7 @@
       }
     },
     "type": "team",
-    "username": "name-2",
+    "username": "name-3",
     "uuid": "{00000000-0000-4000-8000-000000000002}"
   },
   "parent": null,
@@ -100,7 +100,7 @@
   },
   "scm": "git",
   "size": 0,
-  "slug": "rr-whole",
+  "slug": "name-2",
   "type": "repository",
   "updated_on": "2026-10-14T07:44:56.502861+00:00",
   "uuid": "{00000000-0000-4000-8000-000000000001}",

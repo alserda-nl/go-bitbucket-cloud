@@ -29,7 +29,7 @@
   },
   "links": {
     "self": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rbm-life/branching-model/settings"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/branching-model/settings"
     }
   },
   "production": {
