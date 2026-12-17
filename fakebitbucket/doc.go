@@ -28,8 +28,8 @@
 //     project has, or an update at a key or slug the workspace does not have, where Bitbucket creates
 //     the project or repository; the answer's message names the case.
 //   - A body it cannot read answers 400 in the repository endpoints' error shape.
-//   - A create's answer has no Location header, and neither has the answer of an update that moves
-//     its object to a new key or slug.
+//   - A create's answer has no Location header, a commit's excepted, and neither has the answer of an
+//     update that moves its object to a new key or slug.
 //   - The variables of a repository it does not have answer the 404 Bitbucket answers right after a
 //     repository's create; the fake has no recorded answer for a repository that does not exist.
 //   - In the variables, runners and deployment environments lists, pagelen is the page size, where
@@ -43,4 +43,20 @@
 //     Bitbucket's order.
 //   - A variable's or an environment's UUID in a path matches in any case; Bitbucket's answers write
 //     UUIDs in lowercase.
+//   - A commit by an author that is not "Name <email>" answers 501, where Bitbucket answers 400. A
+//     message that ends in a newline is stored as sent; Bitbucket's added newline is known only for one
+//     without.
+//   - A file read of a directory answers 501, where Bitbucket answers the directory's listing.
+//   - The commits list's next link pages by number; Atlassian's reference pages that list by iterator.
+//   - A commit has one parent: the fake makes no merge, so it has no branch whose own commits the main
+//     branch holds through one.
+//   - A branch restriction excepts only the account the fake's credentials belong to; another account
+//     gets Bitbucket's 400 for an account it does not know.
+//   - A restriction's pattern matches with * as any run of characters, a slash included; the fake has
+//     no recorded answer that shows whether Bitbucket's * matches a slash.
+//   - A push restriction's refusal is the one recorded, which names the branch main, whatever branch the
+//     commit went to.
+//   - A repository that follows its project's branching model reads the default model, as the fake
+//     keeps no project model. A model's write stops the repository following it, a side effect
+//     Atlassian's reference calls deprecated.
 package fakebitbucket

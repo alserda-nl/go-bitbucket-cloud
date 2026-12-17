@@ -1,0 +1,17 @@
+{
+  "body": {
+    "data": {
+      "key": "INVALID_BRANCH_NAME"
+    },
+    "error": {
+      "code": "INVALID_BRANCH_NAME",
+      "data": {
+        "key": "INVALID_BRANCH_NAME"
+      },
+      "message": "Branch name can't contain '^'"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

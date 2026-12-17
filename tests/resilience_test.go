@@ -67,3 +67,36 @@ func TestResilience_EveryAttemptIsLogged(t *testing.T) {
 		"method=GET path=/2.0/workspaces/acme/projects/ABC attempt=2",
 	)
 }
+
+func TestResilience_AWriteIsNotSentAgainAfterAServerError(t *testing.T) {
+	// Bitbucket can have made the commit, branch or restriction before it answered the 5xx.
+	for _, write := range objectWrites() {
+		t.Run(write.name, func(t *testing.T) {
+			given, when, then := newResilienceStage(t)
+
+			given.a_repository_with_a_commit("website").
+				and().bitbucket_answers_with_status_n_times(http.StatusServiceUnavailable, 1)
+
+			when.the_write_is_sent(write)
+
+			then.bitbucket_answer_is_returned(http.StatusServiceUnavailable).
+				and().the_write_was_sent_n_times(write, 1)
+		})
+	}
+}
+
+func TestResilience_AWriteIsSentAgainAfterARateLimit(t *testing.T) {
+	for _, write := range objectWrites() {
+		t.Run(write.name, func(t *testing.T) {
+			given, when, then := newResilienceStage(t)
+
+			given.a_repository_with_a_commit("website").
+				and().bitbucket_answers_with_status_n_times(http.StatusTooManyRequests, 1)
+
+			when.the_write_is_sent(write)
+
+			then.the_write_succeeded().
+				and().the_write_was_sent_n_times(write, 2)
+		})
+	}
+}

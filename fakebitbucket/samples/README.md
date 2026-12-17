@@ -1,15 +1,32 @@
 # Sample answers
 
-Each file here is an answer Bitbucket Cloud gave in the maintainers' test workspace, with every UUID and every name of an account or a workspace replaced by a placeholder, unless the table marks it as hand-written. A variable's value and a webhook's address hold the placeholder the recording already gave them, such as `<redacted: string, 3 chars>`. The fake's builders start from them, so a test starts from what Bitbucket sends. The maintainers make these files, and this one, from the answers they record in that workspace: a sample changes through a new recording, not by hand.
+Each file here is an answer Bitbucket Cloud gave in the maintainers' test workspace, with every UUID, every name of an account, a workspace or a repository, and every commit hash replaced by a placeholder, unless the table marks it as hand-written. A variable's value and a webhook's address hold the placeholder the recording already gave them, such as `<redacted: string, 3 chars>`. The fake's builders start from them, so a test starts from what Bitbucket sends. The maintainers make these files, and this one, from the answers they record in that workspace: a sample changes through a new recording, not by hand.
 
 | Sample | Endpoint | Replaced, or the source of a hand-written one |
 |---|---|---|
+| `branch-restriction.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | 2 UUIDs, 5 names, 1 error ID, 1 avatar, 1 restriction number |
+| `branch.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | 3 UUIDs, 5 names, 1 commit hash, 1 error ID, 1 avatar |
+| `branching-model-settings.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | 2 names |
+| `commits.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/commits/{revision}` | 3 UUIDs, 5 names, 2 commit hashes, 1 error ID, 1 avatar |
 | `deployment-variable-created.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 4 UUIDs |
 | `deployment-variable.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | 1 UUID |
 | `environment.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 1 UUID |
+| `errors/branch-create-failed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/branch-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
+| `errors/branch-name-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
+| `errors/branch-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
+| `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 restriction number |
+| `errors/branch-restriction-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | nothing |
+| `errors/branch-restriction-premium.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-source-branch-empty.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-source-branch-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-source-branches-on-another-kind.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-unknown-kind.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-user-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 UUID |
 | `errors/commit-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/deployment-variable-read-refused.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | nothing |
+| `errors/development-branch-next-to-main-branch.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
+| `errors/development-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/environment-change-not-supported.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}/changes` | nothing |
 | `errors/environment-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |
 | `errors/environment-limit.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |
@@ -18,18 +35,23 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/environment-uuid-not-valid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
 | `errors/file-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/invalid-pagelen.json` | `GET /2.0/workspaces/{workspace}/projects` | nothing |
+| `errors/main-branch-delete-refused.json` | `DELETE /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
+| `errors/no-such-file.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/parent-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/pipelines-config-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 2 UUIDs |
+| `errors/production-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/project-exists.json` | `POST /2.0/workspaces/{workspace}/projects` | nothing |
 | `errors/project-not-empty.json` | `DELETE /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/project-not-found.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/project-private-with-public-repositories.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
+| `errors/push-refused.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/repository-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-name-taken.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-forks-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-variables-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables` | nothing |
+| `errors/revision-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/runner-not-found.json` | `DELETE /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID |
 | `errors/schedule-server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | 1 error ID |
 | `errors/scope-refused.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
@@ -41,11 +63,11 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/variable-secured-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
-| `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 1 name |
+| `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 2 names |
 | `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 description, 1 project name |
 | `repository-variable.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables/{variable_uuid}` | 1 UUID |
-| `repository.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | 3 UUIDs, 2 names, 1 project name |
-| `runner.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID, 1 OAuth client ID |
+| `repository.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | 3 UUIDs, 3 names, 1 project name |
+| `runner.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID, 1 name, 1 OAuth client ID |
 | `webhook.json` | `GET /2.0/workspaces/{workspace}/hooks/{uid}` | 2 UUIDs, 1 name, 1 description |
 | `workspace-variable.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 1 UUID |
 | `workspace.json` | `GET /2.0/workspaces/{workspace}` | 1 UUID, 1 name |

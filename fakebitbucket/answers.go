@@ -42,6 +42,27 @@ func writeSample(w http.ResponseWriter, sample []byte) {
 	_, _ = w.Write(answer.Body)
 }
 
+// writeSampleWithMessage answers with one of the answers in samples/errors, its error's message replaced
+// by message, as Bitbucket names in it what it refuses.
+func writeSampleWithMessage(w http.ResponseWriter, sample []byte, message string) {
+	writeChangedSample(w, sample, func(body map[string]any) { body["error"].(map[string]any)["message"] = message })
+}
+
+// writeChangedSample answers with one of the answers in samples/errors, its body changed by change.
+func writeChangedSample(w http.ResponseWriter, sample []byte, change func(body map[string]any)) {
+	var answer struct {
+		Status      int            `json:"status"`
+		ContentType string         `json:"content_type"`
+		Body        map[string]any `json:"body"`
+	}
+	decodeSample(sample, &answer)
+	change(answer.Body)
+
+	w.Header().Set("Content-Type", answer.ContentType)
+	w.WriteHeader(answer.Status)
+	_ = json.NewEncoder(w).Encode(answer.Body)
+}
+
 // writeJSON answers with status and value as a JSON body.
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -57,6 +78,8 @@ type errorAnswer struct {
 	Error struct {
 		// Message describes the error.
 		Message string `json:"message"`
+		// Fields maps each field a 400 refuses to why.
+		Fields map[string]string `json:"fields,omitempty"`
 	} `json:"error"`
 }
 
@@ -66,6 +89,23 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	answer.Error.Message = message
 
 	writeJSON(w, status, answer)
+}
+
+// fieldRefusal is Bitbucket's 400 for a field it refuses, with message under field.
+type fieldRefusal struct {
+	// field is the refused field, such as development.name.
+	field string
+	// message is Bitbucket's message for it.
+	message string
+}
+
+// write answers the refusal.
+func (f *fieldRefusal) write(w http.ResponseWriter) {
+	answer := errorAnswer{Type: "error"}
+	answer.Error.Message = "Bad request"
+	answer.Error.Fields = map[string]string{f.field: f.message}
+
+	writeJSON(w, http.StatusBadRequest, answer)
 }
 
 // decodeBody reads a request's JSON body as a T. A body it cannot read gets the fake's own 400, whose

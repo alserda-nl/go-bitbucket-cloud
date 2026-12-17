@@ -27,6 +27,8 @@ type answer struct {
 	body map[string]any
 	// raw is the answer as it came.
 	raw []byte
+	// header is the answer's header.
+	header http.Header
 }
 
 // send sends a request to the fake as the API token's holder, or with the given Authorization.
@@ -47,8 +49,17 @@ func send(t *testing.T, fake *fakebitbucket.Server, method, path string, authori
 func sendBody(t *testing.T, fake *fakebitbucket.Server, method, path, body string) answer {
 	t.Helper()
 
+	return sendWithHeader(t, fake, method, path, body, nil)
+}
+
+// sendWithHeader sends a request with body, unless it is empty, and header to the fake as the API
+// token's holder.
+func sendWithHeader(t *testing.T, fake *fakebitbucket.Server, method, path, body string, header http.Header) answer {
+	t.Helper()
+
 	request, err := http.NewRequestWithContext(t.Context(), method, fmt.Sprintf("%s%s", fake.URL, path), strings.NewReader(body))
 	require.NoError(t, err)
+	maps.Copy(request.Header, header)
 	request.SetBasicAuth(fakebitbucket.Email, fakebitbucket.APIToken)
 
 	return do(t, request)
@@ -89,6 +100,7 @@ func do(t *testing.T, request *http.Request) answer {
 		status: response.StatusCode,
 		body:   body,
 		raw:    raw,
+		header: response.Header,
 	}
 }
 

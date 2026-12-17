@@ -27,14 +27,24 @@ const (
 // reference groups them: c.Projects.Get, c.Workspaces.ListProjects. A Client is safe for
 // concurrent use.
 type Client struct {
+	// BranchRestrictions holds the calls of the Branch restrictions group.
+	BranchRestrictions *BranchRestrictionsArea
+	// BranchingModel holds the calls of the Branching model group.
+	BranchingModel *BranchingModelArea
+	// Commits holds the calls of the Commits group.
+	Commits *CommitsArea
 	// Deployments holds the calls of the Deployments group.
 	Deployments *DeploymentsArea
 	// Pipelines holds the calls of the Pipelines group.
 	Pipelines *PipelinesArea
 	// Projects holds the calls of the Projects group.
 	Projects *ProjectsArea
+	// Refs holds the calls of the Refs group: a repository's branches.
+	Refs *RefsArea
 	// Repositories holds the calls of the Repositories group.
 	Repositories *RepositoriesArea
+	// Source holds the calls of the Source group: commits of files and file reads.
+	Source *SourceArea
 	// Webhooks holds the calls of the Webhooks group.
 	Webhooks *WebhooksArea
 	// Workspaces holds the calls of the Workspaces group.
@@ -155,10 +165,15 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 		httpClient: &httpClient,
 		endpoint:   endpoint,
 	}
+	client.BranchRestrictions = &BranchRestrictionsArea{client: client}
+	client.BranchingModel = &BranchingModelArea{client: client}
+	client.Commits = &CommitsArea{client: client}
 	client.Deployments = &DeploymentsArea{client: client}
 	client.Pipelines = &PipelinesArea{client: client}
 	client.Projects = &ProjectsArea{client: client}
+	client.Refs = &RefsArea{client: client}
 	client.Repositories = &RepositoriesArea{client: client}
+	client.Source = &SourceArea{client: client}
 	client.Webhooks = &WebhooksArea{client: client}
 	client.Workspaces = &WorkspacesArea{client: client}
 

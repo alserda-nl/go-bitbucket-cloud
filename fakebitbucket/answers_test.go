@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 // TestAnswers sends a request to every API route the fake serves and, when FAKEBITBUCKET_ANSWERS
@@ -35,6 +37,19 @@ func TestAnswers(t *testing.T) {
 	deploymentVariable := fake.SeedDeploymentVariable(repository, environment.UUID, fakebitbucket.NewVariable())
 	fake.SeedWorkspaceHook(workspace, fakebitbucket.NewWebhook())
 	fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+	source := seededRepository(fake, workspace, project, "source")
+	fake.SeedCommit(source, models.CommitFiles{Files: map[string]string{"README.md": "# Source\n"}})
+	fake.SeedCommit(source, models.CommitFiles{Branch: "develop", Files: map[string]string{"CHANGELOG.md": "# Changes\n"}})
+	fake.SeedCommit(source, models.CommitFiles{Branch: "protected", Files: map[string]string{"CHANGELOG.md": "# Kept\n"}})
+	fake.SeedBranchRestriction(source, fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithPattern("frozen")))
+	fake.SeedBranchRestriction(source, fakebitbucket.NewBranchRestriction(
+		fakebitbucket.BranchRestriction.WithKind("delete"),
+		fakebitbucket.BranchRestriction.WithPattern("protected"),
+	))
+	restriction := fake.SeedBranchRestriction(source, fakebitbucket.NewBranchRestriction(
+		fakebitbucket.BranchRestriction.WithKind("restrict_merges"),
+		fakebitbucket.BranchRestriction.WithPattern("release/*"),
+	))
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (
@@ -46,10 +61,14 @@ func TestAnswers(t *testing.T) {
 	)
 	environmentPath := fmt.Sprintf("/2.0/repositories/acme/website/environments/%s", url.PathEscape(environment.UUID))
 	deploymentVariables := fmt.Sprintf("/2.0/repositories/acme/website/deployments_config/environments/%s/variables", url.PathEscape(environment.UUID))
+	restrictionPath := fmt.Sprintf("/2.0/repositories/acme/source/branch-restrictions/%d", restriction.ID)
+	mainBranch := source.MainBranch.Name
+	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 	requests := []struct {
 		method string
 		path   string
 		body   string
+		header http.Header
 	}{
 		{method: http.MethodGet, path: "/2.0/workspaces/acme"},
 		{method: http.MethodGet, path: "/2.0/workspaces/%7B11111111-2222-4333-8444-555555555555%7D"},
@@ -225,6 +244,94 @@ func TestAnswers(t *testing.T) {
 			path:   environmentPath + "/changes",
 			body:   `{"change": {"environment_type": {"name": "Production"}}}`,
 		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/src",
+			body:   "message=Add+a+guide&%2Fdocs%2Fguide.md=%23+Guide",
+			header: form,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/src",
+			body:   "branch=frozen&%2FREADME.md=%23+Frozen",
+			header: form,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/src/" + mainBranch + "/README.md"},
+		{
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/source/src/" + mainBranch + "/README.md",
+			header: http.Header{"If-None-Match": {models.FileETag([]byte("# Source\n"))}},
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/src/" + mainBranch + "/nothing.txt"},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/commits/develop?exclude=" + mainBranch},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/commits/nothing-here"},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/refs/branches",
+			body:   `{"name": "feature", "target": {"hash": "HEAD"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/refs/branches",
+			body:   `{"name": "feature", "target": {"hash": "HEAD"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/refs/branches",
+			body:   `{"name": "release^1", "target": {"hash": "HEAD"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/refs/branches",
+			body:   `{"name": "` + strings.Repeat("b", 245) + `", "target": {"hash": "HEAD"}}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/refs/branches/develop"},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/refs/branches/nothing-here"},
+		{method: http.MethodDelete, path: "/2.0/repositories/acme/source/refs/branches/" + mainBranch},
+		{method: http.MethodDelete, path: "/2.0/repositories/acme/source/refs/branches/protected"},
+		{method: http.MethodDelete, path: "/2.0/repositories/acme/source/refs/branches/feature"},
+		{method: http.MethodDelete, path: "/2.0/repositories/acme/source/refs/branches/feature"},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/branching-model/settings"},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/source/branching-model/settings",
+			body:   `{"development": {"name": "develop", "use_mainbranch": false}}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/source/branching-model/settings",
+			body:   `{"production": {"enabled": true, "name": "nothing-here", "use_mainbranch": false}}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/branch-restrictions"},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   `{"kind": "delete", "pattern": "develop"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   `{"kind": "delete", "pattern": "develop"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   `{"kind": "push", "pattern": "develop", "users": [{"uuid": "{11111111-2222-4333-8444-555555555555}"}]}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   `{"kind": "enforce_merge_checks", "pattern": "main"}`,
+		},
+		{method: http.MethodGet, path: restrictionPath},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/source/branch-restrictions/0"},
+		{
+			method: http.MethodPut,
+			path:   restrictionPath,
+			body:   `{"kind": "restrict_merges", "pattern": "release/*", "users": []}`,
+		},
+		{method: http.MethodDelete, path: restrictionPath},
+		{method: http.MethodDelete, path: restrictionPath},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},
@@ -241,16 +348,23 @@ func TestAnswers(t *testing.T) {
 	answers := make([]map[string]any, 0, len(requests))
 	answered := map[string]bool{}
 	for _, request := range requests {
-		answer := sendBody(t, fake, request.method, request.path, request.body)
+		answer := sendWithHeader(t, fake, request.method, request.path, request.body, request.header)
 		requests := fake.Requests()
 		route := requests[len(requests)-1].Route
 		answered[route] = true
 
-		// The body goes as it came, so an array or a string is compared too, not lost as null.
+		// The body goes as it came, so an array or a string is compared too, not lost as null; one
+		// that is not JSON, such as a file's content, goes as a string.
 		body := json.RawMessage("null")
-		if len(answer.raw) > 0 {
+		switch {
+		case len(answer.raw) == 0:
+		case strings.HasPrefix(answer.header.Get("Content-Type"), "application/json"):
 			require.True(t, json.Valid(answer.raw), "TestAnswers: %s %s answered a body that is not JSON", request.method, request.path)
 			body = answer.raw
+		default:
+			encoded, err := json.Marshal(string(answer.raw))
+			require.NoError(t, err)
+			body = encoded
 		}
 
 		answers = append(answers, map[string]any{
