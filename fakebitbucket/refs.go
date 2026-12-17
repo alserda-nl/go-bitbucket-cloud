@@ -384,7 +384,7 @@ func (r *storedRepository) commitAnswer(commit *storedCommit, inList bool) commi
 
 	if inList {
 		rendered := models.RenderedText{
-			HTML:   fmt.Sprintf("<p>%s</p>", html.EscapeString(strings.TrimSpace(commit.commit.Message))),
+			HTML:   renderedMessage(commit.commit.Message),
 			Markup: "markdown",
 			Raw:    commit.commit.Message,
 			Type:   "rendered",
@@ -410,4 +410,15 @@ func (r *storedRepository) commitLinks(hash string) models.CommitLinks {
 		Self:     models.Link{Href: commit},
 		Statuses: models.Link{Href: commit + "/statuses"},
 	}
+}
+
+// renderedMessage renders a commit's message as Bitbucket's HTML: one paragraph for each part between
+// blank lines.
+func renderedMessage(message string) string {
+	paragraphs := strings.Split(strings.TrimSpace(message), "\n\n")
+	for i, paragraph := range paragraphs {
+		paragraphs[i] = fmt.Sprintf("<p>%s</p>", html.EscapeString(paragraph))
+	}
+
+	return strings.Join(paragraphs, "\n")
 }

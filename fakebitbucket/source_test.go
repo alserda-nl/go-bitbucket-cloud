@@ -468,6 +468,18 @@ func TestServer_ListsTheCommitsNoExcludedRevisionReaches(t *testing.T) {
 	assert.Equal(t, tip, commits[0].(map[string]any)["hash"], "the newest commit comes first")
 }
 
+func TestServer_RendersEachParagraphOfACommitsMessage(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SeedCommit(repository, models.CommitFiles{Message: "first line\n\nsecond paragraph", Files: map[string]string{"a.txt": "a"}})
+
+	commits := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/commits/"+repository.MainBranch.Name).body["values"].([]any)
+
+	summary := commits[0].(map[string]any)["summary"].(map[string]any)
+	assert.Equal(t, "<p>first line</p>\n<p>second paragraph</p>", summary["html"])
+	assert.Equal(t, "first line\n\nsecond paragraph\n", summary["raw"], "the summary is the whole message")
+}
+
 func TestServer_CreatesABranchAtARefButNotAtACommitItLacks(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)

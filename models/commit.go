@@ -21,7 +21,7 @@ type Commit struct {
 	Rendered *CommitRendered `json:"rendered,omitempty"`
 	// Repository is the repository the commit is in, in the short form.
 	Repository *Repository `json:"repository,omitempty"`
-	// Summary is the message's first lines as text, markup and HTML; a branch's head commit has none.
+	// Summary is the message as text, markup and HTML; a branch's head commit has none.
 	Summary *RenderedText `json:"summary,omitempty"`
 	// Type is "commit".
 	Type string `json:"type"`
