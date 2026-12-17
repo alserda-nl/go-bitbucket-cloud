@@ -184,12 +184,6 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			body:   `{"kind": "delete", "branch_match_kind": "regex", "pattern": "main"}`,
 		},
 		{
-			name:   "an empty pipelines source branch",
-			method: http.MethodPost,
-			path:   "/2.0/repositories/acme/website/branch-restrictions",
-			body:   `{"kind": "push", "pattern": "main", "pipelines_source_branches": [""]}`,
-		},
-		{
 			name:   "users on a kind that takes none",
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/branch-restrictions",

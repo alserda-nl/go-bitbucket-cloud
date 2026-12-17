@@ -38,6 +38,17 @@ const (
 	branchRestrictionsLargestPage = 100
 )
 
+// restrictionKinds are the kinds of branch restriction, in the order Bitbucket's refusal of another names them.
+//
+//nolint:gochecknoglobals // a fixed table of Bitbucket's
+var restrictionKinds = []string{
+	"push", "delete", "force", "restrict_merges", "require_tasks_to_be_completed", "require_approvals_to_merge",
+	"require_review_group_approvals_to_merge", "require_default_reviewer_approvals_to_merge", "require_no_changes_requested",
+	"require_passing_builds_to_merge", "require_commits_behind", "reset_pullrequest_approvals_on_change",
+	"smart_reset_pullrequest_approvals", "reset_pullrequest_changes_requested_on_change", "require_all_dependencies_merged",
+	"enforce_merge_checks", "allow_auto_merge_when_builds_pass", "require_all_comments_resolved",
+}
+
 // premiumRestrictionKinds are the kinds a workspace on the Free plan, as the fake's are, cannot create.
 //
 //nolint:gochecknoglobals // a fixed table of Bitbucket's
@@ -88,6 +99,10 @@ func (s *Server) handleCreateBranchRestriction(w http.ResponseWriter, r *http.Re
 
 	if body.Kind == nil {
 		handleNoRecordedAnswer(w, r, "a branch restriction without a kind")
+		return
+	}
+	if !slices.Contains(restrictionKinds, *body.Kind) {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("kind (%s) must be one of: %s", *body.Kind, strings.Join(restrictionKinds, ", ")))
 		return
 	}
 
@@ -154,13 +169,17 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 		return false
 	}
 
-	if body.PipelinesSourceBranches != nil {
-		if slices.Contains(*body.PipelinesSourceBranches, "") {
-			handleNoRecordedAnswer(w, req, "an empty pipelines source branch")
+	if sent := body.PipelinesSourceBranches; sent != nil {
+		if refused := sourceBranchRefusal(*sent); refused != nil {
+			refused.write(w)
+			return false
+		}
+		if len(*sent) > 0 && restriction.Kind != restrictionKindPush {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("kind %s requires pipelines_source_branches to be empty, null, or omitted", restriction.Kind))
 			return false
 		}
 
-		restriction.PipelinesSourceBranches = withoutRepeats(*body.PipelinesSourceBranches)
+		restriction.PipelinesSourceBranches = withoutRepeats(*sent)
 	}
 
 	if len(body.Users) > 0 && restriction.Kind != restrictionKindPush && restriction.Kind != "restrict_merges" {
@@ -247,6 +266,44 @@ func applyRestrictionMatch(restriction *models.BranchRestriction, body branchRes
 	}
 
 	return ""
+}
+
+// sourceBranchRefusal is Bitbucket's refusal of the first pipelines source branch it does not take: an
+// empty one, or one that is not a branch name by git's rules.
+func sourceBranchRefusal(branches []string) *fieldRefusal {
+	for i, branch := range branches {
+		field := fmt.Sprintf("pipelines_source_branches.%d", i)
+		switch {
+		case branch == "":
+			return &fieldRefusal{
+				field:   field,
+				message: "String should have at least 1 character",
+			}
+		case !validBranchName(branch):
+			return &fieldRefusal{
+				field:   field,
+				message: fmt.Sprintf("Value error, '%s' is not a valid branch name", branch),
+			}
+		}
+	}
+
+	return nil
+}
+
+// validBranchName reports whether name is a branch name by git's rules, as Bitbucket checks a pipelines
+// source branch, which takes HEAD and no limit the fake knows of on its length.
+func validBranchName(name string) bool {
+	if strings.ContainsAny(name, " ~^:?*[\\") || strings.Contains(name, "..") || strings.HasPrefix(name, "-") {
+		return false
+	}
+
+	for part := range strings.SplitSeq(name, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+
+	return true
 }
 
 // withoutRepeats returns values with each value once, in the order they first appear.

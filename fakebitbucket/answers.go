@@ -57,6 +57,8 @@ type errorAnswer struct {
 	Error struct {
 		// Message describes the error.
 		Message string `json:"message"`
+		// Fields maps each field a 400 refuses to why.
+		Fields map[string]string `json:"fields,omitempty"`
 	} `json:"error"`
 }
 
@@ -66,6 +68,23 @@ func writeError(w http.ResponseWriter, status int, message string) {
 	answer.Error.Message = message
 
 	writeJSON(w, status, answer)
+}
+
+// fieldRefusal is Bitbucket's 400 for a field it refuses, with message under field.
+type fieldRefusal struct {
+	// field is the refused field, such as development.name.
+	field string
+	// message is Bitbucket's message for it.
+	message string
+}
+
+// write answers the refusal.
+func (f *fieldRefusal) write(w http.ResponseWriter) {
+	answer := errorAnswer{Type: "error"}
+	answer.Error.Message = "Bad request"
+	answer.Error.Fields = map[string]string{f.field: f.message}
+
+	writeJSON(w, http.StatusBadRequest, answer)
 }
 
 // decodeBody reads a request's JSON body as a T. A body it cannot read gets the fake's own 400, whose

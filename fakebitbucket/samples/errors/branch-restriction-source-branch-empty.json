@@ -1,0 +1,13 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "pipelines_source_branches.0": "String should have at least 1 character"
+      },
+      "message": "Bad request"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

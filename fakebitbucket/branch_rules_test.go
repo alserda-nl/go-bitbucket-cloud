@@ -1,6 +1,7 @@
 package fakebitbucket_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -202,6 +203,121 @@ func TestServer_NamesTheRestrictionADuplicateCollidesWith(t *testing.T) {
 
 			assert.Equal(t, http.StatusConflict, second.status)
 			assert.Equal(t, expected, second.body)
+		})
+	}
+}
+
+func TestServer_RefusesARestrictionAsBitbucketDoes(t *testing.T) {
+	cases := []struct {
+		name   string
+		body   string
+		sample string
+	}{
+		{
+			name:   "a pipelines source branch that is not a branch name",
+			body:   `{"kind": "push", "pattern": "main", "pipelines_source_branches": ["main", "release/*"]}`,
+			sample: "errors/branch-restriction-source-branch-invalid.json",
+		},
+		{
+			name:   "an empty pipelines source branch",
+			body:   `{"kind": "push", "pattern": "p-empty", "pipelines_source_branches": [""]}`,
+			sample: "errors/branch-restriction-source-branch-empty.json",
+		},
+		{
+			name:   "pipelines source branches on a kind other than push",
+			body:   `{"kind": "delete", "pattern": "p-delete", "pipelines_source_branches": ["main"]}`,
+			sample: "errors/branch-restriction-source-branches-on-another-kind.json",
+		},
+		{
+			name:   "a kind Bitbucket does not have",
+			body:   `{"kind": "require_signed_commits", "pattern": "p-unknown"}`,
+			sample: "errors/branch-restriction-unknown-kind.json",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			seededSource(t, fake)
+
+			refused := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, refused.status)
+			assert.Equal(t, recordedBody(t, testCase.sample), refused.body)
+		})
+	}
+}
+
+func TestServer_TakesEveryPipelinesSourceBranchGitTakes(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+	branches := []any{"HEAD", "release/1.0", "does-not-exist"}
+
+	created := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions",
+		`{"kind": "push", "pattern": "main", "pipelines_source_branches": ["HEAD", "release/1.0", "does-not-exist"]}`)
+
+	require.Equal(t, http.StatusCreated, created.status)
+	assert.Equal(t, branches, created.body["pipelines_source_branches"])
+}
+
+func TestServer_NamesTheFirstPipelinesSourceBranchItRefuses(t *testing.T) {
+	cases := []struct {
+		name   string
+		branch string
+	}{
+		{
+			name:   "a space",
+			branch: "with space",
+		},
+		{
+			name:   "two dots",
+			branch: "release..1",
+		},
+		{
+			name:   "a leading dash",
+			branch: "-release",
+		},
+		{
+			name:   "a trailing slash",
+			branch: "release/",
+		},
+		{
+			name:   "two slashes",
+			branch: "release//1",
+		},
+		{
+			name:   "a part starting with a dot",
+			branch: "release/.1",
+		},
+		{
+			name:   "a part ending in .lock",
+			branch: "release.lock",
+		},
+		{
+			name:   "a backslash",
+			branch: `release\1`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			seededSource(t, fake)
+			body, err := json.Marshal(map[string]any{
+				"kind":                      "push",
+				"pattern":                   "main",
+				"pipelines_source_branches": []string{"main", testCase.branch},
+			})
+			require.NoError(t, err)
+
+			refused := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/branch-restrictions", string(body))
+
+			// The recorded answer, with this branch.
+			expected := recordedBody(t, "errors/branch-restriction-source-branch-invalid.json")
+			withBranchName(expected, "pipelines_source_branches.1", "'release/*'", "'"+testCase.branch+"'")
+
+			assert.Equal(t, http.StatusBadRequest, refused.status)
+			assert.Equal(t, expected, refused.body)
 		})
 	}
 }

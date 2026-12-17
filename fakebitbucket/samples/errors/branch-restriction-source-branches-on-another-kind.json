@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "kind delete requires pipelines_source_branches to be empty, null, or omitted"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

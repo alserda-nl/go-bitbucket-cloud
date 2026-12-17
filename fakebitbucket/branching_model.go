@@ -63,29 +63,10 @@ type branchingModelUpdate struct {
 type branchUpdate struct {
 	// Enabled turns the production branch on or off; nil keeps it.
 	Enabled *bool `json:"enabled"`
-	// Name is the branch's name as sent: nil when left out, null to clear it.
-	Name json.RawMessage `json:"name"`
+	// Name is the branch's name, which a null clears.
+	Name sentString `json:"name"`
 	// UseMainBranch makes the branch the repository's main branch; nil keeps it.
 	UseMainBranch *bool `json:"use_mainbranch"`
-}
-
-// fieldRefusal is Bitbucket's 400 for a field it refuses, with message under field.
-type fieldRefusal struct {
-	// field is the refused field, such as development.name.
-	field string
-	// message is Bitbucket's message for it.
-	message string
-}
-
-// write answers the refusal.
-func (f *fieldRefusal) write(w http.ResponseWriter) {
-	writeJSON(w, http.StatusBadRequest, map[string]any{
-		"type": "error",
-		"error": map[string]any{
-			"message": "Bad request",
-			"fields":  map[string]string{f.field: f.message},
-		},
-	})
 }
 
 // handleBranchingModel reads or changes the repository's branching model: a read answers its
@@ -201,11 +182,11 @@ const developmentBranch = "development"
 // applyBranch changes the model's development or production branch, as which names, the way sent asks:
 // a name left out keeps the stored one, and an enabled branch must exist. The lock is held.
 func (r *storedRepository) applyBranch(branch *models.BranchingModelBranch, which string, sent *branchUpdate, enabled bool) (*fieldRefusal, string) {
-	if sent.UseMainBranch == nil && sent.Name != nil {
+	if sent.UseMainBranch == nil && sent.Name.sent {
 		return nil, "a branch name without use_mainbranch"
 	}
 
-	name := sentName(sent.Name, branch.Name)
+	name := sent.Name.or(branch.Name)
 	switch useMainBranch := valueOr(sent.UseMainBranch, branch.UseMainBranch); {
 	case useMainBranch && name != nil && which == developmentBranch:
 		return &fieldRefusal{
@@ -232,19 +213,28 @@ func (r *storedRepository) applyBranch(branch *models.BranchingModelBranch, whic
 	return nil, ""
 }
 
-// sentName returns a branch's name after an update that sent name: the stored one when it left the name
-// out, none when it sent null.
-func sentName(sent json.RawMessage, stored *string) *string {
-	if sent == nil {
+// sentString is a string field of a body that tells one left out from one sent as null.
+type sentString struct {
+	// sent is whether the body names the field.
+	sent bool
+	// value is what it sent, nil for null.
+	value *string
+}
+
+// UnmarshalJSON reads the field, which the body names.
+func (s *sentString) UnmarshalJSON(data []byte) error {
+	s.sent = true
+
+	return json.Unmarshal(data, &s.value)
+}
+
+// or returns what was sent, or stored when the body left the field out.
+func (s sentString) or(stored *string) *string {
+	if !s.sent {
 		return stored
 	}
 
-	var name *string
-	if json.Unmarshal(sent, &name) != nil {
-		return stored
-	}
-
-	return name
+	return s.value
 }
 
 // refusedPrefixes names a case of an enabled branch type's prefix that Bitbucket refuses and the fake

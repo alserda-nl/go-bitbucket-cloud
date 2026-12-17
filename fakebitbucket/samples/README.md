@@ -16,6 +16,10 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | nothing |
 | `errors/branch-restriction-premium.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-source-branch-empty.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-source-branch-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-source-branches-on-another-kind.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-unknown-kind.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-user-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 UUID |
 | `errors/commit-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/deployment-variable-read-refused.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | nothing |
