@@ -54,6 +54,8 @@
 //     gets Bitbucket's 400 for an account it does not know.
 //   - A restriction's pattern matches with * as any run of characters, a slash included; the fake has
 //     no recorded answer that shows whether Bitbucket's * matches a slash.
+//   - A push restriction's refusal is the one recorded, which names the branch main, whatever branch the
+//     commit went to.
 //   - A repository that follows its project's branching model reads the default model, as the fake
 //     keeps no project model. A model's write stops the repository following it, a side effect
 //     Atlassian's reference calls deprecated.
