@@ -11,7 +11,9 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `deployment-variable-created.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 4 UUIDs |
 | `deployment-variable.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | 1 UUID |
 | `environment.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 1 UUID |
+| `errors/branch-create-failed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/branch-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
+| `errors/branch-name-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/branch-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
 | `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | nothing |
