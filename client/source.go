@@ -35,6 +35,7 @@ func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string
 			form.Set(name, value)
 		}
 	}
+
 	// A path goes with a leading slash, so a file named like a field, such as message, stays a file.
 	for filePath, content := range commit.Files {
 		form.Set("/"+strings.TrimPrefix(filePath, "/"), content)
