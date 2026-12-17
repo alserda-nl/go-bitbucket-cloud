@@ -135,6 +135,8 @@ func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (
 	head, found := r.branches[branch]
 	switch {
 	case found:
+	case len(branchNameRefusals(branch)) > 0:
+		return "", "a commit to a new branch whose name breaks git's rules or Bitbucket's limits"
 	case len(r.branches) == 0 && branch != mainBranch:
 		return "", "a first commit on a branch other than the main branch"
 	default:

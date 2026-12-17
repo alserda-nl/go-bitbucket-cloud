@@ -109,6 +109,13 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			header: formHeader(),
 		},
 		{
+			name:   "a commit to a new branch whose name git refuses",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   "branch=with+space&README.md=x",
+			header: formHeader(),
+		},
+		{
 			name:   "a read of a directory",
 			method: http.MethodGet,
 			path:   "/2.0/repositories/acme/website/src/" + mainBranch + "/docs",
@@ -565,6 +572,31 @@ func TestServer_RefusesABranchNameAsBitbucketDoes(t *testing.T) {
 		{
 			name:           "an empty part, which has no recorded answer",
 			branch:         "release//1",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "a trailing dot, which has no recorded answer",
+			branch:         "release.",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "an at sign before a brace, which has no recorded answer",
+			branch:         "release@{1}",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "only an at sign, which has no recorded answer",
+			branch:         "@",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "a control character, which has no recorded answer",
+			branch:         "release\x7f1",
+			expectedStatus: http.StatusNotImplemented,
+		},
+		{
+			name:           "a tab, which has no recorded answer",
+			branch:         "release\t1",
 			expectedStatus: http.StatusNotImplemented,
 		},
 		{

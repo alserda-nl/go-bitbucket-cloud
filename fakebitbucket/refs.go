@@ -99,12 +99,12 @@ const (
 const (
 	// branchNameTooLong is a name past Bitbucket's limits, which it answers with 500.
 	branchNameTooLong = "too long"
-	// branchNameEmptyPart is a name with an empty part between slashes, which has no recorded answer.
-	branchNameEmptyPart = "an empty part"
+	// branchNameUnrecorded is a name git refuses where no recorded answer shows Bitbucket's refusal.
+	branchNameUnrecorded = "unrecorded"
 )
 
 // branchNameRefusals returns why Bitbucket refuses a branch's name: the message of each of git's rules
-// it breaks, branchNameTooLong and branchNameEmptyPart.
+// it breaks, branchNameTooLong and branchNameUnrecorded.
 func branchNameRefusals(name string) []string {
 	var refusals []string
 	for _, refused := range []string{" ", "~", ":", "?", `\`, "^", "*", "[", ".."} {
@@ -120,8 +120,9 @@ func branchNameRefusals(name string) []string {
 	}
 
 	parts := strings.Split(strings.TrimSuffix(name, "/"), "/")
-	if slices.Contains(parts, "") {
-		refusals = append(refusals, branchNameEmptyPart)
+	if slices.Contains(parts, "") || strings.HasSuffix(name, ".") || strings.Contains(name, "@{") || name == "@" ||
+		strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || r == '\x7f' }) {
+		refusals = append(refusals, branchNameUnrecorded)
 	}
 	if slices.ContainsFunc(parts, func(part string) bool { return strings.HasPrefix(part, ".") }) {
 		refusals = append(refusals, "Branch name segment can't start with '.'")
@@ -138,13 +139,13 @@ func branchNameRefusals(name string) []string {
 }
 
 // writeBranchNameRefusal answers Bitbucket's refusal of a branch's name, or a 501 where the fake has no
-// recorded answer: for an empty part, and for more than one refusal.
+// recorded answer: for branchNameUnrecorded, and for more than one refusal.
 func writeBranchNameRefusal(w http.ResponseWriter, r *http.Request, refusals []string) {
 	switch {
 	case len(refusals) > 1:
 		handleNoRecordedAnswer(w, r, "a branch name Bitbucket refuses for more than one reason")
-	case refusals[0] == branchNameEmptyPart:
-		handleNoRecordedAnswer(w, r, "a branch name with an empty part")
+	case refusals[0] == branchNameUnrecorded:
+		handleNoRecordedAnswer(w, r, "a branch name with an empty part, a trailing dot, @{, a control character or only @")
 	case refusals[0] == branchNameTooLong:
 		writeSample(w, branchCreateFailedSample)
 	default:
