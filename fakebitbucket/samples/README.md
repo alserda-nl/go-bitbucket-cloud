@@ -4,7 +4,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 
 | Sample | Endpoint | Replaced, or the source of a hand-written one |
 |---|---|---|
-| `branch-restriction.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | 2 UUIDs, 4 names, 1 error ID, 1 avatar |
+| `branch-restriction.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | 2 UUIDs, 4 names, 1 error ID, 1 avatar, 1 restriction number |
 | `branch.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `branching-model-settings.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | 1 name |
 | `commits.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/commits/{revision}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
@@ -15,7 +15,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/branch-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/branch-name-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/branch-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
-| `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 restriction number |
 | `errors/branch-restriction-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | nothing |
 | `errors/branch-restriction-premium.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-source-branch-empty.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |

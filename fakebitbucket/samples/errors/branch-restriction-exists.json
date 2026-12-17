@@ -1,7 +1,7 @@
 {
   "body": {
     "error": {
-      "message": "a branch restriction with that kind (delete) and pattern (main) already exists (id=84001215)"
+      "message": "a branch restriction with that kind (delete) and pattern (main) already exists (id=1)"
     },
     "type": "error"
   },

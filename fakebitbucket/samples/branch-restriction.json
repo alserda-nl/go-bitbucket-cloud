@@ -1,11 +1,11 @@
 {
   "branch_match_kind": "glob",
   "groups": [],
-  "id": 84001087,
+  "id": 1,
   "kind": "push",
   "links": {
     "self": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rbr-life/branch-restrictions/84001087"
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rbr-life/branch-restrictions/1"
     }
   },
   "pattern": "main",
