@@ -62,7 +62,7 @@ func (s *sourceStage) the_file_is_committed_to_the_branch(branch, path, content 
 	s.hash, s.err = s.client.Source.CommitFiles(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.CommitFiles{
 		Branch:  branch,
 		Files:   map[string]string{path: content},
-		Message: "Change " + path,
+		Message: fmt.Sprintf("Change %s", path),
 	})
 	return s
 }

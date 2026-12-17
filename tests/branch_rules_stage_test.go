@@ -130,6 +130,7 @@ func (s *branchRulesStage) the_restriction_is_read() *branchRulesStage {
 	if s.restriction == nil {
 		s.restriction = &models.BranchRestriction{ID: id}
 	}
+
 	return s
 }
 
