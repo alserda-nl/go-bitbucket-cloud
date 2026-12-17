@@ -129,7 +129,7 @@ func (s *Server) HideEnvironment(environment models.DeploymentEnvironment, lists
 		}
 	}
 
-	panic("fakebitbucket: HideEnvironment: the fake has no environment " + environment.UUID)
+	panic(fmt.Sprintf("fakebitbucket: HideEnvironment: the fake has no environment %s", environment.UUID))
 }
 
 // handleCreateEnvironment creates an environment in the repository the path names. A name whose slug

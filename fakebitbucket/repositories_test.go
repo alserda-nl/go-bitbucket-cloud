@@ -1,6 +1,7 @@
 package fakebitbucket_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -228,7 +229,7 @@ func TestServer_HideEnvironmentRefusesAnEnvironmentItDoesNotHave(t *testing.T) {
 	seededRepository(fake, workspace, project, "website")
 	environment := fakebitbucket.NewEnvironment()
 
-	assert.PanicsWithValue(t, "fakebitbucket: HideEnvironment: the fake has no environment "+environment.UUID, func() {
+	assert.PanicsWithValue(t, fmt.Sprintf("fakebitbucket: HideEnvironment: the fake has no environment %s", environment.UUID), func() {
 		fake.HideEnvironment(environment, 1)
 	})
 }
