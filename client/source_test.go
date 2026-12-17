@@ -38,6 +38,18 @@ func TestCommitFiles_SendsEachPathWithOneLeadingSlashAndOnlyTheFieldsItHas(t *te
 	assert.Equal(t, formMediaType, transport.requests[0].Header.Get("Content-Type"))
 }
 
+func TestCommitFiles_RefusesTwoFilesAtOnePath(t *testing.T) {
+	transport := &recordingTransport{}
+
+	_, err := newTestClient(t, transport).Source.CommitFiles(t.Context(), "acme", "website", models.CommitFiles{
+		Files: map[string]string{"README.md": "one", "/README.md": "two"},
+	})
+
+	assert.ErrorIs(t, err, ErrInvalidOption)
+	assert.ErrorContains(t, err, `two files name the path "README.md"`)
+	assert.Empty(t, transport.requests, "no call may be sent")
+}
+
 func TestCommitFiles_FailsWhenTheAnswerNamesNoCommit(t *testing.T) {
 	transport := &recordingTransport{responses: []*http.Response{stubResponse(http.StatusCreated, nil, "")}}
 

@@ -20,9 +20,9 @@ type SourceArea struct {
 	client *Client
 }
 
-// CommitFiles commits files to a branch and returns the new commit's hash. A push restriction on the
-// branch refuses it with 400 unless it excepts the credential's account. An API token needs
-// write:repository:bitbucket.
+// CommitFiles commits files to a branch and returns the new commit's hash; two files at one path fail
+// with ErrInvalidOption. A push restriction on the branch refuses it with 400 unless it excepts the
+// credential's account. An API token needs write:repository:bitbucket.
 func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string, commit models.CommitFiles) (string, error) {
 	address, err := a.client.apiURL(apiPath("repositories", workspace, repoSlug, "src"), nil)
 	if err != nil {
@@ -38,7 +38,12 @@ func (a *SourceArea) CommitFiles(ctx context.Context, workspace, repoSlug string
 
 	// A path goes with a leading slash, so a file named like a field, such as message, stays a file.
 	for filePath, content := range commit.Files {
-		form.Set("/"+strings.TrimPrefix(filePath, "/"), content)
+		field := "/" + strings.TrimPrefix(filePath, "/")
+		if form.Has(field) {
+			return "", fmt.Errorf("%w: two files name the path %q", ErrInvalidOption, field[1:])
+		}
+
+		form.Set(field, content)
 	}
 
 	got, err := a.client.exchange(ctx, http.MethodPost, address, []byte(form.Encode()), formMediaType, nil)
