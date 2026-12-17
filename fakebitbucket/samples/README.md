@@ -4,12 +4,22 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 
 | Sample | Endpoint | Replaced, or the source of a hand-written one |
 |---|---|---|
+| `branch-restriction.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | 2 UUIDs, 4 names, 1 error ID, 1 avatar |
+| `branch.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
+| `branching-model-settings.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | 1 name |
+| `commits.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/commits/{revision}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `deployment-variable-created.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 4 UUIDs |
 | `deployment-variable.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | 1 UUID |
 | `environment.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 1 UUID |
 | `errors/branch-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
+| `errors/branch-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
+| `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | nothing |
+| `errors/branch-restriction-premium.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-user-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 UUID |
 | `errors/commit-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/deployment-variable-read-refused.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | nothing |
+| `errors/development-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/environment-change-not-supported.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}/changes` | nothing |
 | `errors/environment-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |
 | `errors/environment-limit.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/environments` | nothing |
@@ -18,18 +28,23 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/environment-uuid-not-valid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
 | `errors/file-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/invalid-pagelen.json` | `GET /2.0/workspaces/{workspace}/projects` | nothing |
+| `errors/main-branch-delete-refused.json` | `DELETE /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
+| `errors/no-such-file.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/parent-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/pipelines-config-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 2 UUIDs |
+| `errors/production-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/project-exists.json` | `POST /2.0/workspaces/{workspace}/projects` | nothing |
 | `errors/project-not-empty.json` | `DELETE /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/project-not-found.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/project-private-with-public-repositories.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
+| `errors/push-refused.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/repository-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-name-taken.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-forks-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-variables-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables` | nothing |
+| `errors/revision-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/runner-not-found.json` | `DELETE /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID |
 | `errors/schedule-server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | 1 error ID |
 | `errors/scope-refused.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |

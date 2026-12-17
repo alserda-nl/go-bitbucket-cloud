@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "a branch restriction with that kind (delete) and pattern (main) already exists (id=84001215)"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 409
+}

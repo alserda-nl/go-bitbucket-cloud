@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "premium merge checks cannot be enabled without a premium plan"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

@@ -1,0 +1,42 @@
+{
+  "branch_types": [
+    {
+      "enabled": true,
+      "kind": "bugfix",
+      "prefix": "fix/"
+    },
+    {
+      "enabled": true,
+      "kind": "feature",
+      "prefix": "feat/"
+    },
+    {
+      "enabled": true,
+      "kind": "hotfix",
+      "prefix": "hot/"
+    },
+    {
+      "enabled": true,
+      "kind": "release",
+      "prefix": "rel/"
+    }
+  ],
+  "default_branch_deletion": "true",
+  "development": {
+    "is_valid": true,
+    "name": null,
+    "use_mainbranch": true
+  },
+  "links": {
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/rbm-life/branching-model/settings"
+    }
+  },
+  "production": {
+    "enabled": true,
+    "is_valid": true,
+    "name": null,
+    "use_mainbranch": true
+  },
+  "type": "branching_model_settings"
+}
