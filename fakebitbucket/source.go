@@ -7,6 +7,7 @@ import (
 	"maps"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -83,6 +84,8 @@ func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repos
 	switch {
 	case refusal == pushRefused:
 		writeSample(w, pushRefusedSample)
+	case refusal == directoryRefused:
+		writeSample(w, serverErrorSample)
 	case refusal != "":
 		handleNoRecordedAnswer(w, r, refusal)
 	default:
@@ -92,12 +95,16 @@ func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repos
 	}
 }
 
-// pushRefused is the refusal commitFiles gives when a push restriction refuses the commit.
-const pushRefused = "push refused"
+// The refusals commitFiles gives that Bitbucket answers: a push restriction's, and a 500 for a file
+// path that ends in a slash.
+const (
+	pushRefused      = "push refused"
+	directoryRefused = "a path that is a directory"
+)
 
 // commitFiles makes the commit form asks for and returns its hash, or the case it refuses: pushRefused,
-// when checkPush and a push restriction refuses it, or one the fake has no recorded answer for. The
-// lock is held.
+// when checkPush and a push restriction refuses it, directoryRefused, or one the fake has no recorded
+// answer for. The lock is held.
 func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (string, string) {
 	mainBranch := r.repository.MainBranch.Name
 	branch := form[formBranch]
@@ -105,15 +112,23 @@ func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (
 		branch = mainBranch
 	}
 
-	// Any field but Bitbucket's five names a file, with or without a leading slash.
+	// Any field but Bitbucket's five names a file; in order, so the same form is refused the same way.
 	files := map[string]string{}
-	for field, value := range form {
+	for _, field := range slices.Sorted(maps.Keys(form)) {
 		switch field {
 		case formBranch, formMessage, formAuthor:
 		case "parents", "files":
 			return "", fmt.Sprintf("a commit with the field %s", field)
 		default:
-			files[strings.TrimPrefix(field, "/")] = value
+			path, refusal := committedPath(field)
+			if refusal != "" {
+				return "", refusal
+			}
+			if _, taken := files[path]; taken {
+				return "", fmt.Sprintf("two files at the path %s", path)
+			}
+
+			files[path] = form[field]
 		}
 	}
 
@@ -131,6 +146,31 @@ func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (
 	}
 
 	return r.storeCommit(branch, head, form[formMessage], form[formAuthor], files), ""
+}
+
+// committedPath returns the path Bitbucket stores a form field's file at, or the case it refuses:
+// directoryRefused, or one the fake has no recorded answer for.
+func committedPath(field string) (string, string) {
+	if strings.HasSuffix(field, "/") {
+		return "", directoryRefused
+	}
+
+	var parts []string
+	for part := range strings.SplitSeq(field, "/") {
+		switch {
+		// Bitbucket leaves out a leading or repeated slash, and a climb out of the root.
+		case part == "" || part == ".." && len(parts) == 0:
+		case part == "." || part == "..":
+			return "", fmt.Sprintf("the path %s, with a . part or a .. part below the root", field)
+		default:
+			parts = append(parts, part)
+		}
+	}
+	if len(parts) == 0 {
+		return "", "a file without a path"
+	}
+
+	return strings.Join(parts, "/"), ""
 }
 
 // storeCommit stores a commit on branch after head, empty for none, with files changed, and moves

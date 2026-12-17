@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -77,6 +78,34 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/" + empty.Slug + "/src",
 			body:   "branch=develop&README.md=x",
+			header: formHeader(),
+		},
+		{
+			name:   "a commit of a path with a . part",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   url.Values{"/docs/./guide.md": {"x"}}.Encode(),
+			header: formHeader(),
+		},
+		{
+			name:   "a commit of a path that climbs out of a directory",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   url.Values{"/docs/../guide.md": {"x"}}.Encode(),
+			header: formHeader(),
+		},
+		{
+			name:   "a commit of a file without a path",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   url.Values{"/..": {"x"}}.Encode(),
+			header: formHeader(),
+		},
+		{
+			name:   "a commit of two files at one path",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/src",
+			body:   url.Values{"/docs//guide.md": {"x"}, "/docs/guide.md": {"y"}}.Encode(),
 			header: formHeader(),
 		},
 		{
@@ -235,6 +264,56 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 	unchanged := send(t, fake, http.MethodGet, restrictionPath).body
 	assert.Equal(t, "push", unchanged["kind"])
 	assert.Equal(t, "frozen", unchanged["pattern"])
+}
+
+func TestServer_StoresACommittedFileAtThePathBitbucketMakesOfIt(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+
+	cases := []struct {
+		name     string
+		field    string
+		expected string
+	}{
+		{
+			name:     "a leading slash left out",
+			field:    "/lead.txt",
+			expected: "lead.txt",
+		},
+		{
+			name:     "a repeated slash as one",
+			field:    "/x//y.txt",
+			expected: "x/y.txt",
+		},
+		{
+			name:     "a climb out of the root left out",
+			field:    "/../escape.txt",
+			expected: "escape.txt",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			form := url.Values{testCase.field: {testCase.name}}.Encode()
+
+			committed := sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", form, formHeader())
+			require.Equal(t, http.StatusCreated, committed.status)
+
+			read := send(t, fake, http.MethodGet, fmt.Sprintf("/2.0/repositories/acme/website/src/%s/%s", repository.MainBranch.Name, testCase.expected))
+			assert.Equal(t, http.StatusOK, read.status)
+			assert.Equal(t, testCase.name, string(read.raw))
+		})
+	}
+}
+
+func TestServer_AnswersACommitOfAPathEndingInASlashWith500(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+
+	actual := sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", url.Values{"/a/b/": {"dir"}}.Encode(), formHeader())
+
+	assert.Equal(t, http.StatusInternalServerError, actual.status)
+	assert.Equal(t, "Something went wrong", errorMessage(actual.body))
 }
 
 func TestServer_RefusesABodyItCannotReadInTheGitCalls(t *testing.T) {
