@@ -77,7 +77,9 @@ func (s *Server) handleCreateBranch(w http.ResponseWriter, r *http.Request, repo
 
 	hash, _, found := repository.resolve(target)
 	if !found {
-		writeSample(w, commitNotFoundSample)
+		writeChangedSample(w, commitNotFoundSample, func(refusal map[string]any) {
+			refusal["error"].(map[string]any)["fields"] = map[string]any{"target.hash": fmt.Sprintf("Commit not found: %s", body.Target.Hash)}
+		})
 		return
 	}
 
@@ -154,7 +156,7 @@ func writeBranchNameRefusal(w http.ResponseWriter, r *http.Request, refusals []s
 func (s *Server) handleGetBranch(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	name := r.PathValue("name")
 	if _, found := repository.branches[name]; !found {
-		writeSample(w, branchNotFoundSample)
+		writeSampleWithMessage(w, branchNotFoundSample, name)
 		return
 	}
 
@@ -167,7 +169,7 @@ func (s *Server) handleDeleteBranch(w http.ResponseWriter, r *http.Request, repo
 	name := r.PathValue("name")
 	switch _, found := repository.branches[name]; {
 	case !found:
-		writeSample(w, branchNotFoundSample)
+		writeSampleWithMessage(w, branchNotFoundSample, name)
 	case name == repository.repository.MainBranch.Name:
 		writeSample(w, mainBranchDeleteRefusedSample)
 	case repository.restricted(restrictionKindDelete, name):
@@ -181,9 +183,10 @@ func (s *Server) handleDeleteBranch(w http.ResponseWriter, r *http.Request, repo
 // handleListCommits answers the commits the revision the path names reaches and no exclude in the
 // query does, the newest first.
 func (s *Server) handleListCommits(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	hash, _, found := repository.resolve(r.PathValue("revision"))
+	revision := r.PathValue("revision")
+	hash, _, found := repository.resolve(revision)
 	if !found {
-		writeSample(w, revisionNotFoundSample)
+		writeRevisionNotFound(w, revision)
 		return
 	}
 

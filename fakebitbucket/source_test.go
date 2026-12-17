@@ -316,6 +316,83 @@ func TestServer_AnswersACommitOfAPathEndingInASlashWith500(t *testing.T) {
 	assert.Equal(t, "Something went wrong", errorMessage(actual.body))
 }
 
+func TestServer_NamesWhatItDoesNotFindInItsRefusal(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+
+	cases := []struct {
+		name          string
+		method        string
+		path          string
+		body          string
+		expectedError map[string]any
+	}{
+		{
+			name:   "a file read at a revision the repository lacks",
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/website/src/no-such/README.md",
+			expectedError: map[string]any{
+				"data":    map[string]any{"shas": []any{"no-such"}},
+				"message": "Commit not found",
+			},
+		},
+		{
+			name:   "a file read at a revision with a slash, cut at the slash",
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/website/src/feature/x/README.md",
+			expectedError: map[string]any{
+				"data":    map[string]any{"shas": []any{"feature"}},
+				"message": "Commit not found",
+			},
+		},
+		{
+			name:          "a file the revision lacks",
+			method:        http.MethodGet,
+			path:          "/2.0/repositories/acme/website/src/" + repository.MainBranch.Name + "/missing.txt",
+			expectedError: map[string]any{"message": "No such file or directory: missing.txt"},
+		},
+		{
+			name:   "the commits of a revision the repository lacks",
+			method: http.MethodGet,
+			path:   "/2.0/repositories/acme/website/commits/no-such",
+			expectedError: map[string]any{
+				"data":    map[string]any{"shas": []any{"no-such"}},
+				"message": "Commit not found",
+			},
+		},
+		{
+			name:          "a branch the repository lacks",
+			method:        http.MethodGet,
+			path:          "/2.0/repositories/acme/website/refs/branches/gone",
+			expectedError: map[string]any{"message": "gone"},
+		},
+		{
+			name:          "a delete of a branch the repository lacks",
+			method:        http.MethodDelete,
+			path:          "/2.0/repositories/acme/website/refs/branches/gone",
+			expectedError: map[string]any{"message": "gone"},
+		},
+		{
+			name:   "a branch at a target the repository lacks",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/refs/branches",
+			body:   `{"name": "new", "target": {"hash": "nowhere"}}`,
+			expectedError: map[string]any{
+				"fields":  map[string]any{"target.hash": "Commit not found: nowhere"},
+				"message": "Bad request",
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual := sendBody(t, fake, testCase.method, testCase.path, testCase.body)
+
+			assert.Equal(t, testCase.expectedError, actual.body["error"])
+		})
+	}
+}
+
 func TestServer_RefusesABodyItCannotReadInTheGitCalls(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)

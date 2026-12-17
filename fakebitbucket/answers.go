@@ -45,17 +45,18 @@ func writeSample(w http.ResponseWriter, sample []byte) {
 // writeSampleWithMessage answers with one of the answers in samples/errors, its error's message replaced
 // by message, as Bitbucket names in it what it refuses.
 func writeSampleWithMessage(w http.ResponseWriter, sample []byte, message string) {
+	writeChangedSample(w, sample, func(body map[string]any) { body["error"].(map[string]any)["message"] = message })
+}
+
+// writeChangedSample answers with one of the answers in samples/errors, its body changed by change.
+func writeChangedSample(w http.ResponseWriter, sample []byte, change func(body map[string]any)) {
 	var answer struct {
-		Status      int                        `json:"status"`
-		ContentType string                     `json:"content_type"`
-		Body        map[string]json.RawMessage `json:"body"`
+		Status      int            `json:"status"`
+		ContentType string         `json:"content_type"`
+		Body        map[string]any `json:"body"`
 	}
 	decodeSample(sample, &answer)
-
-	var refusal map[string]json.RawMessage
-	decodeSample(answer.Body["error"], &refusal)
-	refusal["message"], _ = json.Marshal(message)
-	answer.Body["error"], _ = json.Marshal(refusal)
+	change(answer.Body)
 
 	w.Header().Set("Content-Type", answer.ContentType)
 	w.WriteHeader(answer.Status)

@@ -253,7 +253,7 @@ func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request, repositor
 	revision, _, _ := strings.Cut(r.PathValue("commit"), "/")
 	hash, onBranch, found := repository.resolve(revision)
 	if !found {
-		writeSample(w, revisionNotFoundSample)
+		writeRevisionNotFound(w, revision)
 		return
 	}
 
@@ -265,7 +265,7 @@ func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request, repositor
 		handleNoRecordedAnswer(w, r, "a directory")
 		return
 	case !found:
-		writeSample(w, noSuchFileSample)
+		writeSampleWithMessage(w, noSuchFileSample, fmt.Sprintf("No such file or directory: %s", path))
 		return
 	}
 
@@ -283,6 +283,16 @@ func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request, repositor
 	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(http.StatusOK)
 	_, _ = io.WriteString(w, content)
+}
+
+// writeRevisionNotFound answers Bitbucket's 404 for a revision that names no branch or commit, which
+// names the revision.
+func writeRevisionNotFound(w http.ResponseWriter, revision string) {
+	writeChangedSample(w, revisionNotFoundSample, func(body map[string]any) {
+		shas := map[string]any{"shas": []string{revision}}
+		body["data"] = shas
+		body["error"].(map[string]any)["data"] = shas
+	})
 }
 
 // holdsDirectory reports whether files holds a file under the directory path.
