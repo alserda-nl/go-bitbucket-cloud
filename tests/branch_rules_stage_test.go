@@ -57,7 +57,10 @@ func (s *branchRulesStage) the_feature_prefix_and_the_development_branch_are_set
 				Prefix:  prefix,
 			},
 		},
-		Development: &models.BranchingModelBranchUpdate{Name: &branch},
+		Development: &models.BranchingModelBranchUpdate{
+			Name:          &branch,
+			UseMainBranch: new(false),
+		},
 	})
 	return s
 }
@@ -65,8 +68,9 @@ func (s *branchRulesStage) the_feature_prefix_and_the_development_branch_are_set
 func (s *branchRulesStage) the_production_branch_is_enabled_on(branch string) *branchRulesStage {
 	s.settings, s.err = s.client.BranchingModel.UpdateSettings(s.t.Context(), s.workspace.Slug, s.repository.Slug, models.BranchingModelSettingsUpdate{
 		Production: &models.BranchingModelBranchUpdate{
-			Enabled: new(true),
-			Name:    &branch,
+			Enabled:       new(true),
+			Name:          &branch,
+			UseMainBranch: new(false),
 		},
 	})
 	return s

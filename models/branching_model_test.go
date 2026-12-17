@@ -108,3 +108,39 @@ func TestStringBool_RefusesAnythingButTheTwoStrings(t *testing.T) {
 		})
 	}
 }
+
+func TestBranchingModelBranchUpdate_SendsWhatItSetsAndANullNameNextToTheMainBranch(t *testing.T) {
+	cases := []struct {
+		name     string
+		update   models.BranchingModelBranchUpdate
+		expected string
+	}{
+		{
+			name:     "the main branch clears a stored name",
+			update:   models.BranchingModelBranchUpdate{UseMainBranch: new(true)},
+			expected: `{"name":null,"use_mainbranch":true}`,
+		},
+		{
+			name: "a named branch",
+			update: models.BranchingModelBranchUpdate{
+				Name:          new("develop"),
+				UseMainBranch: new(false),
+			},
+			expected: `{"name":"develop","use_mainbranch":false}`,
+		},
+		{
+			name:     "only enabled, which keeps the branch",
+			update:   models.BranchingModelBranchUpdate{Enabled: new(true)},
+			expected: `{"enabled":true}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := json.Marshal(testCase.update)
+
+			require.NoError(t, err)
+			assert.JSONEq(t, testCase.expected, string(actual))
+		})
+	}
+}

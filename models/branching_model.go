@@ -68,15 +68,31 @@ type BranchingModelSettingsUpdate struct {
 	Production *BranchingModelBranchUpdate `json:"production,omitempty"`
 }
 
-// BranchingModelBranchUpdate is a branching model's development or production branch in an update.
-// Bitbucket refuses a Name next to UseMainBranch, and an enabled branch Name names that does not exist.
+// BranchingModelBranchUpdate is a branching model's development or production branch in an update, in
+// which a nil field keeps its value. Bitbucket refuses a Name next to UseMainBranch, and an enabled
+// branch Name names that does not exist.
 type BranchingModelBranchUpdate struct {
 	// Enabled turns the production branch on or off; the development branch takes none.
 	Enabled *bool `json:"enabled,omitempty"`
 	// Name is the branch's name, when UseMainBranch is false.
 	Name *string `json:"name,omitempty"`
 	// UseMainBranch makes the branch the repository's main branch.
-	UseMainBranch bool `json:"use_mainbranch"`
+	UseMainBranch *bool `json:"use_mainbranch,omitempty"`
+}
+
+// MarshalJSON sends a nil Name as null next to a true UseMainBranch: Bitbucket keeps a stored name an
+// update leaves out, and refuses it next to use_mainbranch.
+func (u BranchingModelBranchUpdate) MarshalJSON() ([]byte, error) {
+	type fields BranchingModelBranchUpdate
+	if u.Name != nil || u.UseMainBranch == nil || !*u.UseMainBranch {
+		return json.Marshal(fields(u))
+	}
+
+	return json.Marshal(struct {
+		fields
+		// Name, outside fields, is sent even as null.
+		Name *string `json:"name"`
+	}{fields: fields(u)})
 }
 
 // StringBool is a bool that Bitbucket answers and takes as the string "true" or "false".
