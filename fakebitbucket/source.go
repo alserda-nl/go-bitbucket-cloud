@@ -1,6 +1,7 @@
 package fakebitbucket
 
 import (
+	"crypto/sha256"
 	_ "embed"
 	"fmt"
 	"io"
@@ -281,7 +282,9 @@ func (s *Server) handleGetFile(w http.ResponseWriter, r *http.Request, repositor
 
 	etag := models.FileETag([]byte(content))
 	if !onBranch {
-		etag = fmt.Sprintf(`"cset:1:%s"`, hash)
+		// Bitbucket's tag at a commit is the same for each of its files, and its hash is not the commit's.
+		tag := sha256.Sum256([]byte(hash))
+		etag = fmt.Sprintf(`"cset:1:%x"`, tag[:20])
 	}
 	w.Header().Set("ETag", etag)
 

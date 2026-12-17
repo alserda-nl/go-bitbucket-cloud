@@ -129,7 +129,8 @@ func (s *sourceStage) the_file_holds(content string) *sourceStage {
 func (s *sourceStage) the_file_holds_at_the_commit(content string) *sourceStage {
 	s.require.NoError(s.err)
 	s.assert.Equal(content, string(s.file.Content))
-	s.assert.Equal(fmt.Sprintf(`"cset:1:%s"`, s.hash), s.file.ETag)
+	s.assert.Regexp(`^"cset:1:[0-9a-f]{40}"$`, s.file.ETag)
+	s.assert.NotContains(s.file.ETag, s.hash, "Bitbucket's tag at a commit holds another hash than the commit's")
 	return s
 }
 

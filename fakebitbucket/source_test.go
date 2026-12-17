@@ -468,6 +468,19 @@ func TestServer_ListsTheCommitsNoExcludedRevisionReaches(t *testing.T) {
 	assert.Equal(t, tip, commits[0].(map[string]any)["hash"], "the newest commit comes first")
 }
 
+func TestServer_TagsEveryFileAtACommitAlikeButNotWithTheCommitsHash(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededEmptySource(fake)
+	hash := fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n", "docs/guide.md": "# Guide\n"}})
+
+	readme := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/src/"+hash+"/README.md").header.Get("ETag")
+	guide := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/src/"+hash+"/docs/guide.md").header.Get("ETag")
+
+	assert.Regexp(t, `^"cset:1:[0-9a-f]{40}"$`, readme)
+	assert.Equal(t, readme, guide, "every file at a commit has the commit's tag")
+	assert.NotContains(t, readme, hash)
+}
+
 func TestServer_RendersEachParagraphOfACommitsMessage(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
