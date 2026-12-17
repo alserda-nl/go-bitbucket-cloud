@@ -303,6 +303,55 @@ func TestServer_StoresACommittedFileAtThePathBitbucketMakesOfIt(t *testing.T) {
 	}
 }
 
+func TestServer_ReplacesEachByteOfACommittedFileThatIsNotUTF8(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+
+	cases := []struct {
+		name     string
+		content  string
+		expected string
+	}{
+		{
+			name:     "two bytes",
+			content:  "\xff\xfe not text\n",
+			expected: "\ufffd\ufffd not text\n",
+		},
+		{
+			name:     "one byte after text",
+			content:  "caf\xe9\n",
+			expected: "caf\ufffd\n",
+		},
+		{
+			name:     "text that holds a replacement character",
+			content:  "caf\u00e9 \ufffd\n",
+			expected: "caf\u00e9 \ufffd\n",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			form := url.Values{"/file.txt": {testCase.content}}.Encode()
+
+			committed := sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", form, formHeader())
+			require.Equal(t, http.StatusCreated, committed.status)
+
+			read := send(t, fake, http.MethodGet, fmt.Sprintf("/2.0/repositories/acme/website/src/%s/file.txt", repository.MainBranch.Name))
+			assert.Equal(t, testCase.expected, string(read.raw))
+		})
+	}
+}
+
+func TestSeedCommit_KeepsTheBytesOfAFileThatIsNotUTF8(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+
+	fake.SeedCommit(repository, models.CommitFiles{Files: map[string]string{"binary.bin": "\xff\xfe"}})
+
+	read := send(t, fake, http.MethodGet, fmt.Sprintf("/2.0/repositories/acme/website/src/%s/binary.bin", repository.MainBranch.Name))
+	assert.Equal(t, "\xff\xfe", string(read.raw))
+}
+
 func TestServer_AnswersACommitOfAPathEndingInASlashWith500(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededSource(t, fake)

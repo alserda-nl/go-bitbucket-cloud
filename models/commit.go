@@ -80,7 +80,8 @@ type CommitFiles struct {
 	// Branch is the branch the commit goes on, made from the main branch's head when it does not
 	// exist; empty commits on the main branch.
 	Branch string
-	// Files maps each file's path to its new content.
+	// Files maps each file's path to its new content; Bitbucket replaces each byte that is not UTF-8
+	// with U+FFFD.
 	Files map[string]string
 	// Message is the commit's message; empty gives "Edited with Bitbucket".
 	Message string

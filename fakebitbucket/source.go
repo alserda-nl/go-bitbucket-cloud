@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -80,6 +81,9 @@ func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repos
 	form := map[string]string{}
 	for field, values := range r.PostForm {
 		form[field] = values[0]
+		if field != formBranch && field != formMessage && field != formAuthor {
+			form[field] = replaceBytesNotUTF8(values[0])
+		}
 	}
 
 	commit, refusal := repository.commitFiles(form, true)
@@ -95,6 +99,23 @@ func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repos
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusCreated)
 	}
+}
+
+// replaceBytesNotUTF8 replaces each byte of content that is not UTF-8 with U+FFFD, as Bitbucket does to a
+// file committed through its API.
+func replaceBytesNotUTF8(content string) string {
+	var replaced strings.Builder
+	for len(content) > 0 {
+		character, size := utf8.DecodeRuneInString(content)
+		if character == utf8.RuneError && size == 1 {
+			replaced.WriteRune(utf8.RuneError)
+		} else {
+			replaced.WriteString(content[:size])
+		}
+		content = content[size:]
+	}
+
+	return replaced.String()
 }
 
 // The refusals commitFiles gives that Bitbucket answers: a push restriction's, and a 500 for a file
@@ -319,9 +340,10 @@ func holdsDirectory(files map[string]string, path string) bool {
 	return false
 }
 
-// SeedCommit commits files to a stored repository as the commit endpoint would, without a push
-// restriction's check, and returns the commit's hash. It panics on a repository SeedRepository did not
-// store, or on a commit the fake has no answer for, such as a first one on a branch other than main.
+// SeedCommit commits files to a stored repository as the commit endpoint would, but without a push
+// restriction's check and with bytes that are not UTF-8 kept, and returns the commit's hash. It
+// panics on a repository SeedRepository did not store, or on a commit the fake has no answer for,
+// such as a first one on a branch other than main.
 func (s *Server) SeedCommit(repository models.Repository, commit models.CommitFiles) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
