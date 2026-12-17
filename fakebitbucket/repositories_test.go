@@ -1,8 +1,10 @@
 package fakebitbucket_test
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -202,6 +204,53 @@ func TestServer_ListsEnvironmentsByRankThenUUID(t *testing.T) {
 	}
 
 	assert.Equal(t, []string{"earlier", "later", "Staging"}, names)
+}
+
+func TestServer_HidesAStoredEnvironmentFromTheListsAsked(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	review := fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("review"))
+	review.UUID = "{0000000a-0000-4000-8000-00000000000b}"
+	fake.SeedEnvironment(repository, review)
+	fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment(fakebitbucket.Environment.WithName("shown")))
+	environments := "/2.0/repositories/acme/website/environments"
+
+	hidden := review
+	hidden.UUID = strings.ToUpper(review.UUID)
+	fake.HideEnvironment(hidden, 2)
+
+	// Only the lists leave it out, whatever the case of the UUID it was hidden by, and only it.
+	assert.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, environments+"/"+url.PathEscape(review.UUID)).status)
+	assert.Equal(t, []string{"shown"}, listedNames(t, fake, environments))
+	assert.Equal(t, []string{"shown"}, listedNames(t, fake, environments))
+	assert.ElementsMatch(t, []string{"review", "shown"}, listedNames(t, fake, environments))
+}
+
+// listedNames returns the names of the objects the list at path answers.
+func listedNames(t *testing.T, fake *fakebitbucket.Server, path string) []string {
+	t.Helper()
+
+	values := listed(t, fake, path)
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, value["name"].(string))
+	}
+
+	return names
+}
+
+func TestServer_HideEnvironmentRefusesAnEnvironmentItDoesNotHave(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	seededRepository(fake, workspace, project, "website")
+	environment := fakebitbucket.NewEnvironment()
+
+	assert.PanicsWithValue(t, fmt.Sprintf("fakebitbucket: HideEnvironment: the fake has no environment %s", environment.UUID), func() {
+		fake.HideEnvironment(environment, 1)
+	})
 }
 
 func TestServer_RefusesAnEnvironmentChangeOfAnythingButTheNameAndTheRestrictions(t *testing.T) {
