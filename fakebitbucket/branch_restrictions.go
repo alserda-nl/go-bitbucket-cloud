@@ -189,7 +189,7 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 
 	// Bitbucket knows one account in the fake: the one its credentials belong to.
 	user := User()
-	restriction.Users = nil
+	restriction.Users, restriction.Groups = nil, nil
 	for _, sent := range body.Users {
 		if !strings.EqualFold(sent.UUID, user.UUID) {
 			writeSample(w, branchRestrictionUserNotFoundSample)
@@ -433,7 +433,7 @@ func (r *storedRepository) branchRestrictionAnswer(restriction models.BranchRest
 	answer := branchRestrictionAnswer{
 		BranchMatchKind:         restriction.BranchMatchKind,
 		BranchType:              restriction.BranchType,
-		Groups:                  []json.RawMessage{},
+		Groups:                  restriction.Groups,
 		ID:                      restriction.ID,
 		Kind:                    restriction.Kind,
 		Pattern:                 restriction.Pattern,
@@ -443,6 +443,9 @@ func (r *storedRepository) branchRestrictionAnswer(restriction models.BranchRest
 		Value:                   restriction.Value,
 	}
 	answer.Links.Self.Href = fmt.Sprintf("%s/repositories/%s/branch-restrictions/%d", apiAddress, r.repository.FullName, restriction.ID)
+	if answer.Groups == nil {
+		answer.Groups = []json.RawMessage{}
+	}
 	if answer.PipelinesSourceBranches == nil {
 		answer.PipelinesSourceBranches = []string{}
 	}
@@ -505,6 +508,12 @@ func (BranchRestrictionOptionSet) WithBranchType(branchType string) BranchRestri
 	return func(r *models.BranchRestriction) {
 		r.BranchMatchKind, r.Pattern, r.BranchType = models.BranchMatchKindBranchingModel, "", branchType
 	}
+}
+
+// WithGroups sets the groups a push or restrict_merges restriction excepts, each as Bitbucket answers
+// a group.
+func (BranchRestrictionOptionSet) WithGroups(groups ...json.RawMessage) BranchRestrictionOption {
+	return func(r *models.BranchRestriction) { r.Groups = groups }
 }
 
 // WithValue sets the number a kind such as require_approvals_to_merge takes.

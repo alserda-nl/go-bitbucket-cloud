@@ -350,6 +350,20 @@ func TestServer_KeepsEachSourceBranchAndUserOnce(t *testing.T) {
 	assert.Len(t, created.body["users"], 1)
 }
 
+func TestServer_AnswersTheGroupsARestrictionExceptsUntilAChangeRemovesThem(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	group := json.RawMessage(`{"slug": "developers"}`)
+	restriction := fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithGroups(group)))
+	path := fmt.Sprintf("/2.0/repositories/acme/website/branch-restrictions/%d", restriction.ID)
+
+	read := send(t, fake, http.MethodGet, path).body
+	changed := sendBody(t, fake, http.MethodPut, path, `{"pattern": "release"}`).body
+
+	assert.Equal(t, []any{map[string]any{"slug": "developers"}}, read["groups"])
+	assert.Equal(t, []any{}, changed["groups"])
+}
+
 func TestServer_AnswersARestrictionsValue(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
