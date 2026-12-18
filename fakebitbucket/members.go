@@ -123,6 +123,11 @@ func emailFilter(filter string) ([]string, int, string) {
 		return nil, http.StatusNotImplemented, fmt.Sprintf("the filter %q", filter)
 	}
 
+	// Bitbucket's answers are recorded for the escapes \" and \\ only.
+	if strings.Contains(strings.NewReplacer(`\\`, "", `\"`, "").Replace(list), `\`) {
+		return nil, http.StatusNotImplemented, fmt.Sprintf("the filter %q", filter)
+	}
+
 	var emails []string
 	for rest := list; ; {
 		email, after, ok := cutQuoted(strings.TrimSpace(rest))
@@ -160,7 +165,7 @@ func cutQuoted(text string) (string, string, bool) {
 			return value.String(), rest[i+1:], true
 		}
 
-		// A backslash keeps the character after it as it is, a double quote or a backslash included.
+		// A backslash keeps the double quote or backslash after it.
 		if rest[i] == '\\' && i+1 < len(rest) {
 			i++
 		}

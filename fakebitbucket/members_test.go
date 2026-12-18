@@ -13,6 +13,11 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/fakebitbucket"
 )
 
+// filterOf91Addresses returns a members filter of one address more than Bitbucket takes.
+func filterOf91Addresses() string {
+	return fmt.Sprintf("user.email IN (%s)", strings.TrimSuffix(strings.Repeat(`"a@example.org",`, 91), ","))
+}
+
 func TestServer_RefusesAMembersFilterAsBitbucketDoes(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededWorkspace(fake, "acme")
@@ -43,7 +48,7 @@ func TestServer_RefusesAMembersFilterAsBitbucketDoes(t *testing.T) {
 		},
 		{
 			name:            "91 addresses",
-			filter:          fmt.Sprintf("user.email IN (%s)", strings.TrimSuffix(strings.Repeat(`"a@example.org",`, 91), ",")),
+			filter:          filterOf91Addresses(),
 			expectedStatus:  http.StatusBadRequest,
 			expectedMessage: "Invalid filter query expression: Can only filter against a maximum of 90 emails",
 		},
@@ -52,6 +57,12 @@ func TestServer_RefusesAMembersFilterAsBitbucketDoes(t *testing.T) {
 			filter:          `user.email NOT IN ("someone@example.com")`,
 			expectedStatus:  http.StatusNotImplemented,
 			expectedMessage: `fakebitbucket has no recorded answer for GET /2.0/workspaces/acme/members: the filter "user.email NOT IN (\"someone@example.com\")"`,
+		},
+		{
+			name:            "an escape the fake has no recorded answer for",
+			filter:          `user.email IN ("tab\there@example.org")`,
+			expectedStatus:  http.StatusNotImplemented,
+			expectedMessage: `fakebitbucket has no recorded answer for GET /2.0/workspaces/acme/members: the filter "user.email IN (\"tab\\there@example.org\")"`,
 		},
 	}
 
@@ -68,8 +79,8 @@ func TestServer_RefusesAMembersFilterAsBitbucketDoes(t *testing.T) {
 func TestServer_AddsAMembersAddressOnlyToAListFilteredByIt(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededWorkspace(fake, "acme")
-	filter := fmt.Sprintf("q=%s", url.QueryEscape(fmt.Sprintf("user.email IN (%q, \"nobody@example.org\")", fakebitbucket.Email)))
 
+	filter := fmt.Sprintf("q=%s", url.QueryEscape(fmt.Sprintf("user.email IN (%q, \"nobody@example.org\")", fakebitbucket.Email)))
 	cases := []struct {
 		name          string
 		query         string
@@ -100,6 +111,7 @@ func TestServer_AddsAMembersAddressOnlyToAListFilteredByIt(t *testing.T) {
 
 			values, _ := actual.body["values"].([]any)
 			require.Len(t, values, 1)
+
 			user, _ := values[0].(map[string]any)["user"].(map[string]any)
 			assert.Equal(t, fakebitbucket.User().UUID, user["uuid"])
 			assert.Equal(t, testCase.expectedEmail, user["email"])

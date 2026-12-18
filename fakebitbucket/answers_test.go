@@ -349,10 +349,13 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodDelete, path: restrictionPath},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/members"},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/members?pagelen=101"},
-		{method: http.MethodGet, path: fmt.Sprintf("%s&fields=%%2Bvalues.user.email", membersFilter(fmt.Sprintf("user.email IN (%q)", fakebitbucket.Email)))},
+		{
+			method: http.MethodGet,
+			path:   fmt.Sprintf("%s&fields=%%2Bvalues.user.email", membersFilter(fmt.Sprintf("user.email IN (%q)", fakebitbucket.Email))),
+		},
 		{method: http.MethodGet, path: membersFilter(`user.email="someone@example.com"`)},
 		{method: http.MethodGet, path: membersFilter(`user.email IN ("no"body@example.org")`)},
-		{method: http.MethodGet, path: membersFilter(fmt.Sprintf("user.email IN (%s)", strings.TrimSuffix(strings.Repeat(`"a@example.org",`, 91), ",")))},
+		{method: http.MethodGet, path: membersFilter(filterOf91Addresses())},
 		{method: http.MethodGet, path: schedules},
 		{
 			method: http.MethodPost,
