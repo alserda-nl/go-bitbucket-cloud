@@ -451,7 +451,7 @@ func (k variableKind) answer(variable models.PipelineVariable) any {
 		"key":     variable.Key,
 		"secured": variable.Secured,
 		"type":    "pipeline_variable",
-		"uuid":    variable.UUID,
+		uuidField: variable.UUID,
 	}
 	if k.scope != "" {
 		answer["scope"] = k.scope
@@ -473,7 +473,7 @@ func deploymentVariableCreated(variable models.PipelineVariable, repository *sto
 		"key":             variable.Key,
 		"repositoryUuid":  repository.repository.UUID,
 		"secured":         variable.Secured,
-		"uuid":            variable.UUID,
+		uuidField:         variable.UUID,
 	}
 	if !variable.Secured {
 		answer["value"] = variable.Value

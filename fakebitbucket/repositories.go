@@ -112,6 +112,10 @@ type storedRepository struct {
 	branchingModel *models.BranchingModelSettings
 	// restrictions are its branch restrictions, oldest first.
 	restrictions []models.BranchRestriction
+	// schedules are its pipeline schedules, oldest first.
+	schedules []models.PipelineSchedule
+	// deployKeys are its deploy keys, oldest first.
+	deployKeys []models.DeployKey
 }
 
 // apiBase returns the repository's address in the API.

@@ -86,6 +86,8 @@ type Server struct {
 	hooks map[models.UUID][]models.WebhookSubscription
 	// runners holds the workspaces' runners by the workspace's UUID, oldest first.
 	runners map[models.UUID][]models.PipelineRunner
+	// members holds the accounts SeedWorkspaceMember made members by the workspace's UUID, oldest first.
+	members map[models.UUID][]models.Account
 	// tokens holds the access tokens the token address issued that have not expired.
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
@@ -108,6 +110,7 @@ func New(t testing.TB) *Server {
 		workspaceVariables: map[models.UUID]*variables{},
 		hooks:              map[models.UUID][]models.WebhookSubscription{},
 		runners:            map[models.UUID][]models.PipelineRunner{},
+		members:            map[models.UUID][]models.Account{},
 		tokens:             map[string]bool{},
 	}
 
@@ -153,6 +156,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"DELETE /2.0/workspaces/{workspace}/projects/{project_key}": s.workspaceRoute(s.handleDeleteProject),
 		"GET /2.0/workspaces/{workspace}/hooks":                     s.workspaceRoute(s.handleListHooks),
 		"GET /2.0/workspaces/{workspace}/pipelines-config/runners":  s.workspaceRoute(s.handleListRunners),
+		"GET /2.0/workspaces/{workspace}/members":                   s.workspaceRoute(s.handleListMembers),
 		"GET " + workspaceVariables:                                 s.workspaceRoute(s.handleWorkspaceVariables),
 		"POST " + workspaceVariables:                                s.workspaceRoute(s.handleWorkspaceVariables),
 		"GET " + workspaceVariables + variable:                      s.workspaceRoute(s.handleWorkspaceVariable),
@@ -183,6 +187,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"DELETE " + deploymentVariables + variable:                  variablesRoute(s.handleDeploymentVariable),
 	}
 	maps.Copy(routes, s.sourceRoutes())
+	maps.Copy(routes, s.keyAndScheduleRoutes())
 
 	return routes
 }
@@ -217,6 +222,30 @@ func (s *Server) sourceRoutes() map[string]http.HandlerFunc {
 		"GET " + restrictions + "/{id}":     route(s.handleBranchRestriction),
 		"PUT " + restrictions + "/{id}":     route(s.handleBranchRestriction),
 		"DELETE " + restrictions + "/{id}":  route(s.handleBranchRestriction),
+	}
+}
+
+// keyAndScheduleRoutes returns the routes of a repository's deploy keys and pipeline schedules.
+func (s *Server) keyAndScheduleRoutes() map[string]http.HandlerFunc {
+	const (
+		deployKeys = repositoryPattern + "/deploy-keys"
+		schedules  = repositoryPattern + "/pipelines_config/schedules"
+	)
+
+	route := func(handle func(http.ResponseWriter, *http.Request, *storedRepository)) http.HandlerFunc {
+		return s.repositoryRoute(repositoryNotFoundSample, handle)
+	}
+
+	return map[string]http.HandlerFunc{
+		"GET " + deployKeys:                        route(s.handleListDeployKeys),
+		"POST " + deployKeys:                       route(s.handleCreateDeployKey),
+		"GET " + deployKeys + "/{key_id}":          route(s.handleGetDeployKey),
+		"DELETE " + deployKeys + "/{key_id}":       route(s.handleDeleteDeployKey),
+		"GET " + schedules:                         route(s.handleListSchedules),
+		"POST " + schedules:                        route(s.handleCreateSchedule),
+		"GET " + schedules + "/{schedule_uuid}":    route(s.handleGetSchedule),
+		"PUT " + schedules + "/{schedule_uuid}":    route(s.handleUpdateSchedule),
+		"DELETE " + schedules + "/{schedule_uuid}": route(s.handleDeleteSchedule),
 	}
 }
 

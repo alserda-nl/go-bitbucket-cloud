@@ -20,6 +20,9 @@ func nextID() int64 {
 	return 1_000_000 + lastID.Add(1)
 }
 
+// uuidField is the key of an object's UUID in Bitbucket's answers.
+const uuidField = "uuid"
+
 // uuidFor returns a UUID in braces, as Bitbucket writes one, made from a builder's number:
 // uuidFor(1000001) returns {00000000-0000-4000-8000-000001000001}.
 func uuidFor(id int64) models.UUID {

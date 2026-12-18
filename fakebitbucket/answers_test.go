@@ -50,6 +50,13 @@ func TestAnswers(t *testing.T) {
 		fakebitbucket.BranchRestriction.WithKind("restrict_merges"),
 		fakebitbucket.BranchRestriction.WithPattern("release/*"),
 	))
+	schedule := fake.SeedSchedule(repository, fakebitbucket.NewSchedule())
+	full := seededRepository(fake, workspace, project, "full")
+	for range 100 {
+		fake.SeedSchedule(full, fakebitbucket.NewSchedule())
+	}
+	deployKey := fake.SeedDeployKey(repository, fakebitbucket.NewDeployKey())
+	fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (
@@ -62,6 +69,11 @@ func TestAnswers(t *testing.T) {
 	environmentPath := fmt.Sprintf("/2.0/repositories/acme/website/environments/%s", url.PathEscape(environment.UUID))
 	deploymentVariables := fmt.Sprintf("/2.0/repositories/acme/website/deployments_config/environments/%s/variables", url.PathEscape(environment.UUID))
 	restrictionPath := fmt.Sprintf("/2.0/repositories/acme/source/branch-restrictions/%d", restriction.ID)
+	schedules := "/2.0/repositories/acme/website/pipelines_config/schedules"
+	schedulePath := fmt.Sprintf("%s/%s", schedules, url.PathEscape(schedule.UUID))
+	deployKeys := "/2.0/repositories/acme/website/deploy-keys"
+	deployKeyPath := fmt.Sprintf("%s/%d", deployKeys, deployKey.ID)
+	newKey := fakebitbucket.NewEd25519Key()
 	mainBranch := source.MainBranch.Name
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 	requests := []struct {
@@ -332,6 +344,73 @@ func TestAnswers(t *testing.T) {
 		},
 		{method: http.MethodDelete, path: restrictionPath},
 		{method: http.MethodDelete, path: restrictionPath},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/members"},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/members?pagelen=101"},
+		{method: http.MethodGet, path: schedules},
+		{
+			method: http.MethodPost,
+			path:   schedules,
+			body:   `{"cron_pattern": "0 0 * * * ? *", "target": {"ref_name": "main", "ref_type": "branch", "selector": {"type": "default"}}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   schedules,
+			body:   `{"cron_pattern": "0 0 * * * ? *"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   schedules,
+			body:   `{"cron_pattern": "0 0 * * * ? *", "target": {"ref_name": "v1", "ref_type": "tag", "selector": {"type": "default"}}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   schedules,
+			body:   `{"cron_pattern": "0 0 * * *", "target": {"ref_name": "main", "ref_type": "branch", "selector": {"type": "default"}}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   schedules,
+			body:   `{"cron_pattern": "0 0 * * * ? *", "target": {"ref_name": "main", "ref_type": "branch"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/full/pipelines_config/schedules",
+			body:   `{"cron_pattern": "0 0 * * * ? *", "target": {"ref_name": "main", "ref_type": "branch", "selector": {"type": "default"}}}`,
+		},
+		{method: http.MethodGet, path: schedulePath},
+		{method: http.MethodGet, path: schedules + "/" + unknownUUID},
+		{
+			method: http.MethodPut,
+			path:   schedulePath,
+			body:   `{"enabled": false}`,
+		},
+		{method: http.MethodDelete, path: schedulePath},
+		{method: http.MethodDelete, path: schedulePath},
+		{method: http.MethodGet, path: deployKeys},
+		{
+			method: http.MethodPost,
+			path:   deployKeys,
+			body:   fmt.Sprintf(`{"key": "%s ci@example.com", "label": "ci"}`, newKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   deployKeys,
+			body:   fmt.Sprintf(`{"key": "%s"}`, newKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   deployKeys,
+			body:   `{"key": "not a key"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   deployKeys,
+			body:   fmt.Sprintf(`{"key": "%s"}`, fakebitbucket.NewRSAKey(1024)),
+		},
+		{method: http.MethodGet, path: deployKeyPath},
+		{method: http.MethodGet, path: deployKeys + "/1"},
+		{method: http.MethodDelete, path: deployKeyPath},
+		{method: http.MethodDelete, path: deployKeyPath},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},
