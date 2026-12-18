@@ -6,6 +6,8 @@ type Account struct {
 	AccountID string `json:"account_id"`
 	// DisplayName is the account's name as Bitbucket shows it.
 	DisplayName string `json:"display_name"`
+	// Email is the account's address; Bitbucket answers it only in a members list filtered by it.
+	Email string `json:"email,omitempty"`
 	// Links are the account's picture, its page on bitbucket.org and its address in the API.
 	Links AccountLinks `json:"links"`
 	// Nickname is the name a user chose; it need not be unique, and a team has none.
