@@ -1,0 +1,14 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {},
+        "key": "result-service.schedule.max-schedule-limit"
+      },
+      "detail": "Maximum number of 100 schedules per repository reached",
+      "message": "Forbidden"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 403
+}

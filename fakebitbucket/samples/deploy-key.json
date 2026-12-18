@@ -1,0 +1,31 @@
+{
+  "comment": "comment-1",
+  "created_on": "2026-10-19T17:37:41.202489+00:00",
+  "id": 1,
+  "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK6Iw1hIeXyqCFXLAOqbFilpSUcBPT4YowVilJRcVCiS",
+  "label": "label-1",
+  "last_used": null,
+  "links": {
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/deploy-keys/1"
+    }
+  },
+  "repository": {
+    "full_name": "name-1/name-2",
+    "links": {
+      "avatar": {
+        "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000001%7D?ts=default"
+      },
+      "html": {
+        "href": "https://bitbucket.org/name-1/name-2"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2"
+      }
+    },
+    "name": "name-2",
+    "type": "repository",
+    "uuid": "{00000000-0000-4000-8000-000000000001}"
+  },
+  "type": "deploy_key"
+}
