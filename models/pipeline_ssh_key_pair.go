@@ -9,8 +9,8 @@ type PipelineSSHKeyPair struct {
 	Type string `json:"type"`
 }
 
-// PipelineSSHKeyPairRequest is what a key pair's put sends. Bitbucket refuses a pair without a private
-// key with 400 and answers one without a public key with 500; it does not check that the halves match.
+// PipelineSSHKeyPairRequest is what a key pair's put sends, both halves required: Bitbucket refuses an
+// empty private key with 400, and does not check that the halves belong together.
 type PipelineSSHKeyPairRequest struct {
 	// PrivateKey is the private key; Bitbucket takes PEM, PKCS #8 and OpenSSH's own form.
 	PrivateKey string `json:"private_key"`
