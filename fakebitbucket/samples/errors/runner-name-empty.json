@@ -1,0 +1,9 @@
+{
+  "body": {
+    "arguments": {},
+    "key": "agent-service.request.bad-request",
+    "message": "The name cannot be empty."
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

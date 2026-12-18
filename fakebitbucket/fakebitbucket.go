@@ -158,7 +158,6 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"PUT /2.0/workspaces/{workspace}/projects/{project_key}":    s.workspaceRoute(s.handleUpdateProject),
 		"DELETE /2.0/workspaces/{workspace}/projects/{project_key}": s.workspaceRoute(s.handleDeleteProject),
 		"GET /2.0/workspaces/{workspace}/hooks":                     s.workspaceRoute(s.handleListHooks),
-		"GET /2.0/workspaces/{workspace}/pipelines-config/runners":  s.workspaceRoute(s.handleListRunners),
 		"GET /2.0/workspaces/{workspace}/members":                   s.workspaceRoute(s.handleListMembers),
 		"GET " + workspaceVariables:                                 s.workspaceRoute(s.handleWorkspaceVariables),
 		"POST " + workspaceVariables:                                s.workspaceRoute(s.handleWorkspaceVariables),
@@ -191,6 +190,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	}
 	maps.Copy(routes, s.sourceRoutes())
 	maps.Copy(routes, s.settingRoutes())
+	maps.Copy(routes, s.runnerRoutes())
 
 	return routes
 }

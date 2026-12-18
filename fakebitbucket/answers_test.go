@@ -36,7 +36,7 @@ func TestAnswers(t *testing.T) {
 	repositoryVariable := fake.SeedRepositoryVariable(repository, fakebitbucket.NewVariable())
 	deploymentVariable := fake.SeedDeploymentVariable(repository, environment.UUID, fakebitbucket.NewVariable())
 	fake.SeedWorkspaceHook(workspace, fakebitbucket.NewWebhook())
-	fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+	runner := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
 	source := seededRepository(fake, workspace, project, "source")
 	fake.SeedCommit(source, models.CommitFiles{Files: map[string]string{"README.md": "# Source\n"}})
 	fake.SeedCommit(source, models.CommitFiles{Branch: "develop", Files: map[string]string{"CHANGELOG.md": "# Changes\n"}})
@@ -84,6 +84,7 @@ func TestAnswers(t *testing.T) {
 		return fmt.Sprintf(`{"url": %q, "description": "Deploys", "active": true, "events": %s%s}`, address, events, more)
 	}
 	keyPair := "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair"
+	runnerPath := fmt.Sprintf("/2.0/workspaces/acme/pipelines-config/runners/%s", url.PathEscape(runner.UUID))
 	pair := fakebitbucket.NewSSHKeyPair()
 	mainBranch := source.MainBranch.Name
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
@@ -111,6 +112,40 @@ func TestAnswers(t *testing.T) {
 		},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/hooks"},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/pipelines-config/runners"},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/workspaces/acme/pipelines-config/runners",
+			body:   `{"name": "build", "labels": ["self.hosted", "linux", "build"]}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/workspaces/acme/pipelines-config/runners",
+			body:   `{"labels": ["self.hosted", "linux"]}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/workspaces/acme/pipelines-config/runners",
+			body:   `{"name": "build", "labels": ["self.hosted", "linux", "windows"]}`,
+		},
+		{method: http.MethodGet, path: runnerPath},
+		{method: http.MethodGet, path: "/2.0/workspaces/acme/pipelines-config/runners/" + unknownUUID},
+		{
+			method: http.MethodPut,
+			path:   runnerPath,
+			body:   `{"name": "renamed", "labels": ["self.hosted", "linux", "other"]}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   runnerPath,
+			body:   `{"name": ""}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/workspaces/acme/pipelines-config/runners/" + unknownUUID,
+			body:   `{"name": "renamed"}`,
+		},
+		{method: http.MethodDelete, path: runnerPath},
+		{method: http.MethodDelete, path: runnerPath},
 		{method: http.MethodGet, path: workspaceVariables},
 		{method: http.MethodGet, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodGet, path: workspaceVariables + "/" + unknownUUID},
