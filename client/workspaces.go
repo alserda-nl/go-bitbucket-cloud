@@ -50,9 +50,9 @@ func (a *WorkspacesArea) ListMembers(ctx context.Context, workspace string, opts
 }
 
 // ListMembersByEmail returns the members whose address is one of emails, in any case, each with
-// User.Email as the account has it. It takes 1 to 90 addresses and fails with ErrInvalidOption otherwise.
-// Atlassian documents the filter for workspace administrators, integrations and workspace access tokens;
-// an API token needs the scope read:workspace:bitbucket.
+// User.Email as the account has it; it takes 1 to 90 addresses and fails with ErrInvalidOption
+// otherwise. Atlassian documents the filter for workspace administrators, integrations and workspace
+// access tokens; an API token needs the scope read:workspace:bitbucket.
 func (a *WorkspacesArea) ListMembersByEmail(ctx context.Context, workspace string, emails []string, opts ...ListOption) ([]models.WorkspaceMembership, error) {
 	if len(emails) < 1 || len(emails) > membersFilterLimit {
 		return nil, fmt.Errorf("%w: a members filter of %d addresses is outside 1 to %d", ErrInvalidOption, len(emails), membersFilterLimit)
@@ -67,13 +67,12 @@ func (a *WorkspacesArea) ListMembersByEmail(ctx context.Context, workspace strin
 		"fields": {"+values.user.email"},
 		"q":      {fmt.Sprintf("user.email IN (%s)", strings.Join(quoted, ","))},
 	}
-	opts = append([]ListOption{withQuery(filter)}, opts...)
 
-	return list[models.WorkspaceMembership](ctx, a.client, apiPath("workspaces", workspace, "members"), membersLargestPage, opts)
+	return a.ListMembers(ctx, workspace, append([]ListOption{withQuery(filter)}, opts...)...)
 }
 
 // filterString writes text as a string of Bitbucket's filter language: in double quotes, with a
 // backslash before each double quote and backslash.
 func filterString(text string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text) + `"`
+	return fmt.Sprintf(`"%s"`, strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(text))
 }

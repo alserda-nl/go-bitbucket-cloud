@@ -88,7 +88,7 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request, works
 		}
 
 		members = slices.DeleteFunc(members, func(account models.Account) bool {
-			return !slices.ContainsFunc(emails, func(email string) bool { return strings.EqualFold(email, account.Email) })
+			return !hasAddress(account, emails)
 		})
 	}
 
@@ -100,6 +100,13 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request, works
 	}
 
 	writePage(w, r, items, membersDefaultPage, membersLargestPage)
+}
+
+// hasAddress reports whether account has one of emails, in any case; an account without one has none.
+func hasAddress(account models.Account, emails []string) bool {
+	return account.Email != "" && slices.ContainsFunc(emails, func(email string) bool {
+		return strings.EqualFold(email, account.Email)
+	})
 }
 
 // emailFilter returns the addresses of a members list's filter, user.email IN ("a","b") with \" and \\
@@ -128,6 +135,7 @@ func emailFilter(filter string) ([]string, int, string) {
 		if after == "" {
 			break
 		}
+
 		rest = after[1:]
 	}
 
@@ -151,9 +159,12 @@ func cutQuoted(text string) (string, string, bool) {
 		if rest[i] == '"' {
 			return value.String(), rest[i+1:], true
 		}
+
+		// A backslash keeps the character after it as it is, a double quote or a backslash included.
 		if rest[i] == '\\' && i+1 < len(rest) {
 			i++
 		}
+
 		value.WriteByte(rest[i])
 	}
 
