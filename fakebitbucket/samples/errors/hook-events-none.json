@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "events": [
+          "You cannot create a webhook without any events"
+        ]
+      },
+      "message": "Bad request"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

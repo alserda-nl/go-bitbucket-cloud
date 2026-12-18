@@ -1,0 +1,16 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {
+          "uuid": "{00000000-0000-4000-8000-000000000001}"
+        },
+        "key": "variable-service.ssh-key-pair.not-found"
+      },
+      "detail": "SSH key pair for account {00000000-0000-4000-8000-000000000002}, repository {00000000-0000-4000-8000-000000000001} does not exist.",
+      "message": "Not found"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 404
+}

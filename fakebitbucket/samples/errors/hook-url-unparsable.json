@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "url": [
+          "Not an allowed webhook destination: unable to parse URL"
+        ]
+      },
+      "message": "Bad request"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}
