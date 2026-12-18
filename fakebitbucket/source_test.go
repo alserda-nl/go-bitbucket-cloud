@@ -364,10 +364,14 @@ func TestServer_AnswersACommitOfAPathEndingInASlashWith500(t *testing.T) {
 	assert.Equal(t, "Something went wrong", errorMessage(actual.body))
 }
 
+// slowCommit is how long a commit takes in the tests that overlap two, so the second arrives while the
+// first is in progress even on a slow run.
+const slowCommit = time.Second
+
 func TestServer_AnswersACommitWhileAnotherToItsBranchIsInProgressWith500(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
-	fake.SlowCommits(200 * time.Millisecond)
+	fake.SlowCommits(slowCommit)
 
 	first := commitInBackground(t, fake, url.Values{"first.txt": {"first"}})
 	require.Eventually(t, func() bool {
@@ -389,7 +393,7 @@ func TestServer_AnswersACommitWhileAnotherToItsBranchIsInProgressWith500(t *test
 func TestServer_CommitsToTwoBranchesAtOnce(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
-	fake.SlowCommits(200 * time.Millisecond)
+	fake.SlowCommits(slowCommit)
 
 	first := commitInBackground(t, fake, url.Values{"first.txt": {"first"}})
 	require.Eventually(t, func() bool {
