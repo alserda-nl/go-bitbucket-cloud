@@ -207,6 +207,7 @@ func (h *storedHook) apply(body hookRequest) {
 	h.hook.HistoryEnabled = false
 	h.hook.SkipCertVerification = body.SkipCertVerification
 	h.hook.URL = body.URL
+
 	if body.Secret.sent {
 		h.secret = body.Secret.text
 	}
