@@ -29,7 +29,7 @@ var (
 	runnerCustomLabelsSample []byte
 )
 
-// A runner's limits, its name's in UTF-16 units as Bitbucket counts, and the labels Bitbucket adds.
+// A runner's limits, the name's counted in UTF-16 units, and the labels Bitbucket adds.
 const (
 	runnerNameLength      = 50
 	runnerCustomLabels    = 10
@@ -69,7 +69,7 @@ func (s *Server) handleCreateRunner(w http.ResponseWriter, r *http.Request, work
 		return
 	}
 
-	labels, refusal := runnerLabels(request)
+	labels, refusal := checkRunner(request)
 	if refusal != nil {
 		writeSample(w, refusal)
 		return
@@ -121,7 +121,7 @@ func updateRunner(w http.ResponseWriter, r *http.Request, runner *models.Pipelin
 		return
 	}
 
-	labels, refusal := runnerLabels(request)
+	labels, refusal := checkRunner(request)
 	if refusal != nil {
 		writeSample(w, refusal)
 		return
@@ -135,9 +135,9 @@ func updateRunner(w http.ResponseWriter, r *http.Request, runner *models.Pipelin
 	writeJSON(w, http.StatusOK, before)
 }
 
-// runnerLabels returns the labels Bitbucket stores for a runner's request, without repeats, with
+// checkRunner returns the labels Bitbucket stores for a runner's request, without repeats, with
 // self.hosted added when missing and linux when no platform is named, or the sample refusing it.
-func runnerLabels(request runnerRequest) ([]string, []byte) {
+func checkRunner(request runnerRequest) ([]string, []byte) {
 	switch {
 	case request.Name == nil:
 		return nil, runnerNameMissingSample
