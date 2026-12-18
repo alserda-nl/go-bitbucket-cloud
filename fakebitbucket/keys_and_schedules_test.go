@@ -100,6 +100,70 @@ func TestServer_RefusesAKeyItCannotRead(t *testing.T) {
 	}
 }
 
+func TestServer_PagesTheDeployKeyListAsBitbucketDoes(t *testing.T) {
+	fake, repository := seededRepositoryIn(t, "acme", "website")
+	keys := make([]models.DeployKey, 0, 11)
+	for range 11 {
+		keys = append(keys, fake.SeedDeployKey(repository, fakebitbucket.NewDeployKey()))
+	}
+
+	firstPage := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/deploy-keys")
+	tooLarge := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/deploy-keys?pagelen=101")
+
+	assert.Len(t, firstPage.body["values"], 10, "10 a page when none is asked")
+	assert.Contains(t, firstPage.body, "next")
+	newest := firstPage.body["values"].([]any)[0].(map[string]any)
+	assert.Equal(t, float64(keys[10].ID), newest["id"], "the newest key first")
+
+	assert.Equal(t, http.StatusBadRequest, tooLarge.status)
+	assert.Equal(t, recordedBody(t, "errors/invalid-pagelen.json"), tooLarge.body)
+}
+
+func TestServer_ListsSchedulesOldestFirstInAPageOneLargerThanARepositoryHolds(t *testing.T) {
+	fake, repository := seededRepositoryIn(t, "acme", "website")
+	expected := make([]any, 0, 3)
+	for range 3 {
+		expected = append(expected, fake.SeedSchedule(repository, fakebitbucket.NewSchedule()).UUID)
+	}
+
+	answer := send(t, fake, http.MethodGet, "/2.0/repositories/acme/website/pipelines_config/schedules?pagelen=101")
+
+	require.Equal(t, http.StatusOK, answer.status)
+	listed := answer.body["values"].([]any)
+	actual := make([]any, 0, len(listed))
+	for _, schedule := range listed {
+		actual = append(actual, schedule.(map[string]any)["uuid"])
+	}
+	assert.Equal(t, expected, actual)
+}
+
+func TestServer_RefusesAScheduleWithoutATargetOrACronPattern(t *testing.T) {
+	fake, _ := seededRepositoryIn(t, "acme", "website")
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "no target",
+			body: `{"cron_pattern": "0 0 * * * ? *"}`,
+		},
+		{
+			name: "an empty cron pattern",
+			body: `{"cron_pattern": "", "target": {"ref_name": "main", "ref_type": "branch", "selector": {"type": "default"}}}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			answer := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/pipelines_config/schedules", testCase.body)
+
+			assert.Equal(t, http.StatusBadRequest, answer.status)
+			assert.Equal(t, recordedBody(t, "errors/schedule-request-invalid.json"), answer.body)
+		})
+	}
+}
+
 func TestNewRSAKey_RefusesFewerBitsThanCryptoRSAMakes(t *testing.T) {
 	assert.Panics(t, func() { fakebitbucket.NewRSAKey(512) })
 }
@@ -113,7 +177,7 @@ func TestServer_SeedWorkspaceMemberRefusesAWorkspaceItDoesNotHave(t *testing.T) 
 	})
 }
 
-// seededRepositoryIn returns a fake with a repository whose workspace and slug are given, in a project WEB.
+// seededRepositoryIn returns a fake with the repository slug in the workspace given, in a project WEB.
 func seededRepositoryIn(t *testing.T, workspaceSlug, slug string) (*fakebitbucket.Server, models.Repository) {
 	t.Helper()
 
