@@ -3,10 +3,12 @@ package fakebitbucket_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -360,6 +362,73 @@ func TestServer_AnswersACommitOfAPathEndingInASlashWith500(t *testing.T) {
 
 	assert.Equal(t, http.StatusInternalServerError, actual.status)
 	assert.Equal(t, "Something went wrong", errorMessage(actual.body))
+}
+
+// slowCommit is how long a commit takes in the tests that overlap two, so the second arrives while the
+// first is in progress even on a slow run.
+const slowCommit = time.Second
+
+func TestServer_AnswersACommitWhileAnotherToItsBranchIsInProgressWith500(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SlowCommits(slowCommit)
+
+	first := commitInBackground(t, fake, url.Values{"first.txt": {"first"}})
+	require.Eventually(t, func() bool {
+		return fakebitbucket.Committing(fake, "acme", "website", repository.MainBranch.Name)
+	}, time.Second, time.Millisecond)
+
+	second := sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", url.Values{"second.txt": {"second"}}.Encode(), formHeader())
+
+	assert.Equal(t, http.StatusInternalServerError, second.status)
+	assert.Equal(t, "Something went wrong", errorMessage(second.body))
+	assert.Equal(t, http.StatusCreated, <-first)
+
+	// Once the first commit is made, the branch takes the next.
+	third := sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", url.Values{"third.txt": {"third"}}.Encode(), formHeader())
+
+	assert.Equal(t, http.StatusCreated, third.status)
+}
+
+func TestServer_CommitsToTwoBranchesAtOnce(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	fake.SlowCommits(slowCommit)
+
+	first := commitInBackground(t, fake, url.Values{"first.txt": {"first"}})
+	require.Eventually(t, func() bool {
+		return fakebitbucket.Committing(fake, "acme", "website", repository.MainBranch.Name)
+	}, time.Second, time.Millisecond)
+
+	second := sendWithHeader(t, fake, http.MethodPost, "/2.0/repositories/acme/website/src", url.Values{"branch": {"feature"}, "second.txt": {"second"}}.Encode(), formHeader())
+
+	assert.Equal(t, http.StatusCreated, second.status)
+	assert.Equal(t, http.StatusCreated, <-first)
+}
+
+// commitInBackground sends a commit of form to acme/website as the API token's holder, and returns the
+// channel its status comes on, 0 when the request fails.
+func commitInBackground(t *testing.T, fake *fakebitbucket.Server, form url.Values) <-chan int {
+	t.Helper()
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, fmt.Sprintf("%s/2.0/repositories/acme/website/src", fake.URL), strings.NewReader(form.Encode()))
+	require.NoError(t, err)
+	maps.Copy(request.Header, formHeader())
+	request.SetBasicAuth(fakebitbucket.Email, fakebitbucket.APIToken)
+
+	statuses := make(chan int, 1)
+	go func() {
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			statuses <- 0
+			return
+		}
+
+		_ = response.Body.Close()
+		statuses <- response.StatusCode
+	}()
+
+	return statuses
 }
 
 func TestServer_NamesWhatItDoesNotFindInItsRefusal(t *testing.T) {

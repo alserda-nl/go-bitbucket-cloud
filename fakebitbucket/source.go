@@ -1,6 +1,7 @@
 package fakebitbucket
 
 import (
+	"cmp"
 	"crypto/sha256"
 	_ "embed"
 	"fmt"
@@ -86,6 +87,17 @@ func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repos
 		}
 	}
 
+	// Bitbucket answers a commit with a 500 while another to the same branch is in progress.
+	branch := repository.commitBranch(form)
+	if repository.committing[branch] {
+		writeSample(w, serverErrorSample)
+		return
+	}
+
+	if s.commitTime > 0 {
+		s.awaitCommit(repository, branch)
+	}
+
 	commit, refusal := repository.commitFiles(form, true)
 	switch {
 	case refusal == pushRefused:
@@ -99,6 +111,33 @@ func (s *Server) handleCommitFiles(w http.ResponseWriter, r *http.Request, repos
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusCreated)
 	}
+}
+
+// SlowCommits makes each commit through the API take d, during which another commit to the same branch
+// answers a 500, as Bitbucket answers one made while another to its branch is in progress.
+func (s *Server) SlowCommits(d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.commitTime = d
+}
+
+// awaitCommit marks branch as being committed to for the commit's time, during which the lock is
+// released so other requests are answered; s.mu is held before and after.
+func (s *Server) awaitCommit(repository *storedRepository, branch string) {
+	repository.committing[branch] = true
+	commitTime := s.commitTime
+	s.mu.Unlock()
+
+	time.Sleep(commitTime)
+
+	s.mu.Lock()
+	delete(repository.committing, branch)
+}
+
+// commitBranch returns the branch a commit's form goes to: the one it names, or the main branch.
+func (r *storedRepository) commitBranch(form map[string]string) string {
+	return cmp.Or(form[formBranch], r.repository.MainBranch.Name)
 }
 
 // replaceBytesNotUTF8 replaces each byte of content that is not UTF-8 with U+FFFD, as Bitbucket does to a
@@ -130,10 +169,7 @@ const (
 // answer for. The lock is held.
 func (r *storedRepository) commitFiles(form map[string]string, checkPush bool) (string, string) {
 	mainBranch := r.repository.MainBranch.Name
-	branch := form[formBranch]
-	if branch == "" {
-		branch = mainBranch
-	}
+	branch := r.commitBranch(form)
 
 	// Any field but Bitbucket's five names a file; in order, so the same form is refused the same way.
 	files := map[string]string{}
