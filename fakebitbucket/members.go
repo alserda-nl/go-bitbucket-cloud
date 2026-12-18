@@ -46,7 +46,8 @@ func NewAccount() models.Account {
 }
 
 // SeedWorkspaceMember makes an account a member of a workspace, as if it was invited in Bitbucket, and
-// returns it. It panics when SeedWorkspace did not store that workspace first.
+// returns it; User() is a member of every workspace already. It panics when SeedWorkspace did not
+// store that workspace first.
 func (s *Server) SeedWorkspaceMember(workspace models.Workspace, account models.Account) models.Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -60,8 +61,8 @@ func (s *Server) SeedWorkspaceMember(workspace models.Workspace, account models.
 	return account
 }
 
-// handleListMembers lists the workspace's members: the account the fake's credentials belong to, then the
-// ones SeedWorkspaceMember stored, in the order it stored them.
+// handleListMembers lists the workspace's members: the account the fake's credentials belong to,
+// then the ones SeedWorkspaceMember stored, in the order it stored them.
 func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	members := append([]models.Account{User()}, s.members[workspace.UUID]...)
 

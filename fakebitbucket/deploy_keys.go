@@ -87,8 +87,9 @@ func NewRSAKey(bits int) string {
 	return openSSHKey(keyTypeRSA, mpint(big.NewInt(int64(private.E))), mpint(private.N))
 }
 
-// SeedDeployKey stores a deploy key in a repository, as if it was added in Bitbucket, and returns it.
-// It panics when SeedRepository did not store that repository first.
+// SeedDeployKey stores a deploy key in a repository, as if it was added in Bitbucket, and returns it;
+// its Key is a type and base64 without a comment, as Bitbucket answers it. It panics when
+// SeedRepository did not store that repository first.
 func (s *Server) SeedDeployKey(repository models.Repository, key models.DeployKey) models.DeployKey {
 	s.mu.Lock()
 	defer s.mu.Unlock()

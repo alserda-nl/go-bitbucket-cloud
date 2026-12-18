@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// The types a schedule's create names, which every recorded create sent.
+// The types Bitbucket gives a schedule and its target, which a create names too.
 const (
 	pipelineScheduleType  = "pipeline_schedule"
 	pipelineRefTargetType = "pipeline_ref_target"
