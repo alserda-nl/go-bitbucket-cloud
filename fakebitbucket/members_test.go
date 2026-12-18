@@ -59,6 +59,12 @@ func TestServer_RefusesAMembersFilterAsBitbucketDoes(t *testing.T) {
 			expectedMessage: `fakebitbucket has no recorded answer for GET /2.0/workspaces/acme/members: the filter "user.email NOT IN (\"someone@example.com\")"`,
 		},
 		{
+			name:            "a quote that is not closed, which the fake has no recorded answer for",
+			filter:          `user.email IN ("someone@example.com)`,
+			expectedStatus:  http.StatusNotImplemented,
+			expectedMessage: `fakebitbucket has no recorded answer for GET /2.0/workspaces/acme/members: the filter "user.email IN (\"someone@example.com)"`,
+		},
+		{
 			name:            "an escape the fake has no recorded answer for",
 			filter:          `user.email IN ("tab\there@example.org")`,
 			expectedStatus:  http.StatusNotImplemented,

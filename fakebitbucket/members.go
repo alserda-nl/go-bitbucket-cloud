@@ -132,6 +132,10 @@ func emailFilter(filter string) ([]string, int, string) {
 	for rest := list; ; {
 		email, after, ok := cutQuoted(strings.TrimSpace(rest))
 		after = strings.TrimSpace(after)
+		if !ok && strings.HasPrefix(after, `"`) {
+			return nil, http.StatusNotImplemented, fmt.Sprintf("the filter %q", filter)
+		}
+
 		if !ok || (after != "" && !strings.HasPrefix(after, ",")) {
 			return nil, http.StatusBadRequest, fmt.Sprintf("Invalid filter query expression: Illegal character in input: '%s)', line: 1, error", after)
 		}
