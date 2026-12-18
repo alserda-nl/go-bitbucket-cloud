@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"time"
-	"unicode/utf8"
+	"unicode/utf16"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
@@ -29,7 +29,7 @@ var (
 	runnerCustomLabelsSample []byte
 )
 
-// A runner's limits and the labels Bitbucket gives one that lacks them.
+// A runner's limits, its name's in UTF-16 units as Bitbucket counts, and the labels Bitbucket adds.
 const (
 	runnerNameLength      = 50
 	runnerCustomLabels    = 10
@@ -143,7 +143,7 @@ func runnerLabels(request runnerRequest) ([]string, []byte) {
 		return nil, runnerNameMissingSample
 	case *request.Name == "":
 		return nil, runnerNameEmptySample
-	case utf8.RuneCountInString(*request.Name) > runnerNameLength:
+	case len(utf16.Encode([]rune(*request.Name))) > runnerNameLength:
 		return nil, runnerNameTooLongSample
 	}
 

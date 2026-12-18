@@ -122,6 +122,11 @@ func TestServer_RefusesARunnerAsBitbucketDoes(t *testing.T) {
 			sample: "errors/runner-name-too-long.json",
 		},
 		{
+			name:   "a name of 26 emoji",
+			body:   fmt.Sprintf(`{"name": %q}`, strings.Repeat("\U0001F600", 26)),
+			sample: "errors/runner-name-too-long.json",
+		},
+		{
 			name:   "a label with capitals",
 			body:   `{"name": "build", "labels": ["self.hosted", "linux", "Upper.Case"]}`,
 			sample: "errors/runner-label-not-allowed.json",
@@ -181,6 +186,15 @@ func TestServer_TakesARunnerNameOf50CharactersAndTenCustomLabels(t *testing.T) {
 	body := fmt.Sprintf(`{"name": %q, "labels": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9"]}`, strings.Repeat("é", 50))
 
 	answer := sendBody(t, fake, http.MethodPost, runnersPath, body)
+
+	assert.Equal(t, http.StatusOK, answer.status)
+}
+
+func TestServer_TakesARunnerNameOf25Emoji(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededWorkspace(fake, "acme")
+
+	answer := sendBody(t, fake, http.MethodPost, runnersPath, fmt.Sprintf(`{"name": %q}`, strings.Repeat("\U0001F600", 25)))
 
 	assert.Equal(t, http.StatusOK, answer.status)
 }

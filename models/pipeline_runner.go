@@ -58,7 +58,7 @@ type PipelineRunnerVersion struct {
 
 // PipelineRunnerRequest is what a runner's create and update send.
 type PipelineRunnerRequest struct {
-	// Name is the runner's name, 1 to 50 characters.
+	// Name is the runner's name, 1 to 50 UTF-16 units, as Bitbucket counts: an emoji counts twice.
 	Name string `json:"name"`
 	// Labels take one platform label and at most 10 custom labels of lowercase letters, digits and dots;
 	// Bitbucket adds self.hosted and linux when they are missing, so an update without labels resets them.
