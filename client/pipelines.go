@@ -128,7 +128,34 @@ func (a *PipelinesArea) DeleteDeploymentVariable(ctx context.Context, workspace,
 // them: all of them unless a ListOption says otherwise. An API token needs the scope
 // read:runner:bitbucket.
 func (a *PipelinesArea) ListWorkspaceRunners(ctx context.Context, workspace string, opts ...ListOption) ([]models.PipelineRunner, error) {
-	return list[models.PipelineRunner](ctx, a.client, apiPath("workspaces", workspace, "pipelines-config", "runners"), runnersLargestPage, opts)
+	return list[models.PipelineRunner](ctx, a.client, workspaceRunners(workspace), runnersLargestPage, opts)
+}
+
+// CreateWorkspaceRunner creates a self-hosted runner in a workspace. Its answer is the only one that
+// holds the runner's OAuth client secret, which a runner process needs to register. Two runners may
+// share a name. An API token needs the scopes read:runner:bitbucket and write:runner:bitbucket.
+func (a *PipelinesArea) CreateWorkspaceRunner(ctx context.Context, workspace string, runner models.PipelineRunnerRequest) (*models.PipelineRunner, error) {
+	return callFor[models.PipelineRunner](ctx, a.client, http.MethodPost, workspaceRunners(workspace), runner)
+}
+
+// GetWorkspaceRunner reads a workspace's runner by its UUID in braces, without its OAuth client secret.
+// One that is not there fails with an error matching ErrNotFound. An API token needs the scope
+// read:runner:bitbucket.
+func (a *PipelinesArea) GetWorkspaceRunner(ctx context.Context, workspace, runnerUUID string) (*models.PipelineRunner, error) {
+	return callFor[models.PipelineRunner](ctx, a.client, http.MethodGet, append(workspaceRunners(workspace), runnerUUID), nil)
+}
+
+// UpdateWorkspaceRunner replaces a runner's name and labels. Bitbucket can answer with the runner as it
+// was before the change, so read it again for the new one. An API token needs the scopes
+// read:runner:bitbucket and write:runner:bitbucket.
+func (a *PipelinesArea) UpdateWorkspaceRunner(ctx context.Context, workspace, runnerUUID string, runner models.PipelineRunnerRequest) (*models.PipelineRunner, error) {
+	return callFor[models.PipelineRunner](ctx, a.client, http.MethodPut, append(workspaceRunners(workspace), runnerUUID), runner)
+}
+
+// DeleteWorkspaceRunner deletes a workspace's runner. One that is not there fails with an error matching
+// ErrNotFound. An API token needs the scope write:runner:bitbucket.
+func (a *PipelinesArea) DeleteWorkspaceRunner(ctx context.Context, workspace, runnerUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, append(workspaceRunners(workspace), runnerUUID), nil, nil, nil)
 }
 
 // CreateSchedule creates a schedule in a repository. Bitbucket makes the same schedule twice and refuses
@@ -194,6 +221,11 @@ func repositoryVariables(workspace, repoSlug string) []string {
 // deploymentVariables is the path of a deployment environment's variables.
 func deploymentVariables(workspace, repoSlug, environmentUUID string) []string {
 	return apiPath("repositories", workspace, repoSlug, "deployments_config", "environments", environmentUUID, "variables")
+}
+
+// workspaceRunners is the path of a workspace's runners.
+func workspaceRunners(workspace string) []string {
+	return apiPath("workspaces", workspace, "pipelines-config", "runners")
 }
 
 // schedules is the path of a repository's schedules.
