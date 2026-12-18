@@ -25,7 +25,7 @@ func TestWorkspaceRunners_ARunnerIsCreatedReadUpdatedAndDeleted(t *testing.T) {
 
 	then.the_runner_is_read_with("renamed", "self.hosted", "linux", "other")
 
-	// Deleted, the runner is not found any more, and neither is a second delete.
+	// A deleted runner is not found, by a read or by a second delete.
 	when.the_runner_is_deleted().
 		and().the_runner_is_read()
 

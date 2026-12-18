@@ -49,6 +49,7 @@ func (s *runnerStage) the_runner_is_updated(name string, labels ...string) *runn
 		Name:   name,
 		Labels: labels,
 	})
+	// A read chained after the update sets err again, so the update's own is checked here.
 	s.require.NoError(s.err)
 	return s
 }
