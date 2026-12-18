@@ -3,7 +3,6 @@ package fakebitbucket
 import (
 	_ "embed"
 	"fmt"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -39,13 +38,10 @@ const (
 	schedulesLimit = 100
 	// schedulesDefaultPage is the list's page size when none is asked, which holds them all.
 	schedulesDefaultPage = schedulesLimit
-	// schedulesLargestPage is the largest page size the list takes: Bitbucket takes one larger than the
-	// schedules a repository holds.
-	schedulesLargestPage = math.MaxInt
+	// schedulesLargestPage is the largest page size the fake's list takes, one more than a repository
+	// holds; Bitbucket's takes it too.
+	schedulesLargestPage = schedulesLimit + 1
 )
-
-// scheduleTargetType is the type of every schedule's target.
-const scheduleTargetType = "pipeline_ref_target"
 
 // NewSchedule returns an enabled schedule of a custom pipeline on main as Bitbucket answers one, with a
 // UUID no other builder call returns. It stores nothing: SeedSchedule puts it in a fake.
@@ -105,12 +101,9 @@ func (s *Server) handleCreateSchedule(w http.ResponseWriter, r *http.Request, re
 	schedule.UpdatedOn = schedule.CreatedOn
 	schedule.CronPattern = body.CronPattern
 	schedule.Enabled = body.Enabled == nil || *body.Enabled
-	schedule.Target = models.PipelineScheduleTarget{
-		RefName:  body.Target.RefName,
-		RefType:  body.Target.RefType,
-		Selector: *body.Target.Selector,
-		Type:     scheduleTargetType,
-	}
+	schedule.Target.RefName = body.Target.RefName
+	schedule.Target.RefType = body.Target.RefType
+	schedule.Target.Selector = *body.Target.Selector
 
 	repository.schedules = append(repository.schedules, schedule)
 
