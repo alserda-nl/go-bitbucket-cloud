@@ -69,7 +69,7 @@ type WebhookSubscriptionRequest struct {
 	Active bool `json:"active"`
 	// Description is the webhook's title.
 	Description string `json:"description"`
-	// Events are the events to send a request for, at least one; Bitbucket sorts them and drops a repeat.
+	// Events are the events to send a request for, at least one, answered each once in Bitbucket's order.
 	Events []string `json:"events"`
 	// HistoryEnabled keeps the webhook's requests for viewing; Bitbucket stores false on the Free plan.
 	HistoryEnabled bool `json:"history_enabled"`

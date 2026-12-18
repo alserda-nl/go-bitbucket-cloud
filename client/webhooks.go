@@ -25,9 +25,9 @@ func (a *WebhooksArea) ListWorkspaceHooks(ctx context.Context, workspace string,
 	return list[models.WebhookSubscription](ctx, a.client, apiPath("workspaces", workspace, "hooks"), hooksLargestPage, opts)
 }
 
-// CreateRepositoryHook creates a webhook in a repository and answers it with its events sorted. The same
-// URL and events twice make two webhooks. An API token needs the scopes read:webhook:bitbucket and
-// write:webhook:bitbucket.
+// CreateRepositoryHook creates a webhook in a repository and answers it, each event once in Bitbucket's
+// own order. The same URL and events twice make two webhooks. An API token needs the scopes
+// read:webhook:bitbucket and write:webhook:bitbucket.
 func (a *WebhooksArea) CreateRepositoryHook(ctx context.Context, workspace, repoSlug string, hook models.WebhookSubscriptionRequest) (*models.WebhookSubscription, error) {
 	return callFor[models.WebhookSubscription](ctx, a.client, http.MethodPost, repositoryHooks(workspace, repoSlug), hook)
 }

@@ -105,10 +105,10 @@ func (s *hookStage) the_hook_was_created() *hookStage {
 	return s
 }
 
-func (s *hookStage) the_hook_is_read_as_created_with_its_events_sorted(events ...string) *hookStage {
+func (s *hookStage) the_hook_is_read_as_created_with_each_event_once(events ...string) *hookStage {
 	s.require.NoError(s.err)
 	s.assert.Equal(s.created.UUID, s.read.UUID)
-	s.assert.Equal(events, s.read.Events)
+	s.assert.ElementsMatch(events, s.read.Events)
 	s.assert.Equal(s.request.URL, s.read.URL)
 	s.assert.Equal(s.request.Description, s.read.Description)
 	s.assert.True(s.read.Active)

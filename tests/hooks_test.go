@@ -14,7 +14,7 @@ func TestRepositoryHooks_AHookIsCreatedReadUpdatedListedAndDeleted(t *testing.T)
 	when.a_hook_is_created_with_the_events("repo:updated", "pullrequest:fulfilled", "repo:push").
 		and().the_hook_is_read()
 
-	then.the_hook_is_read_as_created_with_its_events_sorted("pullrequest:fulfilled", "repo:push", "repo:updated")
+	then.the_hook_is_read_as_created_with_each_event_once("pullrequest:fulfilled", "repo:push", "repo:updated")
 
 	when.the_hook_is_updated_with_the_description("Builds").
 		and().the_hook_is_read()
