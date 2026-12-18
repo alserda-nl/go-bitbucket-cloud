@@ -1,0 +1,14 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {},
+        "key": "result-service.schedule.unsupported-reference-type"
+      },
+      "detail": "Only branches are supported as reference type",
+      "message": "Bad request"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

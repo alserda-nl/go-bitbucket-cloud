@@ -8,6 +8,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `branch.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | 3 UUIDs, 5 names, 1 commit hash, 1 error ID, 1 avatar |
 | `branching-model-settings.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | 2 names |
 | `commits.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/commits/{revision}` | 3 UUIDs, 5 names, 2 commit hashes, 1 error ID, 1 avatar |
+| `deploy-key.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deploy-keys/{key_id}` | 1 UUID, 2 names, 1 deploy key comment, 1 deploy key label, 1 deploy key number |
 | `deployment-variable-created.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 4 UUIDs |
 | `deployment-variable.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | 1 UUID |
 | `environment.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 1 UUID |
@@ -24,6 +25,10 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/branch-restriction-unknown-kind.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-user-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 UUID |
 | `errors/commit-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
+| `errors/deploy-key-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deploy-keys` | nothing |
+| `errors/deploy-key-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deploy-keys` | nothing |
+| `errors/deploy-key-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deploy-keys/{key_id}` | nothing |
+| `errors/deploy-key-too-short.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deploy-keys` | nothing |
 | `errors/deployment-variable-read-refused.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | nothing |
 | `errors/development-branch-next-to-main-branch.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/development-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
@@ -53,6 +58,11 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/repository-variables-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables` | nothing |
 | `errors/revision-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/runner-not-found.json` | `DELETE /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID |
+| `errors/schedule-cron-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | nothing |
+| `errors/schedule-limit-reached.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | nothing |
+| `errors/schedule-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 3 UUIDs |
+| `errors/schedule-reference-type-unsupported.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | nothing |
+| `errors/schedule-request-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | nothing |
 | `errors/schedule-server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | 1 error ID |
 | `errors/scope-refused.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | 1 error ID |
@@ -63,11 +73,13 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/variable-secured-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
+| `pipeline-schedule.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 1 UUID, 1 custom pipeline name |
 | `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 2 names |
 | `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 description, 1 project name |
 | `repository-variable.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables/{variable_uuid}` | 1 UUID |
 | `repository.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | 3 UUIDs, 3 names, 1 project name |
 | `runner.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID, 1 name, 1 OAuth client ID |
 | `webhook.json` | `GET /2.0/workspaces/{workspace}/hooks/{uid}` | 2 UUIDs, 1 name, 1 description |
+| `workspace-members.json` | `GET /2.0/workspaces/{workspace}/members` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `workspace-variable.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 1 UUID |
 | `workspace.json` | `GET /2.0/workspaces/{workspace}` | 1 UUID, 1 name |

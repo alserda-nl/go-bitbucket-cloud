@@ -23,6 +23,8 @@ func TestServer_RefusesACreateBodyItCannotRead(t *testing.T) {
 		"/2.0/workspaces/acme/projects",
 		"/2.0/repositories/acme/other",
 		"/2.0/repositories/acme/website/environments",
+		"/2.0/repositories/acme/website/pipelines_config/schedules",
+		"/2.0/repositories/acme/website/deploy-keys",
 	} {
 		assert.Equal(t, http.StatusBadRequest, sendBody(t, fake, http.MethodPost, path, `not JSON`).status, "POST %s", path)
 	}
@@ -392,6 +394,7 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
 	repository := seededRepository(fake, workspace, project, "website")
 	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
+	schedule := fake.SeedSchedule(repository, fakebitbucket.NewSchedule())
 
 	cases := []struct {
 		name   string
@@ -422,6 +425,11 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 			name:   "an environment's change",
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/environments/" + url.PathEscape(environment.UUID) + "/changes",
+		},
+		{
+			name:   "a schedule's update",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/pipelines_config/schedules/" + url.PathEscape(schedule.UUID),
 		},
 	}
 

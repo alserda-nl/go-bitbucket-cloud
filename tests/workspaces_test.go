@@ -41,3 +41,16 @@ func TestWorkspaces_AnUnknownWorkspaceIsNotFound(t *testing.T) {
 
 	then.the_workspace_is_not_found()
 }
+
+func TestWorkspaces_TheMembersListHoldsEveryMember(t *testing.T) {
+	// The fake's own account is a member of every workspace, besides the members seeded.
+	given, when, then := newWorkspaceStage(t)
+
+	given.a_private_workspace("acme").
+		and().n_members_besides_the_fakes_account(120)
+
+	when.the_members_are_listed()
+
+	then.n_members_are_listed(121).
+		and().the_list_took_n_pages(2)
+}

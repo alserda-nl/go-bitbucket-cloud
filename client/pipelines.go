@@ -13,6 +13,9 @@ const (
 	variablesLargestPage = 100
 	// runnersLargestPage is the largest page the runners list is asked for.
 	runnersLargestPage = 100
+	// schedulesLargestPage is the largest page the schedules list is asked for; a repository holds at
+	// most 100 schedules.
+	schedulesLargestPage = 100
 )
 
 // PipelinesArea holds the calls of the Pipelines group of Atlassian's API reference. For the
@@ -128,6 +131,37 @@ func (a *PipelinesArea) ListWorkspaceRunners(ctx context.Context, workspace stri
 	return list[models.PipelineRunner](ctx, a.client, apiPath("workspaces", workspace, "pipelines-config", "runners"), runnersLargestPage, opts)
 }
 
+// CreateSchedule creates a schedule in a repository. Bitbucket makes the same schedule twice and refuses
+// a repository's 101st with 403. An API token needs the scopes read:pipeline:bitbucket and
+// write:pipeline:bitbucket.
+func (a *PipelinesArea) CreateSchedule(ctx context.Context, workspace, repoSlug string, schedule models.PipelineScheduleRequest) (*models.PipelineSchedule, error) {
+	return callFor[models.PipelineSchedule](ctx, a.client, http.MethodPost, schedules(workspace, repoSlug), schedule)
+}
+
+// GetSchedule reads a repository's schedule by its UUID in braces. One that is not there fails with an
+// error matching ErrNotFound. An API token needs the scope read:pipeline:bitbucket.
+func (a *PipelinesArea) GetSchedule(ctx context.Context, workspace, repoSlug, scheduleUUID string) (*models.PipelineSchedule, error) {
+	return callFor[models.PipelineSchedule](ctx, a.client, http.MethodGet, append(schedules(workspace, repoSlug), scheduleUUID), nil)
+}
+
+// UpdateSchedule turns a schedule on or off, the only change Bitbucket makes to one. An API token needs
+// the scopes read:pipeline:bitbucket and write:pipeline:bitbucket.
+func (a *PipelinesArea) UpdateSchedule(ctx context.Context, workspace, repoSlug, scheduleUUID string, update models.PipelineScheduleUpdate) (*models.PipelineSchedule, error) {
+	return callFor[models.PipelineSchedule](ctx, a.client, http.MethodPut, append(schedules(workspace, repoSlug), scheduleUUID), update)
+}
+
+// DeleteSchedule deletes a repository's schedule; Bitbucket answers 204 for one that is not there too.
+// An API token needs the scope write:pipeline:bitbucket.
+func (a *PipelinesArea) DeleteSchedule(ctx context.Context, workspace, repoSlug, scheduleUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, append(schedules(workspace, repoSlug), scheduleUUID), nil, nil, nil)
+}
+
+// ListSchedules returns a repository's schedules: all of them unless a ListOption says otherwise. An
+// API token needs the scope read:pipeline:bitbucket.
+func (a *PipelinesArea) ListSchedules(ctx context.Context, workspace, repoSlug string, opts ...ListOption) ([]models.PipelineSchedule, error) {
+	return list[models.PipelineSchedule](ctx, a.client, schedules(workspace, repoSlug), schedulesLargestPage, opts)
+}
+
 // workspaceVariables is the path of a workspace's variables; its "pipelines-config" has a hyphen.
 func workspaceVariables(workspace string) []string {
 	return apiPath("workspaces", workspace, "pipelines-config", "variables")
@@ -141,4 +175,9 @@ func repositoryVariables(workspace, repoSlug string) []string {
 // deploymentVariables is the path of a deployment environment's variables.
 func deploymentVariables(workspace, repoSlug, environmentUUID string) []string {
 	return apiPath("repositories", workspace, repoSlug, "deployments_config", "environments", environmentUUID, "variables")
+}
+
+// schedules is the path of a repository's schedules.
+func schedules(workspace, repoSlug string) []string {
+	return apiPath("repositories", workspace, repoSlug, "pipelines_config", "schedules")
 }

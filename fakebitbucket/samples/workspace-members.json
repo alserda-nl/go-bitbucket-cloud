@@ -1,0 +1,50 @@
+{
+  "page": 1,
+  "pagelen": 50,
+  "size": 1,
+  "values": [
+    {
+      "links": {
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/workspaces/name-1/members/%7B00000000-0000-4000-8000-000000000001%7D"
+        }
+      },
+      "type": "workspace_membership",
+      "user": {
+        "account_id": "557058:00000000-0000-4000-8000-000000000002",
+        "display_name": "name-3",
+        "links": {
+          "avatar": {
+            "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+          },
+          "html": {
+            "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000001%7D/"
+          },
+          "self": {
+            "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000001%7D"
+          }
+        },
+        "nickname": "name-3",
+        "type": "user",
+        "uuid": "{00000000-0000-4000-8000-000000000001}"
+      },
+      "workspace": {
+        "links": {
+          "avatar": {
+            "href": "https://bitbucket.org/workspaces/name-1/avatar/?ts=1791660648"
+          },
+          "html": {
+            "href": "https://bitbucket.org/name-1/"
+          },
+          "self": {
+            "href": "https://api.bitbucket.org/2.0/workspaces/name-1"
+          }
+        },
+        "name": "name-1",
+        "slug": "name-1",
+        "type": "workspace",
+        "uuid": "{00000000-0000-4000-8000-000000000003}"
+      }
+    }
+  ]
+}

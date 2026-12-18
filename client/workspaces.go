@@ -7,9 +7,13 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// projectsLargestPage is the largest page the projects list takes: Bitbucket refuses 101 with 400
-// "Invalid pagelen".
-const projectsLargestPage = 100
+// The largest pages the Workspaces lists take: Bitbucket refuses 101 with 400 "Invalid pagelen".
+const (
+	// projectsLargestPage is the largest page the projects list takes.
+	projectsLargestPage = 100
+	// membersLargestPage is the largest page the members list takes.
+	membersLargestPage = 100
+)
 
 // WorkspacesArea holds the calls of the Workspaces group of Atlassian's API reference.
 type WorkspacesArea struct {
@@ -31,4 +35,10 @@ func (a *WorkspacesArea) Get(ctx context.Context, workspace string) (*models.Wor
 // Atlassian's API reference lists this call in the Workspaces group only.
 func (a *WorkspacesArea) ListProjects(ctx context.Context, workspace string, opts ...ListOption) ([]models.Project, error) {
 	return list[models.Project](ctx, a.client, apiPath("workspaces", workspace, "projects"), projectsLargestPage, opts)
+}
+
+// ListMembers returns a workspace's members: all of them, in pages of 100, unless a ListOption says
+// otherwise. An API token needs the scope read:workspace:bitbucket.
+func (a *WorkspacesArea) ListMembers(ctx context.Context, workspace string, opts ...ListOption) ([]models.WorkspaceMembership, error) {
+	return list[models.WorkspaceMembership](ctx, a.client, apiPath("workspaces", workspace, "members"), membersLargestPage, opts)
 }

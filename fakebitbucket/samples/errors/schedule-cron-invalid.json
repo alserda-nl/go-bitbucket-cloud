@@ -1,0 +1,14 @@
+{
+  "body": {
+    "error": {
+      "data": {
+        "arguments": {},
+        "key": "result-service.schedule.schedule-creation-failed"
+      },
+      "detail": "Response Summary: HttpResponseSummary{httpStatusCode=422, httpStatusMessage=Unprocessable Entity, bodyAsString={\"errors\":[\"Type is set to `cron`, but expression is not a valid QUARTZ CRON expression (expected format like '0 0-5 14 * * ?')\"]}}",
+      "message": "Bad request"
+    }
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

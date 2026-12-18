@@ -1,0 +1,17 @@
+{
+  "created_on": "2026-10-16T04:40:47.776264424Z",
+  "cron_pattern": "0 0 3 29 2 ? *",
+  "enabled": true,
+  "target": {
+    "ref_name": "main",
+    "ref_type": "branch",
+    "selector": {
+      "pattern": "pipeline-1",
+      "type": "custom"
+    },
+    "type": "pipeline_ref_target"
+  },
+  "type": "pipeline_schedule",
+  "updated_on": "2026-10-16T04:40:47.776264424Z",
+  "uuid": "{00000000-0000-4000-8000-000000000001}"
+}

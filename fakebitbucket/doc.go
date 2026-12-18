@@ -32,15 +32,21 @@
 //     update that moves its object to a new key or slug.
 //   - The variables of a repository it does not have answer the 404 Bitbucket answers right after a
 //     repository's create; the fake has no recorded answer for a repository that does not exist.
-//   - In the variables, runners and deployment environments lists, pagelen is the page size, where
-//     Bitbucket answers the number of items on the page.
+//   - In the variables, runners, deployment environments and schedules lists, pagelen is the page size,
+//     where Bitbucket answers the number of items on the page.
 //   - The first switch on of a repository's pipelines makes its hidden environments at once, where
 //     Bitbucket takes a few seconds. The fake has no recorded answer for a switch on after a first
 //     switch off, which makes them, or for one after every environment was deleted, which does not.
 //   - A repository name is refused when it makes the slug of another repository, or of another
 //     repository's name; Bitbucket's refusal is known for names that differ in case or a space for a dash.
 //   - The webhooks list answers the oldest first; the fake has no recorded answer that shows
-//     Bitbucket's order.
+//     Bitbucket's order. The schedules list answers the oldest first too, where Bitbucket's order
+//     follows neither their creation nor their UUIDs.
+//   - A schedule's cron pattern is refused when it has neither six nor seven fields, or "?" in both or
+//     neither of day-of-month and day-of-week; the fake takes the other patterns Quartz refuses.
+//   - A deploy key is read for its type, its base64 holding a key of that type, and an RSA key's
+//     length, no further.
+//   - The account the fake's credentials belong to is a member of every workspace, listed first.
 //   - A variable's or an environment's UUID in a path matches in any case; Bitbucket's answers write
 //     UUIDs in lowercase.
 //   - A commit by an author that is not "Name <email>" answers 501, where Bitbucket answers 400. A
