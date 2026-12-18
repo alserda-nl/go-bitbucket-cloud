@@ -93,6 +93,24 @@ func TestServer_KeepsAHooksSecretUntilAnUpdateSendsItEmptyOrNull(t *testing.T) {
 	}
 }
 
+func TestServer_ReplacesAHooksFieldsOnAnUpdate(t *testing.T) {
+	fake, _ := seededRepositoryIn(t, "acme", "website")
+	created := sendBody(t, fake, http.MethodPost, hooksPath, `{"url": "https://example.com/hook", "events": ["repo:push"], "active": true}`)
+	path := fmt.Sprintf("%s/%s", hooksPath, url.PathEscape(created.body["uuid"].(string)))
+
+	updated := sendBody(t, fake, http.MethodPut, path, `{"url": "https://example.com/other", "events": ["repo:updated", "pullrequest:fulfilled"], "active": false, "skip_cert_verification": true, "description": "Other"}`)
+	read := send(t, fake, http.MethodGet, path)
+
+	require.Equal(t, http.StatusOK, updated.status)
+	for _, answer := range []map[string]any{updated.body, read.body} {
+		assert.Equal(t, "https://example.com/other", answer["url"])
+		assert.Equal(t, []any{"pullrequest:fulfilled", "repo:updated"}, answer["events"])
+		assert.Equal(t, false, answer["active"])
+		assert.Equal(t, true, answer["skip_cert_verification"])
+		assert.Equal(t, "Other", answer["description"])
+	}
+}
+
 func TestServer_RefusesAHookAsBitbucketDoes(t *testing.T) {
 	cases := []struct {
 		name   string
