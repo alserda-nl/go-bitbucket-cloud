@@ -14,15 +14,18 @@ type workspaceStage struct {
 
 	login client.Credential
 
-	read    *models.Workspace
+	read *models.Workspace
+	// seeded holds the members a_member_with_the_address seeded, by their address.
+	seeded  map[string]models.Account
 	members []models.WorkspaceMembership
 	err     error
 }
 
 func newWorkspaceStage(t *testing.T) (*workspaceStage, *workspaceStage, *workspaceStage) {
 	s := &workspaceStage{
-		stage: newStage(t),
-		login: apiToken(),
+		stage:  newStage(t),
+		login:  apiToken(),
+		seeded: map[string]models.Account{},
 	}
 
 	return s, s, s
@@ -48,6 +51,13 @@ func (s *workspaceStage) n_members_besides_the_fakes_account(count int) *workspa
 	return s
 }
 
+func (s *workspaceStage) a_member_with_the_address(email string) *workspaceStage {
+	account := fakebitbucket.NewAccount()
+	account.Email = email
+	s.seeded[email] = s.fake.SeedWorkspaceMember(s.workspace, account)
+	return s
+}
+
 func (s *workspaceStage) the_workspace_is_read(identifier string) *workspaceStage {
 	s.read, s.err = newClient(s.t, s.fake, s.login).Workspaces.Get(s.t.Context(), identifier)
 	return s
@@ -56,6 +66,15 @@ func (s *workspaceStage) the_workspace_is_read(identifier string) *workspaceStag
 func (s *workspaceStage) the_members_are_listed() *workspaceStage {
 	s.members, s.err = newClient(s.t, s.fake, s.login).Workspaces.ListMembers(s.t.Context(), s.workspace.Slug)
 	return s
+}
+
+func (s *workspaceStage) the_members_are_listed_by(emails ...string) *workspaceStage {
+	s.members, s.err = newClient(s.t, s.fake, s.login).Workspaces.ListMembersByEmail(s.t.Context(), s.workspace.Slug, emails)
+	return s
+}
+
+func (s *workspaceStage) the_members_are_listed_by_the_fakes_address() *workspaceStage {
+	return s.the_members_are_listed_by(fakebitbucket.Email)
 }
 
 func (s *workspaceStage) the_workspace_is_read_by_its_uuid() *workspaceStage {
@@ -86,4 +105,36 @@ func (s *workspaceStage) n_members_are_listed(count int) *workspaceStage {
 func (s *workspaceStage) the_list_took_n_pages(count int) *workspaceStage {
 	s.checkRequestCount(fmt.Sprintf("/2.0/workspaces/%s/members", s.workspace.Slug), count)
 	return s
+}
+
+func (s *workspaceStage) only_the_member_with_the_address_is_listed(email string) *workspaceStage {
+	s.require.NoError(s.err)
+	s.require.Len(s.members, 1)
+	s.assert.Equal(s.seeded[email].UUID, s.members[0].User.UUID)
+	s.assert.Equal(email, s.members[0].User.Email)
+	return s
+}
+
+func (s *workspaceStage) only_the_fakes_account_is_listed() *workspaceStage {
+	s.require.NoError(s.err)
+	s.require.Len(s.members, 1)
+	s.assert.Equal(fakebitbucket.User().UUID, s.members[0].User.UUID)
+	s.assert.Equal(fakebitbucket.Email, s.members[0].User.Email)
+	return s
+}
+
+func (s *workspaceStage) the_filter_is_refused_before_any_request() *workspaceStage {
+	s.assert.ErrorIs(s.err, client.ErrInvalidOption)
+	s.checkRequestCount(fmt.Sprintf("/2.0/workspaces/%s/members", s.workspace.Slug), 0)
+	return s
+}
+
+// addresses returns count addresses no member has.
+func addresses(count int) []string {
+	emails := make([]string, 0, count)
+	for i := range count {
+		emails = append(emails, fmt.Sprintf("nobody-%d@example.org", i))
+	}
+
+	return emails
 }
