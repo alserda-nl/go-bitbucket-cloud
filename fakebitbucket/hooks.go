@@ -198,8 +198,8 @@ func (s *Server) handleListRepositoryHooks(w http.ResponseWriter, r *http.Reques
 	writePage(w, r, items, hooksDefaultPage, hooksLargestPage, "page", "size")
 }
 
-// apply sets the webhook's fields from a create's or update's body. Its events become Bitbucket's sorted
-// set, and history_enabled stays false, as Bitbucket stores it on the Free plan.
+// apply sets the webhook's fields from a create's or update's body: its events in alphabetical order
+// without duplicates, and history_enabled false, as Bitbucket stores it on the Free plan.
 func (h *storedHook) apply(body hookRequest) {
 	h.hook.Active = body.Active
 	h.hook.Description = body.Description

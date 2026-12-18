@@ -47,6 +47,8 @@
 //     HTTP and any other IP address answer 501; every host name is taken.
 //   - A webhook's update is taken as a whole, a field it leaves out as false or empty, as a create
 //     takes it; Bitbucket's answer to an update that leaves out a field is recorded for events only.
+//   - A webhook's events are answered in alphabetical order without duplicates. Bitbucket answers them
+//     without duplicates in an order of its own: issue:created, issue:comment_created, issue:updated.
 //   - A key pair is stored as sent, neither half read; one with an empty public key answers 501.
 //   - A schedule's cron pattern is refused when it has neither six nor seven fields, or "?" in both or
 //     neither of day-of-month and day-of-week; the fake takes the other patterns Quartz refuses.
