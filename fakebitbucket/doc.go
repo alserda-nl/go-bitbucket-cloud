@@ -39,9 +39,15 @@
 //     switch off, which makes them, or for one after every environment was deleted, which does not.
 //   - A repository name is refused when it makes the slug of another repository, or of another
 //     repository's name; Bitbucket's refusal is known for names that differ in case or a space for a dash.
-//   - The webhooks list answers the oldest first; the fake has no recorded answer that shows
+//   - A workspace's webhooks list answers the oldest first; the fake has no recorded answer that shows
 //     Bitbucket's order. The schedules list answers the oldest first too, where Bitbucket's order
 //     follows neither their creation nor their UUIDs.
+//   - A webhook's URL is refused when it does not parse or names a private IP address, an IPv6 one
+//     too, where Bitbucket's refusal is recorded for an IPv4 one. An empty URL, a scheme other than
+//     HTTP and any other IP address answer 501; every host name is taken.
+//   - A webhook's update is taken as a whole, a field it leaves out as false or empty, as a create
+//     takes it; Bitbucket's answer to an update that leaves out a field is recorded for events only.
+//   - A key pair is stored as sent, neither half read; one with an empty public key answers 501.
 //   - A schedule's cron pattern is refused when it has neither six nor seven fields, or "?" in both or
 //     neither of day-of-month and day-of-week; the fake takes the other patterns Quartz refuses.
 //   - A deploy key is read for its type, its base64 holding a key of that type, and an RSA key's

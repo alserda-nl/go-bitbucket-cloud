@@ -57,6 +57,7 @@ func TestAnswers(t *testing.T) {
 	}
 	deployKey := fake.SeedDeployKey(repository, fakebitbucket.NewDeployKey())
 	fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
+	repositoryHook := fake.SeedRepositoryHook(repository, fakebitbucket.NewRepositoryHook())
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (
@@ -77,6 +78,13 @@ func TestAnswers(t *testing.T) {
 		return fmt.Sprintf("/2.0/workspaces/acme/members?q=%s", url.QueryEscape(filter))
 	}
 	newKey := fakebitbucket.NewEd25519Key()
+	hooks := "/2.0/repositories/acme/website/hooks"
+	hookPath := fmt.Sprintf("%s/%s", hooks, url.PathEscape(repositoryHook.UUID))
+	newHook := func(address, events, more string) string {
+		return fmt.Sprintf(`{"url": %q, "description": "Deploys", "active": true, "events": %s%s}`, address, events, more)
+	}
+	keyPair := "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair"
+	pair := fakebitbucket.NewSSHKeyPair()
 	mainBranch := source.MainBranch.Name
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 	requests := []struct {
@@ -421,6 +429,70 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodGet, path: deployKeys + "/1"},
 		{method: http.MethodDelete, path: deployKeyPath},
 		{method: http.MethodDelete, path: deployKeyPath},
+		{method: http.MethodGet, path: hooks},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("https://example.com/hook", `["repo:updated", "repo:push"]`, `, "secret": "s3cret"`),
+		},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("https://example.com/hook", `["repo:pushed"]`, ""),
+		},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("https://example.com/hook", `["repo:created"]`, ""),
+		},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("https://example.com/hook", "[]", ""),
+		},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("not a url", `["repo:push"]`, ""),
+		},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("https://[fd00::1]/hook", `["repo:push"]`, ""),
+		},
+		{
+			method: http.MethodPost,
+			path:   hooks,
+			body:   newHook("https://example.com/hook", `["repo:push"]`, fmt.Sprintf(`, "secret": %q`, strings.Repeat("s", 129))),
+		},
+		{method: http.MethodGet, path: hookPath},
+		{
+			method: http.MethodPut,
+			path:   hookPath,
+			body:   newHook("https://example.com/hook", `["pullrequest:fulfilled", "repo:push"]`, ""),
+		},
+		{method: http.MethodDelete, path: hookPath},
+		{method: http.MethodGet, path: hookPath},
+		{method: http.MethodDelete, path: hookPath},
+		{method: http.MethodGet, path: keyPair},
+		{
+			method: http.MethodPut,
+			path:   keyPair,
+			body:   fmt.Sprintf(`{"private_key": %q, "public_key": %q}`, pair.PrivateKey, pair.PublicKey),
+		},
+		{
+			method: http.MethodPut,
+			path:   keyPair,
+			body:   fmt.Sprintf(`{"public_key": %q}`, pair.PublicKey),
+		},
+		{
+			method: http.MethodPut,
+			path:   keyPair,
+			body:   fmt.Sprintf(`{"private_key": %q}`, pair.PrivateKey),
+		},
+		{method: http.MethodGet, path: keyPair},
+		{method: http.MethodDelete, path: keyPair},
+		{method: http.MethodDelete, path: keyPair},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},

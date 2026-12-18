@@ -190,7 +190,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"DELETE " + deploymentVariables + variable:                  variablesRoute(s.handleDeploymentVariable),
 	}
 	maps.Copy(routes, s.sourceRoutes())
-	maps.Copy(routes, s.keyAndScheduleRoutes())
+	maps.Copy(routes, s.settingRoutes())
 
 	return routes
 }
@@ -228,11 +228,14 @@ func (s *Server) sourceRoutes() map[string]http.HandlerFunc {
 	}
 }
 
-// keyAndScheduleRoutes returns the routes of a repository's deploy keys and pipeline schedules.
-func (s *Server) keyAndScheduleRoutes() map[string]http.HandlerFunc {
+// settingRoutes returns the routes of what a repository's settings hold besides its variables and
+// environments: its deploy keys, webhooks, pipeline schedules and pipeline SSH key pair.
+func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 	const (
 		deployKeys = repositoryPattern + "/deploy-keys"
+		hooks      = repositoryPattern + "/hooks"
 		schedules  = repositoryPattern + "/pipelines_config/schedules"
+		keyPair    = repositoryPattern + "/pipelines_config/ssh/key_pair"
 	)
 
 	route := func(handle func(http.ResponseWriter, *http.Request, *storedRepository)) http.HandlerFunc {
@@ -244,11 +247,19 @@ func (s *Server) keyAndScheduleRoutes() map[string]http.HandlerFunc {
 		"POST " + deployKeys:                       route(s.handleCreateDeployKey),
 		"GET " + deployKeys + "/{key_id}":          route(s.handleGetDeployKey),
 		"DELETE " + deployKeys + "/{key_id}":       route(s.handleDeleteDeployKey),
+		"GET " + hooks:                             route(s.handleListRepositoryHooks),
+		"POST " + hooks:                            route(s.handleCreateRepositoryHook),
+		"GET " + hooks + "/{uid}":                  route(s.handleGetRepositoryHook),
+		"PUT " + hooks + "/{uid}":                  route(s.handleUpdateRepositoryHook),
+		"DELETE " + hooks + "/{uid}":               route(s.handleDeleteRepositoryHook),
 		"GET " + schedules:                         route(s.handleListSchedules),
 		"POST " + schedules:                        route(s.handleCreateSchedule),
 		"GET " + schedules + "/{schedule_uuid}":    route(s.handleGetSchedule),
 		"PUT " + schedules + "/{schedule_uuid}":    route(s.handleUpdateSchedule),
 		"DELETE " + schedules + "/{schedule_uuid}": route(s.handleDeleteSchedule),
+		"GET " + keyPair:                           route(s.handleGetSSHKeyPair),
+		"PUT " + keyPair:                           route(s.handlePutSSHKeyPair),
+		"DELETE " + keyPair:                        route(s.handleDeleteSSHKeyPair),
 	}
 }
 

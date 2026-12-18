@@ -220,7 +220,7 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 // returns Bitbucket's message refusing it, or a refused case the fake has no recorded answer for.
 func applyRestrictionValue(restriction *models.BranchRestriction, sent json.RawMessage) (refusal, unrecorded string) {
 	valueRange, valued := restrictionValueRanges[restriction.Kind]
-	if sent == nil || string(sent) == "null" {
+	if sent == nil || string(sent) == jsonNull {
 		if valued {
 			return fmt.Sprintf("kind %s requires value", restriction.Kind), ""
 		}
