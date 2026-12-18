@@ -134,6 +134,7 @@ func TestServer_ListsSchedulesOldestFirstInAPageOneLargerThanARepositoryHolds(t 
 	for _, schedule := range listed {
 		actual = append(actual, schedule.(map[string]any)["uuid"])
 	}
+
 	assert.Equal(t, expected, actual)
 }
 
