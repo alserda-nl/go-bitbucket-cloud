@@ -7,8 +7,8 @@ import "time"
 type PipelineRunner struct {
 	// CreatedOn is when the runner was created.
 	CreatedOn time.Time `json:"created_on"`
-	// Labels are the runner's labels: Bitbucket adds self.hosted and linux when they are missing, drops
-	// a repeated one and orders them its own way.
+	// Labels are the runner's labels: Bitbucket adds self.hosted, and linux when no platform label is
+	// given, drops a repeated one and orders them its own way.
 	Labels []string `json:"labels"`
 	// Name is the runner's name.
 	Name string `json:"name"`
@@ -42,12 +42,26 @@ type PipelineRunnerState struct {
 	Status string `json:"status"`
 	// UpdatedOn is when the state last changed.
 	UpdatedOn time.Time `json:"updated_on"`
-	// Version is the runner's software version; the runners list leaves it out, so it is nil there.
+	// Version is the runner's software version: a read always holds it, the list and an update's answer
+	// only once a runner process registered, and then with Current alone.
 	Version *PipelineRunnerVersion `json:"version,omitempty"`
 }
 
 // PipelineRunnerVersion is a runner's software version.
 type PipelineRunnerVersion struct {
-	// Version is the version, such as "6.1.2".
-	Version string `json:"version"`
+	// Version is the version Bitbucket names, such as "8.0.0".
+	Version string `json:"version,omitempty"`
+	// Current is the version the registered runner process runs.
+	Current string `json:"current,omitempty"`
+}
+
+// PipelineRunnerRequest is what a runner's create and update send.
+type PipelineRunnerRequest struct {
+	// Name is the runner's name, 1 to 50 UTF-16 code units, as Bitbucket counts: a character beyond
+	// U+FFFF, as most emoji are, counts as two.
+	Name string `json:"name"`
+	// Labels take one platform label and at most 10 custom labels of lowercase letters, digits and dots.
+	// Bitbucket adds self.hosted, and linux when no platform label is given; an update without labels
+	// resets them.
+	Labels []string `json:"labels,omitempty"`
 }

@@ -75,4 +75,9 @@
 //   - A repository that follows its project's branching model reads the default model, as the fake
 //     keeps no project model. A model's write stops the repository following it, a side effect
 //     Atlassian's reference calls deprecated.
+//   - A runner's labels are answered without repeats in the order sent, the labels Bitbucket adds
+//     coming last; Bitbucket answers them in an order of its own.
+//   - A runner's update is answered with the runner as it was, which Bitbucket answers most of the
+//     time, though not always.
+//   - A runner stays UNREGISTERED, as no runner process registers with the fake.
 package fakebitbucket

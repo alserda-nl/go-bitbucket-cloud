@@ -89,7 +89,7 @@ func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request, work
 }
 
 // handleListRunners lists a workspace's runners, newest first as Bitbucket does, each without its
-// version, which Bitbucket answers in a runner's read only.
+// version, which Bitbucket's list holds only for a registered runner.
 func (s *Server) handleListRunners(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	stored := s.runners[workspace.UUID]
 	runners := make([]any, 0, len(stored))

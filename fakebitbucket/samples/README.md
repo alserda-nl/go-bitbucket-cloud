@@ -64,7 +64,13 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-variables-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables` | nothing |
 | `errors/revision-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
+| `errors/runner-custom-labels.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |
+| `errors/runner-label-not-allowed.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |
+| `errors/runner-name-empty.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |
+| `errors/runner-name-missing.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |
+| `errors/runner-name-too-long.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |
 | `errors/runner-not-found.json` | `DELETE /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID |
+| `errors/runner-platform-labels.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |
 | `errors/schedule-cron-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | nothing |
 | `errors/schedule-limit-reached.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | nothing |
 | `errors/schedule-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 3 UUIDs |
