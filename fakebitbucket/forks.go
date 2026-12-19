@@ -20,7 +20,18 @@ var (
 	forkPublicInPrivateProjectSample []byte
 	//go:embed samples/errors/fork-not-allowed.json
 	forkNotAllowedSample []byte
+	//go:embed samples/errors/repository-not-available.json
+	repositoryNotAvailableSample []byte
 )
+
+// DelayNewForks makes every fork made from now on answer Bitbucket's 403 "Repository currently not
+// available." to its first reads and updates, as many as requests, as a new fork can for a few seconds.
+func (s *Server) DelayNewForks(requests int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.newForkDelay = requests
+}
 
 // handleForkRepository forks the repository the path names and answers 201 with the fork, which takes
 // its parent's properties, commits and branches but follows neither of its project's settings. It
@@ -63,6 +74,7 @@ func (s *Server) handleForkRepository(w http.ResponseWriter, r *http.Request, pa
 	stored.commits = maps.Clone(parent.commits)
 	stored.branches = maps.Clone(parent.branches)
 	stored.permissions.grantUser(User().UUID, models.PermissionAdmin)
+	stored.unavailableRequests = s.newForkDelay
 
 	writeJSON(w, http.StatusCreated, repositoryAnswer(stored, workspace))
 }

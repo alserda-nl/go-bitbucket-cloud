@@ -83,6 +83,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/push-refused.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/repository-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-name-taken.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
+| `errors/repository-not-available.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-forks-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |

@@ -99,6 +99,8 @@ type storedRepository struct {
 	hiddenEnvironmentLists map[string]int
 	// hiddenVariableRequests counts the requests to its variables that still answer 404.
 	hiddenVariableRequests int
+	// unavailableRequests counts the reads and updates of it that still answer 403, as a new fork's can.
+	unavailableRequests int
 	// pipelines says whether its pipelines run; nil until they were switched on or off once.
 	pipelines *bool
 	// pipelinesWereOn is true once its pipelines were switched on; the fake makes the hidden default
@@ -160,6 +162,18 @@ func (r *storedRepository) variablesHidden() bool {
 	}
 
 	r.hiddenVariableRequests--
+
+	return true
+}
+
+// unavailable spends one of the reads and updates of the repository that still answer 403, and reports
+// whether there was one; the lock is held.
+func (r *storedRepository) unavailable() bool {
+	if r.unavailableRequests == 0 {
+		return false
+	}
+
+	r.unavailableRequests--
 
 	return true
 }
@@ -322,6 +336,11 @@ func (s *Server) projectFor(workspace models.Workspace, named *models.ProjectKey
 
 // handleGetRepository answers the repository the path names.
 func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, repository *storedRepository) {
+	if repository.unavailable() {
+		writeSample(w, repositoryNotAvailableSample)
+		return
+	}
+
 	workspace, _ := s.findWorkspace(repository.repository.Workspace.UUID)
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
 }
@@ -337,6 +356,9 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	case !visible(r, stored.repository.IsPrivate):
 		writeSample(w, repositoryNotFoundSample)
+		return
+	case stored.unavailable():
+		writeSample(w, repositoryNotAvailableSample)
 		return
 	}
 

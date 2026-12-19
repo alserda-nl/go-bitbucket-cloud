@@ -83,6 +83,8 @@ type Server struct {
 	workspaceVariables map[models.UUID]*variables
 	// newVariablesHiddenLists is how many lists of its parent a new variable stays out of.
 	newVariablesHiddenLists int
+	// newForkDelay is how many of a new fork's first reads and updates answer 403; DelayNewForks sets it.
+	newForkDelay int
 	// commitTime is how long a commit through the API takes; SlowCommits sets it.
 	commitTime time.Duration
 	// hooks holds the workspaces' webhooks by the workspace's UUID; workspaceWebhooks makes an entry.

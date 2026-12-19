@@ -44,6 +44,24 @@ func TestServer_AnswersAForkItHasNoRecordedAnswerForWith501(t *testing.T) {
 	}
 }
 
+func TestServer_DelaysANewForksReadsAndUpdatesForTheRequestsAsked(t *testing.T) {
+	fake, _ := seededRepositoryIn(t, "acme", "website")
+	fake.DelayNewForks(2)
+	fork := "/2.0/repositories/acme/website-fork"
+
+	forked := sendBody(t, fake, http.MethodPost, "/2.0/repositories/acme/website/forks", `{"name": "website fork", "is_private": true}`)
+	require.Equal(t, http.StatusCreated, forked.status)
+
+	read := send(t, fake, http.MethodGet, fork)
+	assert.Equal(t, http.StatusForbidden, read.status)
+	assert.Contains(t, string(read.raw), "Repository currently not available.")
+
+	updated := sendBody(t, fake, http.MethodPut, fork, `{"description": "A fork"}`)
+	assert.Equal(t, http.StatusForbidden, updated.status)
+
+	assert.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, fork).status)
+}
+
 func TestServer_AnswersAKnownHostItHasNoRecordedAnswerForWith501(t *testing.T) {
 	fake, repository := seededRepositoryIn(t, "acme", "website")
 	host := fake.SeedKnownHost(repository, fakebitbucket.NewKnownHost())

@@ -52,6 +52,7 @@ func TestAnswers(t *testing.T) {
 	repository := seededRepository(fake, workspace, project, "website")
 	hidden := seededRepository(fake, workspace, project, "hidden")
 	fake.HideRepositoryVariables(hidden, 1)
+	fake.DelayNewForks(2)
 	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
 	workspaceVariable := fake.SeedWorkspaceVariable(workspace, fakebitbucket.NewVariable())
 	repositoryVariable := fake.SeedRepositoryVariable(repository, fakebitbucket.NewVariable())
@@ -789,6 +790,12 @@ func TestAnswers(t *testing.T) {
 			method: http.MethodPost,
 			path:   forks,
 			body:   `{"name": "website fork", "is_private": true, "project": {"key": "ABC"}}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website-fork"},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website-fork",
+			body:   `{"description": "A fork"}`,
 		},
 		{method: http.MethodGet, path: "/2.0/repositories/acme/website-fork"},
 		{
