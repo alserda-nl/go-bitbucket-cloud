@@ -73,39 +73,76 @@ type permissionTarget struct {
 	address string
 }
 
-// SeedGroup stores a group in a workspace, as if it existed in Bitbucket, and returns it. Its slug is its
-// UUID without braces, as in a workspace administered at admin.atlassian.com. It panics when
-// SeedWorkspace did not store the workspace.
-func (s *Server) SeedGroup(workspace models.Workspace, name string) models.Group {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// GroupOption changes a group NewGroup makes.
+type GroupOption func(*models.Group)
 
-	if _, found := s.findWorkspace(workspace.UUID); !found {
-		panic(fmt.Sprintf("fakebitbucket: SeedGroup: SeedWorkspace stored no workspace %s", workspace.Slug))
-	}
+// GroupOptionSet holds the options of NewGroup: fakebitbucket.Group.WithName("Developers").
+type GroupOptionSet struct{}
 
-	slug := strings.Trim(uuidFor(nextID()), "{}")
-	organization := strings.Trim(uuidFor(nextID()), "{}")
+// Group is how a test reaches NewGroup's options: NewGroup(fakebitbucket.Group.WithName("Developers")).
+//
+//nolint:gochecknoglobals // the options' namespace: fakebitbucket.Group.WithName
+var Group GroupOptionSet
+
+// NewGroup returns a group as Bitbucket answers one in a workspace administered at admin.atlassian.com,
+// its slug a UUID without braces no other builder call returns; its full slug and links follow its
+// workspace and slug. It stores nothing: SeedGroup puts it in a fake.
+func NewGroup(opts ...GroupOption) models.Group {
+	id := nextID()
 	group := models.Group{
 		AccountPrivilege: "member",
-		FullSlug:         fmt.Sprintf("%s:%s", workspace.Slug, slug),
-		Links: models.GroupLinks{
-			HTML: models.Link{Href: fmt.Sprintf("https://admin.atlassian.com/o/%s/groups/%s", organization, slug)},
-			Self: models.Link{Href: fmt.Sprintf("https://api.bitbucket.org/1.0/groups/%s/%s", workspace.Slug, slug)},
-		},
-		Name:      name,
-		Owner:     ownerOf(workspace, workspace.Slug),
-		Slug:      slug,
-		Type:      "group",
-		Workspace: workspace,
+		Name:             fmt.Sprintf("Group %d", id),
+		Slug:             strings.Trim(uuidFor(id), "{}"),
+		Type:             "group",
 	}
-	s.groups[workspace.UUID] = append(s.groups[workspace.UUID], group)
+
+	for _, opt := range opts {
+		opt(&group)
+	}
+
+	workspace := group.Workspace.Slug
+	group.FullSlug = fmt.Sprintf("%s:%s", workspace, group.Slug)
+	group.Links = models.GroupLinks{
+		HTML: models.Link{Href: fmt.Sprintf("https://admin.atlassian.com/o/%s/groups/%s", strings.Trim(uuidFor(nextID()), "{}"), group.Slug)},
+		Self: models.Link{Href: fmt.Sprintf("https://api.bitbucket.org/1.0/groups/%s/%s", workspace, group.Slug)},
+	}
+	group.Owner = ownerOf(group.Workspace, workspace)
 
 	return group
 }
 
-// permissionRoutes returns the routes of the explicit permissions of users and groups on repositories and
-// projects.
+// WithWorkspace puts the group in workspace, which also gives it its owner, full slug and links.
+func (GroupOptionSet) WithWorkspace(workspace models.Workspace) GroupOption {
+	return func(g *models.Group) { g.Workspace = workspace }
+}
+
+// WithName sets the group's name.
+func (GroupOptionSet) WithName(name string) GroupOption {
+	return func(g *models.Group) { g.Name = name }
+}
+
+// WithSlug sets the group's slug, and so its full slug and links.
+func (GroupOptionSet) WithSlug(slug string) GroupOption {
+	return func(g *models.Group) { g.Slug = slug }
+}
+
+// SeedGroup stores a group in its workspace, as if it existed in Bitbucket, and returns it. It panics
+// when SeedWorkspace did not store that workspace first.
+func (s *Server) SeedGroup(group models.Group) models.Group {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, found := s.findWorkspace(group.Workspace.UUID); !found {
+		panic(fmt.Sprintf("fakebitbucket: SeedGroup: SeedWorkspace stored no workspace %s", group.Workspace.Slug))
+	}
+
+	s.groups[group.Workspace.UUID] = append(s.groups[group.Workspace.UUID], group)
+
+	return group
+}
+
+// permissionRoutes returns the routes of the explicit permissions of users and groups on repositories
+// and projects.
 func (s *Server) permissionRoutes() map[string]http.HandlerFunc {
 	const (
 		onRepository = repositoryPattern + "/permissions-config"
@@ -248,8 +285,8 @@ func (s *Server) groupFor(workspaceUUID models.UUID, slug string) (models.Group,
 	return models.Group{}, false
 }
 
-// permissionToWrite returns the permission a write's body names, or answers Bitbucket's refusal of one the
-// target does not take.
+// permissionToWrite returns the permission a write's body names, or answers Bitbucket's refusal of one
+// the target does not take.
 func (target permissionTarget) permissionToWrite(w http.ResponseWriter, r *http.Request) (string, bool) {
 	body, ok := decodeBody[map[string]json.RawMessage](w, r, "permission")
 	if !ok {

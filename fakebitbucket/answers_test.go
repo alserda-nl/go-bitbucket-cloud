@@ -80,7 +80,7 @@ func TestAnswers(t *testing.T) {
 	member := fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
 	outsider := fake.SeedWorkspaceMember(seededWorkspace(fake, "other"), fakebitbucket.NewAccount())
 	repositoryWebhook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
-	group := fake.SeedGroup(workspace, "Developers")
+	group := fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(workspace), fakebitbucket.Group.WithName("Developers")))
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (

@@ -3,6 +3,8 @@ package fakebitbucket_test
 import (
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,7 +17,7 @@ func TestServer_SeedGroupRefusesAWorkspaceItDoesNotHave(t *testing.T) {
 	workspace := fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("nobody"))
 
 	assert.PanicsWithValue(t, "fakebitbucket: SeedGroup: SeedWorkspace stored no workspace nobody", func() {
-		fake.SeedGroup(workspace, "Developers")
+		fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(workspace)))
 	})
 }
 
@@ -57,4 +59,19 @@ func TestServer_RefusesAPermissionWriteItHasNoRecordedAnswerFor(t *testing.T) {
 			assert.Equal(t, testCase.expected, answer.status)
 		})
 	}
+}
+
+func TestServer_FindsAGroupByItsUUIDWithBracesAndInCapitals(t *testing.T) {
+	fake, repository := seededRepositoryIn(t, "acme", "website")
+	slug := "0b9e1b2d-6b4c-4c5f-9f4e-1a2b3c4d5e6f"
+	fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(repository.Workspace), fakebitbucket.Group.WithSlug(slug)))
+	path := fmt.Sprintf("/2.0/repositories/acme/website/permissions-config/groups/%s", url.PathEscape(fmt.Sprintf("{%s}", strings.ToUpper(slug))))
+
+	answer := sendBody(t, fake, http.MethodPut, path, `{"permission": "read"}`)
+
+	assert.Equal(t, http.StatusOK, answer.status)
+
+	group, _ := answer.body["group"].(map[string]any)
+	assert.Equal(t, slug, group["slug"])
+	assert.Equal(t, fmt.Sprintf("acme:%s", slug), group["full_slug"])
 }

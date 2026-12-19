@@ -67,7 +67,7 @@ func (s *permissionsStage) a_member_of_another_workspace() *permissionsStage {
 }
 
 func (s *permissionsStage) a_group() *permissionsStage {
-	s.group = s.fake.SeedGroup(s.workspace, "Developers")
+	s.group = s.fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(s.workspace), fakebitbucket.Group.WithName("Developers")))
 	return s
 }
 
