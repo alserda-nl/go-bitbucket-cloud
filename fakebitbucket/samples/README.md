@@ -44,6 +44,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/environment-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 2 UUIDs |
 | `errors/environment-uuid-not-valid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
 | `errors/file-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
+| `errors/group-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
+| `errors/group-slug-not-a-uuid.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
 | `errors/hook-event-not-for-repositories.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-event-unknown.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-events-none.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
@@ -57,6 +59,9 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/main-branch-delete-refused.json` | `DELETE /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
 | `errors/no-such-file.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/parent-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
+| `errors/permission-no-user.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | 1 UUID |
+| `errors/permission-not-a-member.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | nothing |
+| `errors/permission-not-valid.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | nothing |
 | `errors/pipelines-config-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 2 UUIDs |
 | `errors/production-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
 | `errors/project-default-reviewer-no-user.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers/{selected_user}` | 1 UUID |
@@ -105,7 +110,11 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `pipeline-ssh-key-pair.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
 | `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 2 names |
 | `project-default-reviewers.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers` | 2 UUIDs, 3 names, 1 error ID, 1 avatar |
+| `project-group-permission.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/permissions-config/groups/{group_slug}` | 3 UUIDs, 2 names |
+| `project-user-permission.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/permissions-config/users/{selected_user_id}` | 2 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 description, 1 project name |
+| `repository-group-permission.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | 3 UUIDs, 3 names |
+| `repository-user-permission.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | 2 UUIDs, 5 names, 1 error ID, 1 avatar |
 | `repository-variable.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables/{variable_uuid}` | 1 UUID |
 | `repository-webhook.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks/{uid}` | 2 UUIDs, 2 names, 1 description |
 | `repository-webhooks.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks` | 2 UUIDs, 2 names, 1 description |
