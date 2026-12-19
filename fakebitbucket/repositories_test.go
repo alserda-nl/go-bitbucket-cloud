@@ -25,6 +25,7 @@ func TestServer_RefusesACreateBodyItCannotRead(t *testing.T) {
 		"/2.0/repositories/acme/website/environments",
 		"/2.0/repositories/acme/website/pipelines_config/schedules",
 		"/2.0/repositories/acme/website/deploy-keys",
+		"/2.0/repositories/acme/website/hooks",
 	} {
 		assert.Equal(t, http.StatusBadRequest, sendBody(t, fake, http.MethodPost, path, `not JSON`).status, "POST %s", path)
 	}
@@ -395,6 +396,7 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 	repository := seededRepository(fake, workspace, project, "website")
 	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
 	schedule := fake.SeedSchedule(repository, fakebitbucket.NewSchedule())
+	hook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 
 	cases := []struct {
 		name   string
@@ -430,6 +432,16 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 			name:   "a schedule's update",
 			method: http.MethodPut,
 			path:   "/2.0/repositories/acme/website/pipelines_config/schedules/" + url.PathEscape(schedule.UUID),
+		},
+		{
+			name:   "a webhook's update",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/hooks/" + url.PathEscape(hook.UUID),
+		},
+		{
+			name:   "a key pair's put",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair",
 		},
 	}
 

@@ -118,6 +118,10 @@ type storedRepository struct {
 	schedules []models.PipelineSchedule
 	// deployKeys are its deploy keys, oldest first.
 	deployKeys []models.DeployKey
+	// hooks are its webhooks, oldest first.
+	hooks []storedWebhook
+	// keyPair is its pipelines' SSH key pair, nil for none.
+	keyPair *models.PipelineSSHKeyPairRequest
 }
 
 // apiBase returns the repository's address in the API.

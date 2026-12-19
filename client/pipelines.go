@@ -162,6 +162,25 @@ func (a *PipelinesArea) ListSchedules(ctx context.Context, workspace, repoSlug s
 	return list[models.PipelineSchedule](ctx, a.client, schedules(workspace, repoSlug), schedulesLargestPage, opts)
 }
 
+// GetSSHKeyPair reads a repository's SSH key pair for its pipelines: its public key, never the private
+// one. A repository without one fails with an error matching ErrNotFound. An API token needs the scope
+// read:pipeline:bitbucket.
+func (a *PipelinesArea) GetSSHKeyPair(ctx context.Context, workspace, repoSlug string) (*models.PipelineSSHKeyPair, error) {
+	return callFor[models.PipelineSSHKeyPair](ctx, a.client, http.MethodGet, sshKeyPair(workspace, repoSlug), nil)
+}
+
+// PutSSHKeyPair sets a repository's SSH key pair, in place of any it has. An API token needs the scope
+// admin:pipeline:bitbucket.
+func (a *PipelinesArea) PutSSHKeyPair(ctx context.Context, workspace, repoSlug string, pair models.PipelineSSHKeyPairRequest) (*models.PipelineSSHKeyPair, error) {
+	return callFor[models.PipelineSSHKeyPair](ctx, a.client, http.MethodPut, sshKeyPair(workspace, repoSlug), pair)
+}
+
+// DeleteSSHKeyPair deletes a repository's SSH key pair. A repository without one fails with an error
+// matching ErrNotFound. An API token needs the scope admin:pipeline:bitbucket.
+func (a *PipelinesArea) DeleteSSHKeyPair(ctx context.Context, workspace, repoSlug string) error {
+	return a.client.call(ctx, http.MethodDelete, sshKeyPair(workspace, repoSlug), nil, nil, nil)
+}
+
 // workspaceVariables is the path of a workspace's variables; its "pipelines-config" has a hyphen.
 func workspaceVariables(workspace string) []string {
 	return apiPath("workspaces", workspace, "pipelines-config", "variables")
@@ -180,4 +199,9 @@ func deploymentVariables(workspace, repoSlug, environmentUUID string) []string {
 // schedules is the path of a repository's schedules.
 func schedules(workspace, repoSlug string) []string {
 	return apiPath("repositories", workspace, repoSlug, "pipelines_config", "schedules")
+}
+
+// sshKeyPair is the path of a repository's SSH key pair.
+func sshKeyPair(workspace, repoSlug string) []string {
+	return apiPath("repositories", workspace, repoSlug, "pipelines_config", "ssh", "key_pair")
 }

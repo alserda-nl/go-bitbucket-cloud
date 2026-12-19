@@ -15,6 +15,9 @@ import (
 //go:embed samples/errors/invalid-pagelen.json
 var invalidPagelenSample []byte
 
+// jsonNull is JSON's null, as a body or one of its fields holds it.
+const jsonNull = "null"
+
 // writeSample answers with one of the answers in samples/errors: its status, its content type and
 // its body.
 func writeSample(w http.ResponseWriter, sample []byte) {
@@ -29,7 +32,7 @@ func writeSample(w http.ResponseWriter, sample []byte) {
 	w.WriteHeader(answer.Status)
 
 	// A sample's body is null for an answer without one, text for one that is not JSON, or JSON.
-	if string(answer.Body) == "null" {
+	if string(answer.Body) == jsonNull {
 		return
 	}
 

@@ -1,0 +1,40 @@
+{
+  "active": true,
+  "created_at": "2026-10-15T23:41:08.124394092Z",
+  "description": "description-1",
+  "events": [
+    "pullrequest:fulfilled",
+    "repo:push",
+    "repo:updated"
+  ],
+  "history_enabled": false,
+  "links": {
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2/hooks/%7B00000000-0000-4000-8000-000000000001%7D"
+    }
+  },
+  "read_only": false,
+  "secret_set": false,
+  "skip_cert_verification": false,
+  "source": null,
+  "subject": {
+    "full_name": "name-1/name-2",
+    "links": {
+      "avatar": {
+        "href": "https://bytebucket.org/ravatar/%7B00000000-0000-4000-8000-000000000002%7D?ts=default"
+      },
+      "html": {
+        "href": "https://bitbucket.org/name-1/name-2"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/2.0/repositories/name-1/name-2"
+      }
+    },
+    "name": "name-2",
+    "type": "repository",
+    "uuid": "{00000000-0000-4000-8000-000000000002}"
+  },
+  "type": "webhook_subscription",
+  "url": "<redacted: string, 52 chars>",
+  "uuid": "{00000000-0000-4000-8000-000000000001}"
+}

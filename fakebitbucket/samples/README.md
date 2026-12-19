@@ -39,6 +39,13 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/environment-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 2 UUIDs |
 | `errors/environment-uuid-not-valid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
 | `errors/file-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
+| `errors/hook-event-not-for-repositories.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
+| `errors/hook-event-unknown.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
+| `errors/hook-events-none.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
+| `errors/hook-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks/{uid}` | 1 UUID |
+| `errors/hook-secret-too-long.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
+| `errors/hook-url-not-public.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
+| `errors/hook-url-unparsable.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/invalid-pagelen.json` | `GET /2.0/workspaces/{workspace}/projects` | nothing |
 | `errors/main-branch-delete-refused.json` | `DELETE /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
 | `errors/no-such-file.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
@@ -66,6 +73,9 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/schedule-server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | 1 error ID |
 | `errors/scope-refused.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | 1 error ID |
+| `errors/ssh-key-pair-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | 2 UUIDs |
+| `errors/ssh-key-pair-private-key-required.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
+| `errors/ssh-key-pair-public-key-missing.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | 1 error ID |
 | `errors/text-answer.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | hand-written: Bitbucket answers some errors in text/plain or text/html: the text here is made up, the status and the content type are Bitbucket's |
 | `errors/variable-duplicate.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 2 UUIDs |
 | `errors/variable-key-invalid.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
@@ -74,9 +84,12 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
 | `pipeline-schedule.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 1 UUID, 1 custom pipeline name |
+| `pipeline-ssh-key-pair.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
 | `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 2 names |
 | `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 description, 1 project name |
 | `repository-variable.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables/{variable_uuid}` | 1 UUID |
+| `repository-webhook.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks/{uid}` | 2 UUIDs, 2 names, 1 description |
+| `repository-webhooks.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks` | 2 UUIDs, 2 names, 1 description |
 | `repository.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | 3 UUIDs, 3 names, 1 project name |
 | `runner.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID, 1 name, 1 OAuth client ID |
 | `webhook.json` | `GET /2.0/workspaces/{workspace}/hooks/{uid}` | 2 UUIDs, 1 name, 1 description |
