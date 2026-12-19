@@ -91,6 +91,8 @@ type Server struct {
 	runners map[models.UUID][]models.PipelineRunner
 	// members holds the accounts SeedWorkspaceMember made members by the workspace's UUID, oldest first.
 	members map[models.UUID][]models.Account
+	// groups holds the groups SeedGroup stored by their workspace's UUID, oldest first.
+	groups map[models.UUID][]models.Group
 	// tokens holds the access tokens the token address issued that have not expired.
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
@@ -114,6 +116,7 @@ func New(t testing.TB) *Server {
 		hooks:              map[models.UUID]*[]storedWebhook{},
 		runners:            map[models.UUID][]models.PipelineRunner{},
 		members:            map[models.UUID][]models.Account{},
+		groups:             map[models.UUID][]models.Group{},
 		tokens:             map[string]bool{},
 	}
 
@@ -187,6 +190,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	maps.Copy(routes, s.settingRoutes())
 	maps.Copy(routes, s.webhookRoutes())
 	maps.Copy(routes, s.runnerRoutes())
+	maps.Copy(routes, s.permissionRoutes())
 
 	return routes
 }

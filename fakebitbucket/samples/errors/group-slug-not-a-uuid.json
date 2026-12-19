@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "no-such-group is not a valid UUID, remember to use the uuid as the group slug."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

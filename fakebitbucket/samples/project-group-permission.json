@@ -1,0 +1,60 @@
+{
+  "group": {
+    "account_privilege": "member",
+    "default_permission": null,
+    "email_forwarding_disabled": false,
+    "full_slug": "name-1:00000000-0000-4000-8000-000000000001",
+    "links": {
+      "html": {
+        "href": "https://admin.atlassian.com/o/00000000-0000-4000-8000-000000000002/groups/00000000-0000-4000-8000-000000000001"
+      },
+      "self": {
+        "href": "https://api.bitbucket.org/1.0/groups/name-1/00000000-0000-4000-8000-000000000001"
+      }
+    },
+    "name": "bitbucket-users-name-1",
+    "owner": {
+      "display_name": "name-1",
+      "links": {
+        "avatar": {
+          "href": "https://bitbucket.org/account/name-2/avatar/"
+        },
+        "html": {
+          "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000003%7D/"
+        },
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/workspaces/%7B00000000-0000-4000-8000-000000000003%7D"
+        }
+      },
+      "type": "team",
+      "username": "name-2",
+      "uuid": "{00000000-0000-4000-8000-000000000003}"
+    },
+    "slug": "00000000-0000-4000-8000-000000000001",
+    "type": "group",
+    "workspace": {
+      "links": {
+        "avatar": {
+          "href": "https://bitbucket.org/workspaces/name-1/avatar/?ts=1791660648"
+        },
+        "html": {
+          "href": "https://bitbucket.org/name-1/"
+        },
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/workspaces/name-1"
+        }
+      },
+      "name": "name-1",
+      "slug": "name-1",
+      "type": "workspace",
+      "uuid": "{00000000-0000-4000-8000-000000000003}"
+    }
+  },
+  "links": {
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/workspaces/name-1/projects/PGPLIFE/permissions-config/groups/00000000-0000-4000-8000-000000000001"
+    }
+  },
+  "permission": "read",
+  "type": "project_group_permission"
+}

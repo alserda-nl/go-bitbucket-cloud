@@ -95,6 +95,8 @@ type storedProject struct {
 	branchingModel *models.BranchingModelSettings
 	// defaultReviewers are its default reviewers, in the order they were added.
 	defaultReviewers []models.Account
+	// permissions are its users' and groups' explicit permissions.
+	permissions permissions
 }
 
 // SeedProject stores a project in its workspace, as if it existed in Bitbucket, and returns it.
@@ -243,6 +245,9 @@ func (s *Server) handleCreateProject(w http.ResponseWriter, r *http.Request, wor
 	project.Name = body.Name
 	project.Description = body.Description
 	s.storeProject(project)
+
+	// Bitbucket gives a project's creator an explicit admin permission on it.
+	s.projects[workspace.UUID][project.Key].permissions.grantUser(User().UUID, models.PermissionAdmin)
 
 	writeJSON(w, http.StatusCreated, writtenProjectAnswer(project, workspace))
 }
