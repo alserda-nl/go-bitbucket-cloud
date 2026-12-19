@@ -38,9 +38,9 @@ const (
 	defaultReviewersLargestPage = 100
 )
 
-// GrantRepositoryAccess gives a member of a repository's workspace the read permission on the repository,
-// unless they hold one; the fake's login account reads every repository already. It panics when
-// SeedRepository did not store the repository or the account is not a member of its workspace.
+// GrantRepositoryAccess gives a member of a repository's workspace the read permission on the
+// repository, unless they hold one; the fake's login account reads every repository already. It panics
+// when SeedRepository did not store the repository or the account is not a member of its workspace.
 func (s *Server) GrantRepositoryAccess(repository models.Repository, account models.Account) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -55,8 +55,8 @@ func (s *Server) GrantRepositoryAccess(repository models.Repository, account mod
 	}
 }
 
-// RevokeRepositoryAccess deletes the member's permission on the repository. A default reviewer who loses it
-// stays one, but the repository's list leaves them out until the access returns, as Bitbucket does.
+// RevokeRepositoryAccess deletes the member's permission on the repository. A default reviewer who loses
+// it stays one, but the repository's list leaves them out until the access returns, as Bitbucket does.
 func (s *Server) RevokeRepositoryAccess(repository models.Repository, account models.Account) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
