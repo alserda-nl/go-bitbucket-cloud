@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func TestRepositoryHooks_AHookIsCreatedReadUpdatedListedAndDeleted(t *testing.T) {
-	given, when, then := newHookStage(t)
+func TestRepositoryWebhooks_AWebhookIsCreatedReadUpdatedListedAndDeleted(t *testing.T) {
+	given, when, then := newWebhookStage(t)
 
 	given.a_repository()
 
@@ -36,8 +36,8 @@ func TestRepositoryHooks_AHookIsCreatedReadUpdatedListedAndDeleted(t *testing.T)
 	then.the_hook_is_not_found()
 }
 
-func TestRepositoryHooks_AnUpdateWithoutTheSecretKeepsItAndAnEmptyOneRemovesIt(t *testing.T) {
-	given, when, then := newHookStage(t)
+func TestRepositoryWebhooks_AnUpdateWithoutTheSecretKeepsItAndAnEmptyOneRemovesIt(t *testing.T) {
+	given, when, then := newWebhookStage(t)
 
 	given.a_repository()
 
@@ -57,8 +57,8 @@ func TestRepositoryHooks_AnUpdateWithoutTheSecretKeepsItAndAnEmptyOneRemovesIt(t
 	then.the_hook_has_a_secret(false)
 }
 
-func TestRepositoryHooks_AnEventBitbucketDoesNotKnowIsRefusedWithoutItsName(t *testing.T) {
-	given, when, then := newHookStage(t)
+func TestRepositoryWebhooks_AnEventBitbucketDoesNotKnowIsRefusedWithoutItsName(t *testing.T) {
+	given, when, then := newWebhookStage(t)
 
 	given.a_repository()
 
@@ -68,8 +68,8 @@ func TestRepositoryHooks_AnEventBitbucketDoesNotKnowIsRefusedWithoutItsName(t *t
 		and().the_refusal_says("Not a valid hook")
 }
 
-func TestRepositoryHooks_AWorkspaceEventIsRefusedByName(t *testing.T) {
-	given, when, then := newHookStage(t)
+func TestRepositoryWebhooks_AWorkspaceEventIsRefusedByName(t *testing.T) {
+	given, when, then := newWebhookStage(t)
 
 	given.a_repository()
 
@@ -79,8 +79,8 @@ func TestRepositoryHooks_AWorkspaceEventIsRefusedByName(t *testing.T) {
 		and().the_refused_field_is("events", `"repo:created" is not a valid hook event`)
 }
 
-func TestRepositoryHooks_ASecretOver128CharactersIsRefused(t *testing.T) {
-	given, when, then := newHookStage(t)
+func TestRepositoryWebhooks_ASecretOver128CharactersIsRefused(t *testing.T) {
+	given, when, then := newWebhookStage(t)
 
 	given.a_repository()
 
