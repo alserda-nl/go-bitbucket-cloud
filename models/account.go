@@ -14,7 +14,8 @@ type Account struct {
 	Nickname string `json:"nickname"`
 	// Type is "team", "user" or "app_user".
 	Type string `json:"type"`
-	// Username is a team's username, which need not be its workspace's slug; a user has none.
+	// Username is a team's username, which need not be its workspace's slug. An embedded user has
+	// none: only Users.GetCurrent answers one, for the credential's own account.
 	Username string `json:"username"`
 	// UUID is the account's UUID, which never changes.
 	UUID UUID `json:"uuid"`

@@ -1,0 +1,31 @@
+{
+  "account_id": "557058:00000000-0000-4000-8000-000000000001",
+  "account_status": "active",
+  "created_on": "2020-06-08T08:28:16.476756+00:00",
+  "display_name": "name-2",
+  "is_staff": false,
+  "links": {
+    "avatar": {
+      "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+    },
+    "hooks": {
+      "href": "https://api.bitbucket.org/2.0/workspaces/{00000000-0000-4000-8000-000000000002}/hooks"
+    },
+    "html": {
+      "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000002%7D/"
+    },
+    "repositories": {
+      "href": "https://api.bitbucket.org/2.0/repositories/%7B00000000-0000-4000-8000-000000000002%7D"
+    },
+    "self": {
+      "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000002%7D"
+    },
+    "snippets": {
+      "href": "https://api.bitbucket.org/2.0/snippets/%7B00000000-0000-4000-8000-000000000002%7D"
+    }
+  },
+  "location": null,
+  "nickname": "name-2",
+  "type": "user",
+  "uuid": "{00000000-0000-4000-8000-000000000002}"
+}

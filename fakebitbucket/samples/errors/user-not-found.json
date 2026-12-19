@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "{00000000-0000-4000-8000-000000000001}"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 404
+}

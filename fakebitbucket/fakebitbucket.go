@@ -97,6 +97,8 @@ type Server struct {
 	groups map[models.UUID][]models.Group
 	// sshKeys holds the SSH keys of the account the fake's credentials belong to, oldest first.
 	sshKeys []models.SSHKey
+	// emails holds the addresses SeedEmail added to the account the fake's credentials belong to.
+	emails []models.Email
 	// tokens holds the access tokens the token address issued that have not expired.
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
@@ -190,15 +192,26 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"PUT " + deploymentVariables + variable:    variablesRoute(s.handleDeploymentVariable),
 		"DELETE " + deploymentVariables + variable: variablesRoute(s.handleDeploymentVariable),
 	}
-	maps.Copy(routes, s.projectRoutes())
-	maps.Copy(routes, s.sourceRoutes())
-	maps.Copy(routes, s.settingRoutes())
-	maps.Copy(routes, s.webhookRoutes())
-	maps.Copy(routes, s.runnerRoutes())
-	maps.Copy(routes, s.permissionRoutes())
-	maps.Copy(routes, s.sshKeyRoutes())
+	for _, group := range s.routeGroups() {
+		maps.Copy(routes, group)
+	}
 
 	return routes
+}
+
+// routeGroups returns the routes the fake serves besides the ones routes lists, a map per group.
+func (s *Server) routeGroups() []map[string]http.HandlerFunc {
+	return []map[string]http.HandlerFunc{
+		s.projectRoutes(),
+		s.sourceRoutes(),
+		s.settingRoutes(),
+		s.webhookRoutes(),
+		s.runnerRoutes(),
+		s.permissionRoutes(),
+		s.sshKeyRoutes(),
+		s.userRoutes(),
+		s.oidcRoutes(),
+	}
 }
 
 // projectRoutes returns the routes of a workspace's projects and of their branching models and default
