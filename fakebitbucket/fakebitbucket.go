@@ -150,49 +150,64 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	}
 
 	routes := map[string]http.HandlerFunc{
-		fmt.Sprintf("POST %s", TokenPath):                           s.handleToken,
-		"GET /2.0/workspaces/{workspace}":                           s.workspaceRoute(handleGetWorkspace),
-		"GET /2.0/workspaces/{workspace}/projects":                  s.workspaceRoute(s.handleListProjects),
-		"POST /2.0/workspaces/{workspace}/projects":                 s.workspaceRoute(s.handleCreateProject),
-		"GET /2.0/workspaces/{workspace}/projects/{project_key}":    s.workspaceRoute(s.handleGetProject),
-		"PUT /2.0/workspaces/{workspace}/projects/{project_key}":    s.workspaceRoute(s.handleUpdateProject),
-		"DELETE /2.0/workspaces/{workspace}/projects/{project_key}": s.workspaceRoute(s.handleDeleteProject),
-		"GET /2.0/workspaces/{workspace}/hooks":                     s.workspaceRoute(s.handleListWebhooks),
-		"GET /2.0/workspaces/{workspace}/members":                   s.workspaceRoute(s.handleListMembers),
-		"GET " + workspaceVariables:                                 s.workspaceRoute(s.handleWorkspaceVariables),
-		"POST " + workspaceVariables:                                s.workspaceRoute(s.handleWorkspaceVariables),
-		"GET " + workspaceVariables + variable:                      s.workspaceRoute(s.handleWorkspaceVariable),
-		"PUT " + workspaceVariables + variable:                      s.workspaceRoute(s.handleWorkspaceVariable),
-		"DELETE " + workspaceVariables + variable:                   s.workspaceRoute(s.handleWorkspaceVariable),
-		"POST " + repository:                                        s.workspaceRoute(s.handleCreateRepository),
-		"GET " + repository:                                         repositoryRoute(s.handleGetRepository),
-		"PUT " + repository:                                         s.workspaceRoute(s.handleUpdateRepository),
-		"DELETE " + repository:                                      repositoryRoute(s.handleDeleteRepository),
-		"GET " + repository + "/pipelines_config":                   repositoryRoute(s.handlePipelinesConfig),
-		"PUT " + repository + "/pipelines_config":                   repositoryRoute(s.handlePipelinesConfig),
-		"GET " + repository + "/override-settings":                  repositoryRoute(s.handleOverrideSettings),
-		"PUT " + repository + "/override-settings":                  repositoryRoute(s.handleOverrideSettings),
-		"GET " + repository + "/environments":                       repositoryRoute(s.handleListEnvironments),
-		"POST " + repository + "/environments":                      repositoryRoute(s.handleCreateEnvironment),
-		"GET " + environment:                                        repositoryRoute(s.handleEnvironment),
-		"DELETE " + environment:                                     repositoryRoute(s.handleEnvironment),
-		"POST " + environment + "/changes":                          repositoryRoute(s.handleChangeEnvironment),
-		"GET " + repositoryVariables:                                variablesRoute(s.handleRepositoryVariables),
-		"POST " + repositoryVariables:                               variablesRoute(s.handleRepositoryVariables),
-		"GET " + repositoryVariables + variable:                     variablesRoute(s.handleRepositoryVariable),
-		"PUT " + repositoryVariables + variable:                     variablesRoute(s.handleRepositoryVariable),
-		"DELETE " + repositoryVariables + variable:                  variablesRoute(s.handleRepositoryVariable),
-		"GET " + deploymentVariables:                                variablesRoute(s.handleDeploymentVariables),
-		"POST " + deploymentVariables:                               variablesRoute(s.handleDeploymentVariables),
-		"GET " + deploymentVariables + variable:                     variablesRoute(s.handleDeploymentVariable),
-		"PUT " + deploymentVariables + variable:                     variablesRoute(s.handleDeploymentVariable),
-		"DELETE " + deploymentVariables + variable:                  variablesRoute(s.handleDeploymentVariable),
+		fmt.Sprintf("POST %s", TokenPath):          s.handleToken,
+		"GET /2.0/workspaces/{workspace}":          s.workspaceRoute(handleGetWorkspace),
+		"GET /2.0/workspaces/{workspace}/hooks":    s.workspaceRoute(s.handleListWebhooks),
+		"GET /2.0/workspaces/{workspace}/members":  s.workspaceRoute(s.handleListMembers),
+		"GET " + workspaceVariables:                s.workspaceRoute(s.handleWorkspaceVariables),
+		"POST " + workspaceVariables:               s.workspaceRoute(s.handleWorkspaceVariables),
+		"GET " + workspaceVariables + variable:     s.workspaceRoute(s.handleWorkspaceVariable),
+		"PUT " + workspaceVariables + variable:     s.workspaceRoute(s.handleWorkspaceVariable),
+		"DELETE " + workspaceVariables + variable:  s.workspaceRoute(s.handleWorkspaceVariable),
+		"POST " + repository:                       s.workspaceRoute(s.handleCreateRepository),
+		"GET " + repository:                        repositoryRoute(s.handleGetRepository),
+		"PUT " + repository:                        s.workspaceRoute(s.handleUpdateRepository),
+		"DELETE " + repository:                     repositoryRoute(s.handleDeleteRepository),
+		"GET " + repository + "/pipelines_config":  repositoryRoute(s.handlePipelinesConfig),
+		"PUT " + repository + "/pipelines_config":  repositoryRoute(s.handlePipelinesConfig),
+		"GET " + repository + "/override-settings": repositoryRoute(s.handleOverrideSettings),
+		"PUT " + repository + "/override-settings": repositoryRoute(s.handleOverrideSettings),
+		"GET " + repository + "/environments":      repositoryRoute(s.handleListEnvironments),
+		"POST " + repository + "/environments":     repositoryRoute(s.handleCreateEnvironment),
+		"GET " + environment:                       repositoryRoute(s.handleEnvironment),
+		"DELETE " + environment:                    repositoryRoute(s.handleEnvironment),
+		"POST " + environment + "/changes":         repositoryRoute(s.handleChangeEnvironment),
+		"GET " + repositoryVariables:               variablesRoute(s.handleRepositoryVariables),
+		"POST " + repositoryVariables:              variablesRoute(s.handleRepositoryVariables),
+		"GET " + repositoryVariables + variable:    variablesRoute(s.handleRepositoryVariable),
+		"PUT " + repositoryVariables + variable:    variablesRoute(s.handleRepositoryVariable),
+		"DELETE " + repositoryVariables + variable: variablesRoute(s.handleRepositoryVariable),
+		"GET " + deploymentVariables:               variablesRoute(s.handleDeploymentVariables),
+		"POST " + deploymentVariables:              variablesRoute(s.handleDeploymentVariables),
+		"GET " + deploymentVariables + variable:    variablesRoute(s.handleDeploymentVariable),
+		"PUT " + deploymentVariables + variable:    variablesRoute(s.handleDeploymentVariable),
+		"DELETE " + deploymentVariables + variable: variablesRoute(s.handleDeploymentVariable),
 	}
+	maps.Copy(routes, s.projectRoutes())
 	maps.Copy(routes, s.sourceRoutes())
 	maps.Copy(routes, s.settingRoutes())
 	maps.Copy(routes, s.runnerRoutes())
 
 	return routes
+}
+
+// projectRoutes returns the routes of a workspace's projects and of their branching models.
+func (s *Server) projectRoutes() map[string]http.HandlerFunc {
+	const (
+		projects = "/2.0/workspaces/{workspace}/projects"
+		project  = projects + "/{project_key}"
+		model    = project + "/branching-model/settings"
+	)
+
+	return map[string]http.HandlerFunc{
+		"GET " + projects:   s.workspaceRoute(s.handleListProjects),
+		"POST " + projects:  s.workspaceRoute(s.handleCreateProject),
+		"GET " + project:    s.workspaceRoute(s.handleGetProject),
+		"PUT " + project:    s.workspaceRoute(s.handleUpdateProject),
+		"DELETE " + project: s.workspaceRoute(s.handleDeleteProject),
+		"GET " + model:      s.workspaceRoute(s.handleProjectBranchingModel),
+		"PUT " + model:      s.workspaceRoute(s.handleProjectBranchingModel),
+	}
 }
 
 // repositoryPattern is the path pattern of a repository, which its routes start with.

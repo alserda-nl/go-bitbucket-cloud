@@ -42,6 +42,63 @@ func TestBranchingModel_PullRequestsCanDeleteTheirBranchByDefault(t *testing.T) 
 	then.pull_requests_delete_their_branch()
 }
 
+func TestProjectBranchingModel_ANewProjectHasBitbucketsDefaultModel(t *testing.T) {
+	given, when, then := newBranchRulesStage(t)
+
+	given.a_project("WEB")
+
+	when.the_projects_branching_model_is_read()
+
+	then.the_model_is_the_projects()
+}
+
+func TestProjectBranchingModel_TakesADevelopmentBranchNoRepositoryHas(t *testing.T) {
+	given, when, then := newBranchRulesStage(t)
+
+	given.a_project("WEB")
+
+	when.the_projects_development_branch_is_set("develop")
+
+	then.the_development_branch_is("develop")
+
+	when.the_projects_branching_model_is_read()
+
+	then.the_development_branch_is("develop")
+}
+
+func TestProjectBranchingModel_ARepositoryThatFollowsItsProjectReadsTheProjectsModel(t *testing.T) {
+	given, when, then := newBranchRulesStage(t)
+
+	given.a_project("WEB").
+		and().a_repository_in_the_project()
+
+	when.the_projects_development_branch_is_set("develop").
+		and().the_branching_model_is_read()
+
+	then.the_development_branch_is("develop")
+}
+
+func TestProjectBranchingModel_ABranchNamedNextToTheMainBranchIsRefused(t *testing.T) {
+	given, when, then := newBranchRulesStage(t)
+
+	given.a_project("WEB")
+
+	when.the_projects_development_branch_is_named_next_to_the_main_branch("develop")
+
+	then.the_call_is_refused_with(400).
+		and().the_refused_field_is("development.name", "Trying to update development branch to track 'develop' and main branch at the same time.")
+}
+
+func TestProjectBranchingModel_TheModelOfAProjectThatIsNotThereIsNotFound(t *testing.T) {
+	given, when, then := newBranchRulesStage(t)
+
+	given.a_project("WEB")
+
+	when.the_branching_model_of_the_project_is_read("NOPE")
+
+	then.the_model_is_not_found()
+}
+
 func TestBranchRestrictions_ARestrictionIsCreatedChangedListedAndDeleted(t *testing.T) {
 	given, when, then := newBranchRulesStage(t)
 

@@ -87,6 +87,8 @@ type storedProject struct {
 	seeded int
 	// hiddenReads counts the reads the project still answers 404 to.
 	hiddenReads int
+	// branchingModel is its branching model, nil for Bitbucket's default until it is changed.
+	branchingModel *models.BranchingModelSettings
 }
 
 // SeedProject stores a project in its workspace, as if it existed in Bitbucket, and returns it.

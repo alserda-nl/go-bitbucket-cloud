@@ -77,55 +77,99 @@ type branchUpdate struct {
 // project's model while the repository follows it, and a change makes the repository stop following it
 // and changes only what its body names.
 func (s *Server) handleBranchingModel(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	if r.Method == http.MethodGet {
-		writeJSON(w, http.StatusOK, repository.branchingModelAnswer())
+	if r.Method == http.MethodPut {
+		model, changed := changedBranchingModel(w, r, modelOrDefault(repository.branchingModel, true), repository.hasBranch)
+		if !changed {
+			return
+		}
+
+		repository.branchingModel = &model
+		repository.repository.OverrideSettings.BranchingModel = false
+	}
+
+	writeJSON(w, http.StatusOK, s.branchingModelAnswer(repository))
+}
+
+// handleProjectBranchingModel reads or changes the branching model of the project the path names, as
+// handleBranchingModel does a repository's, but a branch it names need not exist anywhere. A project
+// that is not there answers its 404.
+func (s *Server) handleProjectBranchingModel(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	project, found := s.projects[workspace.UUID][r.PathValue("project_key")]
+	if !found {
+		writeSample(w, projectNotFoundSample)
 		return
 	}
 
+	if r.Method == http.MethodPut {
+		model, changed := changedBranchingModel(w, r, modelOrDefault(project.branchingModel, false), anyBranch)
+		if !changed {
+			return
+		}
+
+		project.branchingModel = &model
+	}
+
+	writeJSON(w, http.StatusOK, projectBranchingModelAnswer(project.branchingModel, project.project.Links.Self.Href))
+}
+
+// changedBranchingModel returns model changed as the request's body asks and true, or answers the
+// refusal Bitbucket gave, or 501 for a case the fake has no recorded answer for, and returns false.
+// branchExists reports whether a branch the body names exists.
+func changedBranchingModel(w http.ResponseWriter, r *http.Request, model models.BranchingModelSettings, branchExists func(string) bool) (models.BranchingModelSettings, bool) {
 	body, ok := decodeBody[branchingModelUpdate](w, r, "branching model")
 	if !ok {
-		return
+		return model, false
 	}
 
-	model := repository.ownBranchingModel()
-	switch refused, unrecorded := repository.applyBranchingModel(&model, body); {
+	switch refused, unrecorded := applyBranchingModel(&model, body, branchExists); {
 	case refused != nil:
 		refused.write(w)
-		return
+		return model, false
 	case unrecorded != "":
 		handleNoRecordedAnswer(w, r, unrecorded)
-		return
+		return model, false
 	}
 
-	repository.branchingModel = &model
-	repository.repository.OverrideSettings.BranchingModel = false
-	writeJSON(w, http.StatusOK, repository.branchingModelAnswer())
+	return model, true
 }
 
-// ownBranchingModel returns a copy of the repository's own model, the default until it is changed.
-// The lock is held.
-func (r *storedRepository) ownBranchingModel() models.BranchingModelSettings {
-	if r.branchingModel == nil {
-		return defaultBranchingModel(true)
+// hasBranch reports whether the repository has a branch called name. The lock is held.
+func (r *storedRepository) hasBranch(name string) bool {
+	_, exists := r.branches[name]
+
+	return exists
+}
+
+// anyBranch reports that a branch a project's model names exists: no repository need have it.
+func anyBranch(string) bool {
+	return true
+}
+
+// modelOrDefault returns a copy of model, or Bitbucket's default for a repository (own) or a project
+// when it is nil, as it is until it is changed.
+func modelOrDefault(model *models.BranchingModelSettings, own bool) models.BranchingModelSettings {
+	if model == nil {
+		return defaultBranchingModel(own)
 	}
 
-	model := *r.branchingModel
-	model.BranchTypes = slices.Clone(model.BranchTypes)
+	copied := *model
+	copied.BranchTypes = slices.Clone(copied.BranchTypes)
 
-	return model
+	return copied
 }
 
-// branchingModelInForce returns the model in force, the project's while the repository follows it,
-// each named branch valid while it exists. The lock is held.
+// branchingModelInForce returns the model in force, each named branch valid while it exists. It is
+// Bitbucket's default while the repository follows its project, which a change of the project's model
+// leaves in force. The lock is held.
 func (r *storedRepository) branchingModelInForce() models.BranchingModelSettings {
 	if r.repository.OverrideSettings.BranchingModel {
 		return defaultBranchingModel(false)
 	}
 
-	model := r.ownBranchingModel()
+	model := modelOrDefault(r.branchingModel, true)
 	for _, branch := range []*models.BranchingModelBranch{&model.Development, &model.Production} {
 		if branch.Name != nil {
-			_, exists := r.branches[*branch.Name]
+			exists := r.hasBranch(*branch.Name)
 			branch.IsValid = &exists
 		}
 	}
@@ -133,17 +177,37 @@ func (r *storedRepository) branchingModelInForce() models.BranchingModelSettings
 	return model
 }
 
-// branchingModelAnswer returns the model in force as Bitbucket answers it. The lock is held.
-func (r *storedRepository) branchingModelAnswer() models.BranchingModelSettings {
-	model := r.branchingModelInForce()
-	model.Links.Self.Href = r.apiBase() + "/branching-model/settings"
+// branchingModelAnswer returns a repository's model as Bitbucket answers it: while the repository
+// follows its project, the project's, at the project's address. s.mu is held.
+func (s *Server) branchingModelAnswer(repository *storedRepository) models.BranchingModelSettings {
+	if !repository.repository.OverrideSettings.BranchingModel {
+		model := repository.branchingModelInForce()
+		model.Links.Self.Href = fmt.Sprintf("%s/branching-model/settings", repository.apiBase())
 
-	return model
+		return model
+	}
+
+	project := repository.repository.Project
+	var model *models.BranchingModelSettings
+	if stored, found := s.projects[repository.repository.Workspace.UUID][project.Key]; found {
+		model = stored.branchingModel
+	}
+
+	return projectBranchingModelAnswer(model, project.Links.Self.Href)
+}
+
+// projectBranchingModelAnswer returns a project's model, Bitbucket's default for nil, as Bitbucket answers
+// it for the project at the API address project.
+func projectBranchingModelAnswer(model *models.BranchingModelSettings, project string) models.BranchingModelSettings {
+	answer := modelOrDefault(model, false)
+	answer.Links.Self.Href = fmt.Sprintf("%s/branching-model/settings", project)
+
+	return answer
 }
 
 // applyBranchingModel changes model as body asks and returns the refusal Bitbucket gave, or a case the
-// fake has no recorded answer for. The lock is held.
-func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSettings, body branchingModelUpdate) (*fieldRefusal, string) {
+// fake has no recorded answer for. branchExists reports whether a branch the body names exists.
+func applyBranchingModel(model *models.BranchingModelSettings, body branchingModelUpdate, branchExists func(string) bool) (*fieldRefusal, string) {
 	sentKinds := map[string]bool{}
 	for _, sent := range body.BranchTypes {
 		index := slices.IndexFunc(model.BranchTypes, func(branchType models.BranchType) bool { return branchType.Kind == sent.Kind })
@@ -161,14 +225,14 @@ func (r *storedRepository) applyBranchingModel(model *models.BranchingModelSetti
 	}
 
 	if sent := body.Development; sent != nil {
-		if refused, unrecorded := r.applyBranch(&model.Development, developmentBranch, sent, true); refused != nil || unrecorded != "" {
+		if refused, unrecorded := applyBranch(&model.Development, developmentBranch, sent, true, branchExists); refused != nil || unrecorded != "" {
 			return refused, unrecorded
 		}
 	}
 	if sent := body.Production; sent != nil {
 		enabled := valueOr(sent.Enabled, *model.Production.Enabled)
 		model.Production.Enabled = &enabled
-		if refused, unrecorded := r.applyBranch(&model.Production, productionBranch, sent, enabled); refused != nil || unrecorded != "" {
+		if refused, unrecorded := applyBranch(&model.Production, productionBranch, sent, enabled, branchExists); refused != nil || unrecorded != "" {
 			return refused, unrecorded
 		}
 	}
@@ -188,8 +252,8 @@ const (
 )
 
 // applyBranch changes the model's development or production branch, as which names, the way sent asks:
-// a name left out keeps the stored one, and an enabled branch must exist. The lock is held.
-func (r *storedRepository) applyBranch(branch *models.BranchingModelBranch, which string, sent *branchUpdate, enabled bool) (*fieldRefusal, string) {
+// a name left out keeps the stored one, and an enabled branch must exist by branchExists.
+func applyBranch(branch *models.BranchingModelBranch, which string, sent *branchUpdate, enabled bool, branchExists func(string) bool) (*fieldRefusal, string) {
 	if sent.UseMainBranch == nil && sent.Name.sent {
 		return nil, "a branch name without use_mainbranch"
 	}
@@ -208,7 +272,7 @@ func (r *storedRepository) applyBranch(branch *models.BranchingModelBranch, whic
 	case name == nil:
 		return nil, "use_mainbranch false without a name"
 	default:
-		if _, exists := r.branches[*name]; !exists && enabled {
+		if !branchExists(*name) && enabled {
 			return &fieldRefusal{
 				field:   which + ".name",
 				message: fmt.Sprintf("Branch '%s' does not exist.", *name),

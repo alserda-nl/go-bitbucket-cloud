@@ -65,6 +65,8 @@ func TestAnswers(t *testing.T) {
 		repositoryVariables = "/2.0/repositories/acme/website/pipelines_config/variables"
 		variable            = `{"key": "NEW_VARIABLE", "value": "new", "secured": false}`
 		noEnvironment       = "%7B00000000-0000-0000-0000-000000000000%7D"
+		projectModel        = "/2.0/workspaces/acme/projects/ABC/branching-model/settings"
+		missingProjectModel = "/2.0/workspaces/acme/projects/NOSUCHPROJECT/branching-model/settings"
 		unknownUUID         = "%7B11111111-2222-4333-8444-555555555555%7D"
 	)
 	environmentPath := fmt.Sprintf("/2.0/repositories/acme/website/environments/%s", url.PathEscape(environment.UUID))
@@ -100,6 +102,23 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects?pagelen=101"},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects/ABC"},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects/NOSUCHPROJECT"},
+		{method: http.MethodGet, path: projectModel},
+		{
+			method: http.MethodPut,
+			path:   projectModel,
+			body:   `{"development": {"use_mainbranch": false, "name": "develop"}, "branch_types": [{"kind": "feature", "prefix": "feat/"}]}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   projectModel,
+			body:   `{"development": {"use_mainbranch": true, "name": "develop"}}`,
+		},
+		{method: http.MethodGet, path: missingProjectModel},
+		{
+			method: http.MethodPut,
+			path:   missingProjectModel,
+			body:   `{"development": {"use_mainbranch": true}}`,
+		},
 		{
 			method: http.MethodPost,
 			path:   "/2.0/workspaces/acme/projects",

@@ -13,6 +13,7 @@ type branchRulesStage struct {
 
 	client *client.Client
 
+	project          models.Project
 	repository       models.Repository
 	settings         *models.BranchingModelSettings
 	overrideSettings *models.OverrideSettings
@@ -35,6 +36,48 @@ func (s *branchRulesStage) a_repository_with_the_branch(branch string) *branchRu
 	s.repository = seedRepository(s.fake, s.workspace, "website")
 	s.fake.SeedCommit(s.repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n"}})
 	s.fake.SeedCommit(s.repository, models.CommitFiles{Branch: branch, Files: map[string]string{"CHANGELOG.md": "# Changes\n"}})
+	return s
+}
+
+func (s *branchRulesStage) a_project(key string) *branchRulesStage {
+	s.workspace = seedWorkspace(s.fake, "acme")
+	s.project = seedProject(s.fake, s.workspace, key)
+	return s
+}
+
+func (s *branchRulesStage) a_repository_in_the_project() *branchRulesStage {
+	s.repository = s.fake.SeedRepository(fakebitbucket.NewRepository(
+		fakebitbucket.Repository.WithWorkspace(s.workspace),
+		fakebitbucket.Repository.WithProject(s.project),
+		fakebitbucket.Repository.WithSlug("website"),
+	))
+	return s
+}
+
+func (s *branchRulesStage) the_projects_branching_model_is_read() *branchRulesStage {
+	return s.the_branching_model_of_the_project_is_read(s.project.Key)
+}
+
+func (s *branchRulesStage) the_branching_model_of_the_project_is_read(key string) *branchRulesStage {
+	s.settings, s.err = s.client.BranchingModel.GetProjectSettings(s.t.Context(), s.workspace.Slug, key)
+	return s
+}
+
+func (s *branchRulesStage) the_projects_development_branch_is_set(branch string) *branchRulesStage {
+	return s.the_projects_development_branch_is_updated(&branch, false)
+}
+
+func (s *branchRulesStage) the_projects_development_branch_is_named_next_to_the_main_branch(branch string) *branchRulesStage {
+	return s.the_projects_development_branch_is_updated(&branch, true)
+}
+
+func (s *branchRulesStage) the_projects_development_branch_is_updated(name *string, useMainBranch bool) *branchRulesStage {
+	s.settings, s.err = s.client.BranchingModel.UpdateProjectSettings(s.t.Context(), s.workspace.Slug, s.project.Key, models.BranchingModelSettingsUpdate{
+		Development: &models.BranchingModelBranchUpdate{
+			Name:          name,
+			UseMainBranch: &useMainBranch,
+		},
+	})
 	return s
 }
 
@@ -191,6 +234,20 @@ func (s *branchRulesStage) the_repository_follows_its_own_model() *branchRulesSt
 	return s
 }
 
+func (s *branchRulesStage) the_development_branch_is(branch string) *branchRulesStage {
+	s.require.NoError(s.err)
+	s.require.NotNil(s.settings.Development.Name)
+	s.assert.Equal(branch, *s.settings.Development.Name)
+	s.assert.False(s.settings.Development.UseMainBranch)
+	s.assert.Nil(s.settings.Development.IsValid, "a project's model says nothing of whether its branches exist")
+	return s
+}
+
+func (s *branchRulesStage) the_model_is_not_found() *branchRulesStage {
+	s.assert.ErrorIs(s.err, client.ErrNotFound)
+	return s
+}
+
 func (s *branchRulesStage) pull_requests_delete_their_branch() *branchRulesStage {
 	s.require.NoError(s.err)
 	s.require.NotNil(s.settings.DefaultBranchDeletion)
@@ -200,6 +257,13 @@ func (s *branchRulesStage) pull_requests_delete_their_branch() *branchRulesStage
 
 func (s *branchRulesStage) the_call_is_refused_with(status int) *branchRulesStage {
 	s.checkRefusedWith(s.err, status)
+	return s
+}
+
+func (s *branchRulesStage) the_refused_field_is(field, message string) *branchRulesStage {
+	var apiErr *client.APIError
+	s.require.ErrorAs(s.err, &apiErr)
+	s.assert.Equal(map[string][]string{field: {message}}, apiErr.Fields)
 	return s
 }
 
