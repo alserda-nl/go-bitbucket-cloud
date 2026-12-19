@@ -160,6 +160,48 @@ func TestRepositoryRequest_SendsEveryFieldItHas(t *testing.T) {
 	}`, string(encoded))
 }
 
+func TestForkRequest_SendsIsPrivateAndOnlyTheOtherFieldsItHas(t *testing.T) {
+	cases := []struct {
+		name     string
+		fork     models.ForkRequest
+		expected string
+	}{
+		{
+			name: "a fork into another workspace and project",
+			fork: models.ForkRequest{
+				IsPrivate: true,
+				Name:      "website fork",
+				Project:   &models.ProjectKey{Key: "WEB"},
+				Workspace: &models.WorkspaceSlug{Slug: "partner"},
+			},
+			expected: `{"is_private": true, "name": "website fork", "project": {"key": "WEB"}, "workspace": {"slug": "partner"}}`,
+		},
+		{
+			name:     "a fork that names nothing",
+			fork:     models.ForkRequest{},
+			expected: `{"is_private": false}`,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			actual, err := json.Marshal(testCase.fork)
+			require.NoError(t, err)
+
+			assert.JSONEq(t, testCase.expected, string(actual), "json.Marshal(%+v)", testCase.fork)
+		})
+	}
+}
+
+func TestRepository_DecodesAForksParent(t *testing.T) {
+	var actual models.Repository
+	require.NoError(t, json.Unmarshal(readSample(t, "forked-repository.json"), &actual))
+
+	require.NotNil(t, actual.Parent, "json.Unmarshal of forked-repository.json should read the parent")
+	assert.NotEmpty(t, actual.Parent.FullName, "the parent's full name")
+	assert.Empty(t, fieldsLostDecoding[models.Repository](t, "forked-repository.json"), "json.Unmarshal of forked-repository.json into a models.Repository should keep every field")
+}
+
 func TestRepositoryUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {
 	cases := []struct {
 		name     string
