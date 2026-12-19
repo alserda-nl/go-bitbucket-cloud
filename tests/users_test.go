@@ -39,6 +39,7 @@ func TestUsers_AUserIsReadByTheirUUIDInBracesOrTheirAccountIDWithoutAUsername(t 
 
 	then.the_member_is_returned_without_a_username()
 
+	// The same member, by their account ID.
 	when.the_member_is_read_by_their_account_id()
 
 	then.the_member_is_returned_without_a_username()

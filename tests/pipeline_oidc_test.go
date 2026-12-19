@@ -23,6 +23,7 @@ func TestPipelineOIDC_TheConfigurationNamesTheSlugWhenReadByTheUUIDOrInCapitals(
 
 	then.the_configuration_names_the_workspace_by_its_slug()
 
+	// The slug in capitals, which the issuer still writes in lowercase.
 	when.the_configuration_is_read("ACME")
 
 	then.the_configuration_names_the_workspace_by_its_slug()
@@ -47,6 +48,7 @@ func TestPipelineOIDC_AWorkspaceThatIsNotThereIsNotFound(t *testing.T) {
 
 	then.the_read_is_not_found()
 
+	// The keys of the same missing workspace.
 	when.the_keys_are_read("nobody")
 
 	then.the_read_is_not_found()
