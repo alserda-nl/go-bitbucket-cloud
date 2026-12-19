@@ -396,7 +396,7 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 	repository := seededRepository(fake, workspace, project, "website")
 	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
 	schedule := fake.SeedSchedule(repository, fakebitbucket.NewSchedule())
-	hook := fake.SeedRepositoryHook(repository, fakebitbucket.NewRepositoryHook())
+	hook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 
 	cases := []struct {
 		name   string

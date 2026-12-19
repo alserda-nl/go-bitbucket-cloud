@@ -119,7 +119,7 @@ type storedRepository struct {
 	// deployKeys are its deploy keys, oldest first.
 	deployKeys []models.DeployKey
 	// hooks are its webhooks, oldest first.
-	hooks []storedHook
+	hooks []storedWebhook
 	// keyPair is its pipelines' SSH key pair, nil for none.
 	keyPair *models.PipelineSSHKeyPairRequest
 }

@@ -21,7 +21,7 @@ type hookStage struct {
 	err     error
 }
 
-func newHookStage(t *testing.T) (*hookStage, *hookStage, *hookStage) {
+func newWebhookStage(t *testing.T) (*hookStage, *hookStage, *hookStage) {
 	s := &hookStage{stage: newStage(t)}
 	s.client = newClient(t, s.fake, apiToken())
 
@@ -38,7 +38,7 @@ func (s *hookStage) a_repository() *hookStage {
 
 func (s *hookStage) a_hook_is_created(request models.WebhookSubscriptionRequest) *hookStage {
 	s.request = request
-	s.created, s.err = s.client.Webhooks.CreateRepositoryHook(s.t.Context(), s.workspace.Slug, s.repository.Slug, request)
+	s.created, s.err = s.client.Webhooks.CreateRepositoryWebhook(s.t.Context(), s.workspace.Slug, s.repository.Slug, request)
 	return s
 }
 
@@ -62,7 +62,7 @@ func (s *hookStage) a_hook_is_created_with_the_secret(secret string) *hookStage 
 
 func (s *hookStage) the_hook_is_updated() *hookStage {
 	s.require.NotNil(s.created, "the hook's create")
-	_, s.err = s.client.Webhooks.UpdateRepositoryHook(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.created.UUID, s.request)
+	_, s.err = s.client.Webhooks.UpdateRepositoryWebhook(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.created.UUID, s.request)
 	return s
 }
 
@@ -84,18 +84,18 @@ func (s *hookStage) the_hook_is_updated_with_an_empty_secret() *hookStage {
 
 func (s *hookStage) the_hook_is_read() *hookStage {
 	s.require.NotNil(s.created, "the hook's create")
-	s.read, s.err = s.client.Webhooks.GetRepositoryHook(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.created.UUID)
+	s.read, s.err = s.client.Webhooks.GetRepositoryWebhook(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.created.UUID)
 	return s
 }
 
 func (s *hookStage) the_hooks_are_listed() *hookStage {
-	s.hooks, s.err = s.client.Webhooks.ListRepositoryHooks(s.t.Context(), s.workspace.Slug, s.repository.Slug)
+	s.hooks, s.err = s.client.Webhooks.ListRepositoryWebhooks(s.t.Context(), s.workspace.Slug, s.repository.Slug)
 	return s
 }
 
 func (s *hookStage) the_hook_is_deleted() *hookStage {
 	s.require.NotNil(s.created, "the hook's create")
-	s.err = s.client.Webhooks.DeleteRepositoryHook(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.created.UUID)
+	s.err = s.client.Webhooks.DeleteRepositoryWebhook(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.created.UUID)
 	return s
 }
 

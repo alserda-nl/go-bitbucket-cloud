@@ -212,7 +212,7 @@ func TestServer_SeedMethodsRefuseWhatTheFakeDoesNotHave(t *testing.T) {
 	assert.Panics(t, func() { fake.SeedWorkspaceVariable(fakebitbucket.NewWorkspace(), fakebitbucket.NewVariable()) })
 	assert.Panics(t, func() { fake.SeedRepositoryVariable(unknown, fakebitbucket.NewVariable()) })
 	assert.Panics(t, func() { fake.SeedRepository(unknown) })
-	assert.Panics(t, func() { fake.SeedWorkspaceHook(fakebitbucket.NewWorkspace(), fakebitbucket.NewWebhook()) })
+	assert.Panics(t, func() { fake.SeedWorkspaceWebhook(fakebitbucket.NewWorkspace(), fakebitbucket.NewWebhook()) })
 	assert.Panics(t, func() { fake.SeedWorkspaceRunner(fakebitbucket.NewWorkspace(), fakebitbucket.NewRunner()) })
 }
 

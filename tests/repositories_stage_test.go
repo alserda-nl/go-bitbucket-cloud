@@ -47,7 +47,7 @@ func (s *repositoryStage) a_workspace() *repositoryStage {
 
 func (s *repositoryStage) n_webhooks(count int) *repositoryStage {
 	for range count {
-		s.fake.SeedWorkspaceHook(s.workspace, fakebitbucket.NewWebhook())
+		s.fake.SeedWorkspaceWebhook(s.workspace, fakebitbucket.NewWebhook())
 	}
 
 	return s
@@ -375,7 +375,7 @@ func (s *repositoryStage) the_environment_is_deleted() *repositoryStage {
 }
 
 func (s *repositoryStage) the_webhooks_and_runners_are_listed() *repositoryStage {
-	s.webhooks, s.err = s.client.Webhooks.ListWorkspaceHooks(s.t.Context(), s.workspace.Slug)
+	s.webhooks, s.err = s.client.Webhooks.ListWorkspaceWebhooks(s.t.Context(), s.workspace.Slug)
 	s.require.NoError(s.err)
 
 	s.runners, s.err = s.client.Pipelines.ListWorkspaceRunners(s.t.Context(), s.workspace.Slug)

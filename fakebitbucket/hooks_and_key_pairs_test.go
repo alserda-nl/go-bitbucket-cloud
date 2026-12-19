@@ -24,7 +24,7 @@ const (
 	keyPairPath = "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair"
 )
 
-func TestServer_AnswersAHooksEventsSortedAndEachOnce(t *testing.T) {
+func TestServer_AnswersAWebhooksEventsSortedAndEachOnce(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	answer := sendBody(t, fake, http.MethodPost, hooksPath, `{"url": "https://example.com/hook", "events": ["repo:updated", "pullrequest:fulfilled", "repo:push", "repo:push"]}`)
@@ -33,7 +33,7 @@ func TestServer_AnswersAHooksEventsSortedAndEachOnce(t *testing.T) {
 	assert.Equal(t, []any{"pullrequest:fulfilled", "repo:push", "repo:updated"}, answer.body["events"])
 }
 
-func TestServer_CreatesAHookWithFalseForEachFieldTheBodyLeavesOut(t *testing.T) {
+func TestServer_CreatesAWebhookWithFalseForEachFieldTheBodyLeavesOut(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	answer := sendBody(t, fake, http.MethodPost, hooksPath, `{"url": "https://example.com/hook", "events": ["repo:push"], "secret_set": true}`)
@@ -46,7 +46,7 @@ func TestServer_CreatesAHookWithFalseForEachFieldTheBodyLeavesOut(t *testing.T) 
 	assert.Empty(t, answer.body["description"])
 }
 
-func TestServer_StoresAHooksHistoryEnabledAsFalse(t *testing.T) {
+func TestServer_StoresAWebhooksHistoryEnabledAsFalse(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	answer := sendBody(t, fake, http.MethodPost, hooksPath, `{"url": "https://example.com/hook", "events": ["repo:push"], "history_enabled": true}`)
@@ -55,7 +55,7 @@ func TestServer_StoresAHooksHistoryEnabledAsFalse(t *testing.T) {
 	assert.Equal(t, false, answer.body["history_enabled"])
 }
 
-func TestServer_KeepsAHooksSecretUntilAnUpdateSendsItEmptyOrNull(t *testing.T) {
+func TestServer_KeepsAWebhooksSecretUntilAnUpdateSendsItEmptyOrNull(t *testing.T) {
 	cases := []struct {
 		name     string
 		secret   string
@@ -93,7 +93,7 @@ func TestServer_KeepsAHooksSecretUntilAnUpdateSendsItEmptyOrNull(t *testing.T) {
 	}
 }
 
-func TestServer_ReplacesAHooksFieldsOnAnUpdate(t *testing.T) {
+func TestServer_ReplacesAWebhooksFieldsOnAnUpdate(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 	created := sendBody(t, fake, http.MethodPost, hooksPath, `{"url": "https://example.com/hook", "events": ["repo:push"], "active": true}`)
 	path := fmt.Sprintf("%s/%s", hooksPath, url.PathEscape(created.body["uuid"].(string)))
@@ -111,7 +111,7 @@ func TestServer_ReplacesAHooksFieldsOnAnUpdate(t *testing.T) {
 	}
 }
 
-func TestServer_RefusesAHookAsBitbucketDoes(t *testing.T) {
+func TestServer_RefusesAWebhookAsBitbucketDoes(t *testing.T) {
 	cases := []struct {
 		name   string
 		body   string
@@ -166,9 +166,9 @@ func TestServer_RefusesAHookAsBitbucketDoes(t *testing.T) {
 	}
 }
 
-func TestServer_RefusesAHookUpdateWithoutEvents(t *testing.T) {
+func TestServer_RefusesAWebhookUpdateWithoutEvents(t *testing.T) {
 	fake, repository := seededRepositoryIn(t, "acme", "website")
-	hook := fake.SeedRepositoryHook(repository, fakebitbucket.NewRepositoryHook())
+	hook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 
 	answer := sendBody(t, fake, http.MethodPut, fmt.Sprintf("%s/%s", hooksPath, url.PathEscape(hook.UUID)), `{"url": "https://example.com/hook"}`)
 
@@ -176,7 +176,7 @@ func TestServer_RefusesAHookUpdateWithoutEvents(t *testing.T) {
 	assert.Equal(t, recordedBody(t, "errors/hook-events-none.json"), answer.body)
 }
 
-func TestServer_NamesTheWorkspaceEventAHookIsRefusedFor(t *testing.T) {
+func TestServer_NamesTheWorkspaceEventAWebhookIsRefusedFor(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	answer := sendBody(t, fake, http.MethodPost, hooksPath, `{"url": "https://example.com/hook", "events": ["repo:push", "repo:deleted"]}`)
@@ -185,7 +185,7 @@ func TestServer_NamesTheWorkspaceEventAHookIsRefusedFor(t *testing.T) {
 	assert.Equal(t, map[string]any{"events": []any{`"repo:deleted" is not a valid hook event`}}, fields)
 }
 
-func TestServer_TakesAHooksSecretOf128CharactersAndAnHTTPURL(t *testing.T) {
+func TestServer_TakesAWebhooksSecretOf128CharactersAndAnHTTPURL(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	answer := sendBody(t, fake, http.MethodPost, hooksPath, fmt.Sprintf(`{"url": "http://example.com/hook", "events": ["repo:push"], "secret": %q}`, strings.Repeat("s", 128)))
@@ -193,7 +193,7 @@ func TestServer_TakesAHooksSecretOf128CharactersAndAnHTTPURL(t *testing.T) {
 	assert.Equal(t, http.StatusCreated, answer.status)
 }
 
-func TestServer_AnswersAHookURLItHasNoRecordedAnswerForWith501(t *testing.T) {
+func TestServer_AnswersAWebhookURLItHasNoRecordedAnswerForWith501(t *testing.T) {
 	cases := []struct {
 		name string
 		url  string
@@ -227,12 +227,12 @@ func TestServer_AnswersAHookURLItHasNoRecordedAnswerForWith501(t *testing.T) {
 	}
 }
 
-func TestServer_ListsARepositorysHooksInTheOrderOfTheirUUIDs(t *testing.T) {
+func TestServer_ListsARepositorysWebhooksInTheOrderOfTheirUUIDs(t *testing.T) {
 	fake, repository := seededRepositoryIn(t, "acme", "website")
 	for _, uuid := range []string{"{b0000000-0000-4000-8000-000000000000}", "{a0000000-0000-4000-8000-000000000000}"} {
-		hook := fakebitbucket.NewRepositoryHook()
+		hook := fakebitbucket.NewRepositoryWebhook()
 		hook.UUID = uuid
-		fake.SeedRepositoryHook(repository, hook)
+		fake.SeedRepositoryWebhook(repository, hook)
 	}
 
 	answer := send(t, fake, http.MethodGet, hooksPath)
@@ -245,11 +245,11 @@ func TestServer_ListsARepositorysHooksInTheOrderOfTheirUUIDs(t *testing.T) {
 	assert.NotContains(t, answer.body, "size", "Bitbucket leaves the size out of this list")
 }
 
-func TestServer_AnswersASeededHookAsTheRepositorysWithoutASecret(t *testing.T) {
+func TestServer_AnswersASeededWebhookAsTheRepositorysWithoutASecret(t *testing.T) {
 	fake, repository := seededRepositoryIn(t, "acme", "website")
-	hook := fakebitbucket.NewRepositoryHook()
+	hook := fakebitbucket.NewRepositoryWebhook()
 	hook.SecretSet = true
-	seeded := fake.SeedRepositoryHook(repository, hook)
+	seeded := fake.SeedRepositoryWebhook(repository, hook)
 
 	answer := send(t, fake, http.MethodGet, fmt.Sprintf("%s/%s", hooksPath, url.PathEscape(seeded.UUID)))
 
@@ -258,7 +258,7 @@ func TestServer_AnswersASeededHookAsTheRepositorysWithoutASecret(t *testing.T) {
 	assert.Equal(t, "acme/website", answer.body["subject"].(map[string]any)["full_name"])
 }
 
-func TestServer_NamesAHookItDoesNotHaveWithoutBraces(t *testing.T) {
+func TestServer_NamesAWebhookItDoesNotHaveWithoutBraces(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	read := send(t, fake, http.MethodGet, fmt.Sprintf("%s/%%7B11111111-2222-4333-8444-555555555555%%7D", hooksPath))
@@ -269,7 +269,7 @@ func TestServer_NamesAHookItDoesNotHaveWithoutBraces(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, deleted.status)
 }
 
-func TestServer_AnswersAnUpdateOfAHookItDoesNotHaveWith501(t *testing.T) {
+func TestServer_AnswersAnUpdateOfAWebhookItDoesNotHaveWith501(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
 	answer := sendBody(t, fake, http.MethodPut, fmt.Sprintf("%s/%%7Bnobody%%7D", hooksPath), `{"url": "https://example.com/hook", "events": ["repo:push"]}`)

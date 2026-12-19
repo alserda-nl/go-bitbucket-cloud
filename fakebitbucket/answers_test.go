@@ -35,7 +35,7 @@ func TestAnswers(t *testing.T) {
 	workspaceVariable := fake.SeedWorkspaceVariable(workspace, fakebitbucket.NewVariable())
 	repositoryVariable := fake.SeedRepositoryVariable(repository, fakebitbucket.NewVariable())
 	deploymentVariable := fake.SeedDeploymentVariable(repository, environment.UUID, fakebitbucket.NewVariable())
-	fake.SeedWorkspaceHook(workspace, fakebitbucket.NewWebhook())
+	fake.SeedWorkspaceWebhook(workspace, fakebitbucket.NewWebhook())
 	runner := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
 	source := seededRepository(fake, workspace, project, "source")
 	fake.SeedCommit(source, models.CommitFiles{Files: map[string]string{"README.md": "# Source\n"}})
@@ -57,7 +57,7 @@ func TestAnswers(t *testing.T) {
 	}
 	deployKey := fake.SeedDeployKey(repository, fakebitbucket.NewDeployKey())
 	fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
-	repositoryHook := fake.SeedRepositoryHook(repository, fakebitbucket.NewRepositoryHook())
+	repositoryWebhook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (
@@ -79,8 +79,8 @@ func TestAnswers(t *testing.T) {
 	}
 	newKey := fakebitbucket.NewEd25519Key()
 	hooks := "/2.0/repositories/acme/website/hooks"
-	hookPath := fmt.Sprintf("%s/%s", hooks, url.PathEscape(repositoryHook.UUID))
-	newHook := func(address, events, more string) string {
+	hookPath := fmt.Sprintf("%s/%s", hooks, url.PathEscape(repositoryWebhook.UUID))
+	newWebhook := func(address, events, more string) string {
 		return fmt.Sprintf(`{"url": %q, "description": "Deploys", "active": true, "events": %s%s}`, address, events, more)
 	}
 	keyPair := "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair"
@@ -468,43 +468,43 @@ func TestAnswers(t *testing.T) {
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("https://example.com/hook", `["repo:updated", "repo:push"]`, `, "secret": "s3cret"`),
+			body:   newWebhook("https://example.com/hook", `["repo:updated", "repo:push"]`, `, "secret": "s3cret"`),
 		},
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("https://example.com/hook", `["repo:pushed"]`, ""),
+			body:   newWebhook("https://example.com/hook", `["repo:pushed"]`, ""),
 		},
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("https://example.com/hook", `["repo:created"]`, ""),
+			body:   newWebhook("https://example.com/hook", `["repo:created"]`, ""),
 		},
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("https://example.com/hook", "[]", ""),
+			body:   newWebhook("https://example.com/hook", "[]", ""),
 		},
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("not a url", `["repo:push"]`, ""),
+			body:   newWebhook("not a url", `["repo:push"]`, ""),
 		},
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("https://[fd00::1]/hook", `["repo:push"]`, ""),
+			body:   newWebhook("https://[fd00::1]/hook", `["repo:push"]`, ""),
 		},
 		{
 			method: http.MethodPost,
 			path:   hooks,
-			body:   newHook("https://example.com/hook", `["repo:push"]`, fmt.Sprintf(`, "secret": %q`, strings.Repeat("s", 129))),
+			body:   newWebhook("https://example.com/hook", `["repo:push"]`, fmt.Sprintf(`, "secret": %q`, strings.Repeat("s", 129))),
 		},
 		{method: http.MethodGet, path: hookPath},
 		{
 			method: http.MethodPut,
 			path:   hookPath,
-			body:   newHook("https://example.com/hook", `["pullrequest:fulfilled", "repo:push"]`, ""),
+			body:   newWebhook("https://example.com/hook", `["pullrequest:fulfilled", "repo:push"]`, ""),
 		},
 		{method: http.MethodDelete, path: hookPath},
 		{method: http.MethodGet, path: hookPath},

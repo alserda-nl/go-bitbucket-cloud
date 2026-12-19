@@ -29,7 +29,7 @@ var (
 )
 
 // NewWebhook returns a workspace's webhook as Bitbucket answers one, with a UUID no other builder call
-// returns. It stores nothing: SeedWorkspaceHook puts it in a fake.
+// returns. It stores nothing: SeedWorkspaceWebhook puts it in a fake.
 func NewWebhook() models.WebhookSubscription {
 	var webhook models.WebhookSubscription
 	decodeSample(webhookSample, &webhook)
@@ -52,14 +52,14 @@ func NewRunner() models.PipelineRunner {
 	return runner
 }
 
-// SeedWorkspaceHook stores a webhook in a workspace, as if it existed in Bitbucket, and returns it. It
+// SeedWorkspaceWebhook stores a webhook in a workspace, as if it existed in Bitbucket, and returns it. It
 // panics when SeedWorkspace did not store that workspace first.
-func (s *Server) SeedWorkspaceHook(workspace models.Workspace, webhook models.WebhookSubscription) models.WebhookSubscription {
+func (s *Server) SeedWorkspaceWebhook(workspace models.Workspace, webhook models.WebhookSubscription) models.WebhookSubscription {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if _, found := s.findWorkspace(workspace.UUID); !found {
-		panic(fmt.Sprintf("fakebitbucket: SeedWorkspaceHook: SeedWorkspace stored no workspace %s", workspace.Slug))
+		panic(fmt.Sprintf("fakebitbucket: SeedWorkspaceWebhook: SeedWorkspace stored no workspace %s", workspace.Slug))
 	}
 
 	s.hooks[workspace.UUID] = append(s.hooks[workspace.UUID], webhook)
@@ -82,9 +82,9 @@ func (s *Server) SeedWorkspaceRunner(workspace models.Workspace, runner models.P
 	return runner
 }
 
-// handleListHooks lists a workspace's webhooks, oldest first, without the page number and the size
+// handleListWebhooks lists a workspace's webhooks, oldest first, without the page number and the size
 // Bitbucket leaves out of this list.
-func (s *Server) handleListHooks(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+func (s *Server) handleListWebhooks(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	writePage(w, r, anys(s.hooks[workspace.UUID]), hooksDefaultPage, hooksLargestPage, "page", "size")
 }
 
