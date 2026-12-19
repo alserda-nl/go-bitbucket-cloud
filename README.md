@@ -44,7 +44,10 @@ An API token needs the scope of each call it makes, as Atlassian's API reference
 | `Deployments.GetEnvironment`, `Deployments.ListEnvironments`, and the `List...Variables` and `Get...Variable` calls of `Pipelines` | `read:pipeline:bitbucket` |
 | `Deployments.CreateEnvironment`, `Deployments.UpdateEnvironment`, `Deployments.DeleteEnvironment`, and the `Create`, `Update` and `Delete` variable calls of `Pipelines` | `admin:pipeline:bitbucket` |
 | `Pipelines.ListWorkspaceRunners` | `read:runner:bitbucket` |
-| `Webhooks.ListWorkspaceHooks` | `read:webhook:bitbucket` |
+| `Webhooks.ListWorkspaceWebhooks` | `read:webhook:bitbucket` |
+| `Users.GetCurrent`, `Users.ListCurrentEmails`, `Users.Get` | `read:user:bitbucket` |
+
+`Pipelines.GetOIDCConfiguration`, `Pipelines.GetOIDCKeys` and `Webhooks.ListWebhookEvents` go without the credential, as Bitbucket refuses an API token on them.
 
 In `Repositories.Get`, `Update`, `Delete`, `GetOverrideSettings` and `UpdateOverrideSettings`, and in `Pipelines.GetConfig` and `UpdateConfig`, `repoSlug` takes the repository's UUID in braces as well as its slug. Unlike the slug, the UUID stays the same when a rename moves the repository.
 
