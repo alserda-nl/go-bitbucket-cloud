@@ -72,7 +72,13 @@ func (s *permissionsStage) a_group() *permissionsStage {
 }
 
 func (s *permissionsStage) a_project_is_created() *permissionsStage {
-	project, err := s.client.Projects.Create(s.t.Context(), s.workspace.Slug, models.ProjectRequest{Key: "WEB", Name: "Website", IsPrivate: true})
+	request := models.ProjectRequest{
+		Key:       "WEB",
+		Name:      "Website",
+		IsPrivate: true,
+	}
+
+	project, err := s.client.Projects.Create(s.t.Context(), s.workspace.Slug, request)
 	s.require.NoError(err)
 
 	s.project = *project
@@ -80,7 +86,12 @@ func (s *permissionsStage) a_project_is_created() *permissionsStage {
 }
 
 func (s *permissionsStage) a_repository_is_created() *permissionsStage {
-	request := models.RepositoryRequest{SCM: "git", IsPrivate: true, Project: &models.ProjectKey{Key: s.project.Key}}
+	request := models.RepositoryRequest{
+		SCM:       "git",
+		IsPrivate: true,
+		Project:   &models.ProjectKey{Key: s.project.Key},
+	}
+
 	repository, err := s.client.Repositories.Create(s.t.Context(), s.workspace.Slug, "website", request)
 	s.require.NoError(err)
 
