@@ -112,6 +112,10 @@ type storedRepository struct {
 	committing map[string]bool
 	// branchingModel is its own branching model, which it follows once it stops following its project's.
 	branchingModel *models.BranchingModelSettings
+	// defaultReviewers are its default reviewers, in the order they were added.
+	defaultReviewers []models.Account
+	// readers are the members GrantRepositoryAccess let read it, by their UUIDs.
+	readers []models.UUID
 	// restrictions are its branch restrictions, oldest first.
 	restrictions []models.BranchRestriction
 	// schedules are its pipeline schedules, oldest first.
@@ -457,7 +461,7 @@ func projectReferenceFrom(project models.Project) projectReference {
 			Self:   project.Links.Self,
 		},
 		Name: project.Name,
-		Type: "project",
+		Type: projectType,
 		UUID: project.UUID,
 	}
 }
@@ -472,7 +476,7 @@ func projectReferenceTo(project models.Project) models.Project {
 			Self:   project.Links.Self,
 		},
 		Name: project.Name,
-		Type: "project",
+		Type: projectType,
 		UUID: project.UUID,
 	}
 }

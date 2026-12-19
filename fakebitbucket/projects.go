@@ -20,6 +20,10 @@ const (
 	projectsLargestPage = 100
 )
 
+// projectType is the type Bitbucket gives a project, and the reviewer_type of a project's default
+// reviewer.
+const projectType = "project"
+
 // projectSample is Bitbucket's answer for a project, which NewProject starts from.
 //
 //go:embed samples/project.json
@@ -89,6 +93,8 @@ type storedProject struct {
 	hiddenReads int
 	// branchingModel is its branching model, nil for Bitbucket's default until it is changed.
 	branchingModel *models.BranchingModelSettings
+	// defaultReviewers are its default reviewers, in the order they were added.
+	defaultReviewers []models.Account
 }
 
 // SeedProject stores a project in its workspace, as if it existed in Bitbucket, and returns it.
