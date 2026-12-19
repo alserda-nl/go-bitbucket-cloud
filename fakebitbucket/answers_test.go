@@ -16,6 +16,27 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
+// answersRequest is a request TestAnswers sends.
+type answersRequest struct {
+	method string
+	path   string
+	body   string
+	header http.Header
+	// anonymous sends the request without a credential.
+	anonymous bool
+}
+
+// send sends the request, with the fake's credential unless it is anonymous.
+func (request answersRequest) send(t *testing.T, fake *fakebitbucket.Server) answer {
+	t.Helper()
+
+	if request.anonymous {
+		return sendAnonymously(t, fake, request.method, request.path)
+	}
+
+	return sendWithHeader(t, fake, request.method, request.path, request.body, request.header)
+}
+
 // TestAnswers sends a request to every API route the fake serves and, when FAKEBITBUCKET_ANSWERS
 // names a file, writes the answers there as a list of operation, status and body. A check the
 // maintainers run outside this repository calls go test -run '^TestAnswers$' ./fakebitbucket/ with
@@ -35,7 +56,7 @@ func TestAnswers(t *testing.T) {
 	workspaceVariable := fake.SeedWorkspaceVariable(workspace, fakebitbucket.NewVariable())
 	repositoryVariable := fake.SeedRepositoryVariable(repository, fakebitbucket.NewVariable())
 	deploymentVariable := fake.SeedDeploymentVariable(repository, environment.UUID, fakebitbucket.NewVariable())
-	fake.SeedWorkspaceWebhook(workspace, fakebitbucket.NewWebhook())
+	workspaceWebhook := fake.SeedWorkspaceWebhook(workspace, fakebitbucket.NewWebhook())
 	runner := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
 	source := seededRepository(fake, workspace, project, "source")
 	fake.SeedCommit(source, models.CommitFiles{Files: map[string]string{"README.md": "# Source\n"}})
@@ -65,6 +86,7 @@ func TestAnswers(t *testing.T) {
 		repositoryVariables = "/2.0/repositories/acme/website/pipelines_config/variables"
 		variable            = `{"key": "NEW_VARIABLE", "value": "new", "secured": false}`
 		noEnvironment       = "%7B00000000-0000-0000-0000-000000000000%7D"
+		workspaceHooks      = "/2.0/workspaces/acme/hooks"
 		projectModel        = "/2.0/workspaces/acme/projects/ABC/branching-model/settings"
 		missingProjectModel = "/2.0/workspaces/acme/projects/NOSUCHPROJECT/branching-model/settings"
 		unknownUUID         = "%7B11111111-2222-4333-8444-555555555555%7D"
@@ -80,6 +102,7 @@ func TestAnswers(t *testing.T) {
 		return fmt.Sprintf("/2.0/workspaces/acme/members?q=%s", url.QueryEscape(filter))
 	}
 	newKey := fakebitbucket.NewEd25519Key()
+	workspaceHookPath := fmt.Sprintf("%s/%s", workspaceHooks, url.PathEscape(workspaceWebhook.UUID))
 	hooks := "/2.0/repositories/acme/website/hooks"
 	hookPath := fmt.Sprintf("%s/%s", hooks, url.PathEscape(repositoryWebhook.UUID))
 	newWebhook := func(address, events, more string) string {
@@ -90,12 +113,7 @@ func TestAnswers(t *testing.T) {
 	pair := fakebitbucket.NewSSHKeyPair()
 	mainBranch := source.MainBranch.Name
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
-	requests := []struct {
-		method string
-		path   string
-		body   string
-		header http.Header
-	}{
+	requests := []answersRequest{
 		{method: http.MethodGet, path: "/2.0/workspaces/acme"},
 		{method: http.MethodGet, path: "/2.0/workspaces/%7B11111111-2222-4333-8444-555555555555%7D"},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/projects"},
@@ -129,7 +147,46 @@ func TestAnswers(t *testing.T) {
 			path:   "/2.0/workspaces/acme/projects",
 			body:   `{"key": "NEW", "name": "New again", "is_private": true}`,
 		},
-		{method: http.MethodGet, path: "/2.0/workspaces/acme/hooks"},
+		{method: http.MethodGet, path: workspaceHooks},
+		{
+			method: http.MethodPost,
+			path:   workspaceHooks,
+			body:   newWebhook("https://example.com/hook", `["repo:created", "repo:push"]`, `, "secret": "s3cret"`),
+		},
+		{
+			method: http.MethodPost,
+			path:   workspaceHooks,
+			body:   newWebhook("https://example.com/hook", `["repo:pushed"]`, ""),
+		},
+		{
+			method: http.MethodPost,
+			path:   workspaceHooks,
+			body:   newWebhook("not a url", `["repo:push"]`, ""),
+		},
+		{method: http.MethodGet, path: workspaceHookPath},
+		{
+			method: http.MethodPut,
+			path:   workspaceHookPath,
+			body:   newWebhook("https://example.com/hook", `["project:updated"]`, ""),
+		},
+		{
+			method: http.MethodPut,
+			path:   workspaceHookPath,
+			body:   newWebhook("https://example.com/hook", `["repo:push"]`, fmt.Sprintf(`, "secret": %q`, strings.Repeat("é", 65))),
+		},
+		{method: http.MethodDelete, path: workspaceHookPath},
+		{method: http.MethodGet, path: workspaceHookPath},
+		{
+			method: http.MethodPut,
+			path:   workspaceHookPath,
+			body:   newWebhook("https://example.com/hook", `["repo:push"]`, ""),
+		},
+		{method: http.MethodDelete, path: workspaceHookPath},
+		{method: http.MethodGet, path: "/2.0/hook_events/repository", anonymous: true},
+		{method: http.MethodGet, path: "/2.0/hook_events/workspace?pagelen=10", anonymous: true},
+		{method: http.MethodGet, path: "/2.0/hook_events/workspace?pagelen=101", anonymous: true},
+		{method: http.MethodGet, path: "/2.0/hook_events/project", anonymous: true},
+		{method: http.MethodGet, path: "/2.0/hook_events/repository"},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/pipelines-config/runners"},
 		{
 			method: http.MethodPost,
@@ -563,7 +620,7 @@ func TestAnswers(t *testing.T) {
 	answers := make([]map[string]any, 0, len(requests))
 	answered := map[string]bool{}
 	for _, request := range requests {
-		answer := sendWithHeader(t, fake, request.method, request.path, request.body, request.header)
+		answer := request.send(t, fake)
 		requests := fake.Requests()
 		route := requests[len(requests)-1].Route
 		answered[route] = true

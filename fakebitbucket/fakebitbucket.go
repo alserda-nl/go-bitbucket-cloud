@@ -85,8 +85,8 @@ type Server struct {
 	newVariablesHiddenLists int
 	// commitTime is how long a commit through the API takes; SlowCommits sets it.
 	commitTime time.Duration
-	// hooks holds the workspaces' webhooks by the workspace's UUID, oldest first.
-	hooks map[models.UUID][]models.WebhookSubscription
+	// hooks holds the workspaces' webhooks by the workspace's UUID; workspaceWebhooks makes an entry.
+	hooks map[models.UUID]*[]storedWebhook
 	// runners holds the workspaces' runners by the workspace's UUID, oldest first.
 	runners map[models.UUID][]models.PipelineRunner
 	// members holds the accounts SeedWorkspaceMember made members by the workspace's UUID, oldest first.
@@ -111,7 +111,7 @@ func New(t testing.TB) *Server {
 		projects:           map[models.UUID]map[string]*storedProject{},
 		repositories:       map[models.UUID]map[string]*storedRepository{},
 		workspaceVariables: map[models.UUID]*variables{},
-		hooks:              map[models.UUID][]models.WebhookSubscription{},
+		hooks:              map[models.UUID]*[]storedWebhook{},
 		runners:            map[models.UUID][]models.PipelineRunner{},
 		members:            map[models.UUID][]models.Account{},
 		tokens:             map[string]bool{},
@@ -152,7 +152,6 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
 		fmt.Sprintf("POST %s", TokenPath):          s.handleToken,
 		"GET /2.0/workspaces/{workspace}":          s.workspaceRoute(handleGetWorkspace),
-		"GET /2.0/workspaces/{workspace}/hooks":    s.workspaceRoute(s.handleListWebhooks),
 		"GET /2.0/workspaces/{workspace}/members":  s.workspaceRoute(s.handleListMembers),
 		"GET " + workspaceVariables:                s.workspaceRoute(s.handleWorkspaceVariables),
 		"POST " + workspaceVariables:               s.workspaceRoute(s.handleWorkspaceVariables),
@@ -186,6 +185,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	maps.Copy(routes, s.projectRoutes())
 	maps.Copy(routes, s.sourceRoutes())
 	maps.Copy(routes, s.settingRoutes())
+	maps.Copy(routes, s.webhookRoutes())
 	maps.Copy(routes, s.runnerRoutes())
 
 	return routes
@@ -243,12 +243,11 @@ func (s *Server) sourceRoutes() map[string]http.HandlerFunc {
 	}
 }
 
-// settingRoutes returns the routes of what a repository's settings hold besides its variables and
-// environments: its deploy keys, webhooks, pipeline schedules and pipeline SSH key pair.
+// settingRoutes returns the routes of what a repository's settings hold besides its variables,
+// environments and webhooks: its deploy keys, pipeline schedules and pipeline SSH key pair.
 func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 	const (
 		deployKeys = repositoryPattern + "/deploy-keys"
-		hooks      = repositoryPattern + "/hooks"
 		schedules  = repositoryPattern + "/pipelines_config/schedules"
 		keyPair    = repositoryPattern + "/pipelines_config/ssh/key_pair"
 	)
@@ -262,11 +261,6 @@ func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 		"POST " + deployKeys:                       route(s.handleCreateDeployKey),
 		"GET " + deployKeys + "/{key_id}":          route(s.handleGetDeployKey),
 		"DELETE " + deployKeys + "/{key_id}":       route(s.handleDeleteDeployKey),
-		"GET " + hooks:                             route(s.handleListRepositoryWebhooks),
-		"POST " + hooks:                            route(s.handleCreateRepositoryWebhook),
-		"GET " + hooks + "/{uid}":                  route(s.handleGetRepositoryWebhook),
-		"PUT " + hooks + "/{uid}":                  route(s.handleUpdateRepositoryWebhook),
-		"DELETE " + hooks + "/{uid}":               route(s.handleDeleteRepositoryWebhook),
 		"GET " + schedules:                         route(s.handleListSchedules),
 		"POST " + schedules:                        route(s.handleCreateSchedule),
 		"GET " + schedules + "/{schedule_uuid}":    route(s.handleGetSchedule),
@@ -275,6 +269,30 @@ func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 		"GET " + keyPair:                           route(s.handleGetSSHKeyPair),
 		"PUT " + keyPair:                           route(s.handlePutSSHKeyPair),
 		"DELETE " + keyPair:                        route(s.handleDeleteSSHKeyPair),
+	}
+}
+
+// webhookRoutes returns the routes of the workspaces' and the repositories' webhooks, and of the events
+// Bitbucket lists for them.
+func (s *Server) webhookRoutes() map[string]http.HandlerFunc {
+	const (
+		workspaceHooks  = "/2.0/workspaces/{workspace}/hooks"
+		repositoryHooks = repositoryPattern + "/hooks"
+		hook            = "/{uid}"
+	)
+
+	return map[string]http.HandlerFunc{
+		"GET " + workspaceHooks:               s.workspaceWebhooksRoute(handleListWebhooks),
+		"POST " + workspaceHooks:              s.workspaceWebhooksRoute(handleCreateWebhook),
+		"GET " + workspaceHooks + hook:        s.workspaceWebhooksRoute(handleGetWebhook),
+		"PUT " + workspaceHooks + hook:        s.workspaceWebhooksRoute(handleUpdateWebhook),
+		"DELETE " + workspaceHooks + hook:     s.workspaceWebhooksRoute(handleDeleteWebhook),
+		"GET " + repositoryHooks:              s.repositoryWebhooksRoute(handleListWebhooks),
+		"POST " + repositoryHooks:             s.repositoryWebhooksRoute(handleCreateWebhook),
+		"GET " + repositoryHooks + hook:       s.repositoryWebhooksRoute(handleGetWebhook),
+		"PUT " + repositoryHooks + hook:       s.repositoryWebhooksRoute(handleUpdateWebhook),
+		"DELETE " + repositoryHooks + hook:    s.repositoryWebhooksRoute(handleDeleteWebhook),
+		"GET /2.0/hook_events/{subject_type}": handleListWebhookEvents,
 	}
 }
 

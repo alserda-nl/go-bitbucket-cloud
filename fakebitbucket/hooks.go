@@ -10,18 +10,20 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// repositoryWebhookSample is Bitbucket's answer for a repository's webhook, which NewRepositoryWebhook
-// starts from.
-//
-//go:embed samples/repository-webhook.json
-var repositoryWebhookSample []byte
+// The samples NewWebhook and NewRepositoryWebhook start from: Bitbucket's answers for a workspace's
+// webhook and for a repository's.
+var (
+	//go:embed samples/webhook.json
+	webhookSample []byte
+	//go:embed samples/repository-webhook.json
+	repositoryWebhookSample []byte
+)
 
-// The error answers of a repository's webhook endpoints.
+// The error answers of the webhook endpoints, a workspace's and a repository's alike.
 var (
 	//go:embed samples/errors/hook-not-found.json
 	hookNotFoundSample []byte
@@ -39,28 +41,56 @@ var (
 	hookSecretTooLongSample []byte
 )
 
-// The events Bitbucket lists for a repository's webhooks, and those it lists for a workspace's only,
-// which a repository's webhook refuses by name.
-const (
-	repositoryWebhookEvents = `repo:push repo:fork repo:updated repo:commit_comment_created
-		repo:commit_status_created repo:commit_status_updated pullrequest:created pullrequest:push
-		pullrequest:updated pullrequest:approved pullrequest:unapproved pullrequest:changes_request_created
-		pullrequest:changes_request_removed pullrequest:fulfilled pullrequest:rejected
-		pullrequest:comment_created pullrequest:comment_updated pullrequest:comment_deleted
-		pullrequest:comment_resolved pullrequest:comment_reopened issue:created issue:updated
-		issue:comment_created pipeline:span_created`
-	workspaceOnlyWebhookEvents = "project:updated repo:created repo:deleted repo:imported repo:transfer"
+// The event lists Bitbucket answers for a repository's webhooks and for a workspace's, and its refusals
+// of a list asked with a credential or for another subject type.
+var (
+	//go:embed samples/hook-events-repository.json
+	repositoryHookEventsSample []byte
+	//go:embed samples/hook-events-workspace.json
+	workspaceHookEventsSample []byte
+	//go:embed samples/errors/hook-events-token-refused.json
+	hookEventsTokenRefusedSample []byte
+	//go:embed samples/errors/hook-events-subject-unknown.json
+	hookEventsSubjectUnknownSample []byte
 )
 
-// longestWebhookSecret is the most characters Bitbucket takes in a webhook's secret.
+// The page sizes of the webhooks lists: Bitbucket refuses a page size of 101 with 400.
+const (
+	hooksDefaultPage = 10
+	hooksLargestPage = 100
+)
+
+// The page sizes of the webhook event lists: Bitbucket refuses a page size of 101 with 400.
+const (
+	hookEventsDefaultPage = 30
+	hookEventsLargestPage = 100
+)
+
+// The subject types of a webhook, the kind of thing it belongs to.
+const (
+	workspaceSubject  = "workspace"
+	repositorySubject = "repository"
+)
+
+// longestWebhookSecret is the most bytes in UTF-8 Bitbucket takes in a webhook's secret.
 const longestWebhookSecret = 128
 
-// storedWebhook is a repository's webhook and its secret, which the fake never answers.
+// storedWebhook is a webhook and its secret, which the fake never answers.
 type storedWebhook struct {
-	// hook is the webhook without its address, subject and secret_set, which hookAnswer fills.
+	// hook is the webhook without its address, subject and secret_set, which webhooks.answer fills.
 	hook models.WebhookSubscription
 	// secret is the webhook's secret, empty for none.
 	secret string
+}
+
+// webhooks are the webhooks of a workspace or a repository, which the routes of either change alike.
+type webhooks struct {
+	// stored are the webhooks, oldest first.
+	stored *[]storedWebhook
+	// address is the API address of their workspace or repository, which a webhook's address starts with.
+	address string
+	// subject is their workspace or repository as a webhook answers it.
+	subject models.WebhookSubscriptionSubject
 }
 
 // hookRequest is the body of a webhook's create and update.
@@ -97,6 +127,17 @@ func (t *sentText) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &t.text)
 }
 
+// NewWebhook returns a workspace's webhook as Bitbucket answers one, with a UUID no other builder call
+// returns. It stores nothing: SeedWorkspaceWebhook puts it in a fake.
+func NewWebhook() models.WebhookSubscription {
+	var hook models.WebhookSubscription
+	decodeSample(webhookSample, &hook)
+
+	hook.UUID = uuidFor(nextID())
+
+	return hook
+}
+
 // NewRepositoryWebhook returns a repository's webhook as Bitbucket answers one, with a UUID no other
 // builder call returns. It stores nothing: SeedRepositoryWebhook puts it in a repository.
 func NewRepositoryWebhook() models.WebhookSubscription {
@@ -108,6 +149,20 @@ func NewRepositoryWebhook() models.WebhookSubscription {
 	return hook
 }
 
+// SeedWorkspaceWebhook stores a webhook without a secret in a workspace, as if it existed in Bitbucket,
+// and returns it as the fake answers it. It panics when SeedWorkspace did not store that workspace first.
+func (s *Server) SeedWorkspaceWebhook(workspace models.Workspace, hook models.WebhookSubscription) models.WebhookSubscription {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	stored, found := s.findWorkspace(workspace.UUID)
+	if !found {
+		panic(fmt.Sprintf("fakebitbucket: SeedWorkspaceWebhook: SeedWorkspace stored no workspace %s", workspace.Slug))
+	}
+
+	return s.workspaceWebhooks(stored).seed(hook)
+}
+
 // SeedRepositoryWebhook stores a webhook without a secret in a repository, as if it existed in Bitbucket,
 // and returns it as the fake answers it. It panics when SeedRepository did not store that repository
 // first.
@@ -115,87 +170,192 @@ func (s *Server) SeedRepositoryWebhook(repository models.Repository, hook models
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	stored := s.seededRepository("SeedRepositoryWebhook", repository)
-	stored.hooks = append(stored.hooks, storedWebhook{hook: hook})
-
-	return hookAnswer(storedWebhook{hook: hook}, stored)
+	return s.seededRepository("SeedRepositoryWebhook", repository).webhooks().seed(hook)
 }
 
-// handleCreateRepositoryWebhook creates a webhook in the repository the path names and answers 201,
-// ignoring a secret_set the body sends, as Bitbucket does; hookRefused says what it refuses.
-func (s *Server) handleCreateRepositoryWebhook(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+// seed stores hook without a secret and returns it as the fake answers it.
+func (h webhooks) seed(hook models.WebhookSubscription) models.WebhookSubscription {
+	*h.stored = append(*h.stored, storedWebhook{hook: hook})
+
+	return h.answer(storedWebhook{hook: hook})
+}
+
+// workspaceWebhooks returns a workspace's webhooks; s.mu is held.
+func (s *Server) workspaceWebhooks(workspace models.Workspace) webhooks {
+	if s.hooks[workspace.UUID] == nil {
+		s.hooks[workspace.UUID] = &[]storedWebhook{}
+	}
+
+	return webhooks{
+		stored:  s.hooks[workspace.UUID],
+		address: fmt.Sprintf("%s/workspaces/%s", apiAddress, workspace.Slug),
+		subject: models.WebhookSubscriptionSubject{
+			Links: models.AccountLinks{
+				Avatar: workspace.Links.Avatar,
+				HTML:   workspace.Links.HTML,
+				Self:   workspace.Links.Self,
+			},
+			Name: workspace.Name,
+			Slug: workspace.Slug,
+			Type: workspaceSubject,
+			UUID: workspace.UUID,
+		},
+	}
+}
+
+// webhooks returns the repository's webhooks. The lock is held.
+func (r *storedRepository) webhooks() webhooks {
+	return webhooks{
+		stored:  &r.hooks,
+		address: r.apiBase(),
+		subject: models.WebhookSubscriptionSubject{
+			FullName: r.repository.FullName,
+			Links: models.AccountLinks{
+				Avatar: r.repository.Links.Avatar,
+				HTML:   r.repository.Links.HTML,
+				Self:   r.repository.Links.Self,
+			},
+			Name: r.repository.Name,
+			Type: repositorySubject,
+			UUID: r.repository.UUID,
+		},
+	}
+}
+
+// workspaceWebhooksRoute serves a route of a workspace's webhooks: handle gets them, with the lock held.
+func (s *Server) workspaceWebhooksRoute(handle func(http.ResponseWriter, *http.Request, webhooks)) http.HandlerFunc {
+	return s.workspaceRoute(func(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+		handle(w, r, s.workspaceWebhooks(workspace))
+	})
+}
+
+// repositoryWebhooksRoute serves a route of a repository's webhooks: handle gets them, with the lock held.
+func (s *Server) repositoryWebhooksRoute(handle func(http.ResponseWriter, *http.Request, webhooks)) http.HandlerFunc {
+	return s.repositoryRoute(repositoryNotFoundSample, func(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+		handle(w, r, repository.webhooks())
+	})
+}
+
+// handleCreateWebhook creates a webhook and answers 201, ignoring a secret_set the body sends, as
+// Bitbucket does; webhooks.refused says what it refuses.
+func handleCreateWebhook(w http.ResponseWriter, r *http.Request, hooks webhooks) {
 	body, ok := decodeBody[hookRequest](w, r, "webhook")
-	if !ok || hookRefused(w, r, body) {
+	if !ok || hooks.refused(w, r, body) {
 		return
 	}
 
-	stored := storedWebhook{hook: NewRepositoryWebhook()}
+	// The answer sets the address and the subject, so a workspace's sample serves both kinds.
+	stored := storedWebhook{hook: NewWebhook()}
 	stored.hook.CreatedAt = time.Now().UTC()
 	stored.apply(body)
-	repository.hooks = append(repository.hooks, stored)
+	*hooks.stored = append(*hooks.stored, stored)
 
-	writeJSON(w, http.StatusCreated, hookAnswer(stored, repository))
+	writeJSON(w, http.StatusCreated, hooks.answer(stored))
 }
 
-// handleGetRepositoryWebhook answers the webhook the path names.
-func (s *Server) handleGetRepositoryWebhook(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	uuid := r.PathValue("uid")
-	index := repository.hookIndex(uuid)
-	if index < 0 {
-		writeWebhookNotFound(w, uuid)
+// handleGetWebhook answers the webhook the path names.
+func handleGetWebhook(w http.ResponseWriter, r *http.Request, hooks webhooks) {
+	index, found := hooks.find(w, r)
+	if !found {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, hookAnswer(repository.hooks[index], repository))
+	writeJSON(w, http.StatusOK, hooks.answer((*hooks.stored)[index]))
 }
 
-// handleUpdateRepositoryWebhook replaces the webhook the path names with the body, as a whole, and answers
-// it. A body without a secret keeps the webhook's; an empty or null one removes it.
-func (s *Server) handleUpdateRepositoryWebhook(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	index := repository.hookIndex(r.PathValue("uid"))
-	if index < 0 {
-		handleNoRecordedAnswer(w, r, "an update of a webhook the repository does not have")
+// handleUpdateWebhook replaces the webhook the path names with the body, as a whole, and answers it. A
+// body without a secret keeps the webhook's; an empty or null one removes it.
+func handleUpdateWebhook(w http.ResponseWriter, r *http.Request, hooks webhooks) {
+	index, found := hooks.find(w, r)
+	if !found {
 		return
 	}
 
 	body, ok := decodeBody[hookRequest](w, r, "webhook")
-	if !ok || hookRefused(w, r, body) {
+	if !ok || hooks.refused(w, r, body) {
 		return
 	}
 
-	stored := &repository.hooks[index]
+	stored := &(*hooks.stored)[index]
 	stored.apply(body)
 
-	writeJSON(w, http.StatusOK, hookAnswer(*stored, repository))
+	writeJSON(w, http.StatusOK, hooks.answer(*stored))
 }
 
-// handleDeleteRepositoryWebhook deletes the webhook the path names and answers 204.
-func (s *Server) handleDeleteRepositoryWebhook(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	uuid := r.PathValue("uid")
-	index := repository.hookIndex(uuid)
-	if index < 0 {
-		writeWebhookNotFound(w, uuid)
+// handleDeleteWebhook deletes the webhook the path names and answers 204.
+func handleDeleteWebhook(w http.ResponseWriter, r *http.Request, hooks webhooks) {
+	index, found := hooks.find(w, r)
+	if !found {
 		return
 	}
 
-	repository.hooks = slices.Delete(repository.hooks, index, index+1)
+	*hooks.stored = slices.Delete(*hooks.stored, index, index+1)
 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleListRepositoryWebhooks lists the repository's webhooks in the order of their UUIDs, as Bitbucket
-// does, without the page number and the size it leaves out of this list.
-func (s *Server) handleListRepositoryWebhooks(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
-	hooks := slices.SortedFunc(slices.Values(repository.hooks), func(a, b storedWebhook) int {
-		return strings.Compare(a.hook.UUID, b.hook.UUID)
-	})
+// handleListWebhooks lists the webhooks without the page number and the size Bitbucket leaves out of
+// these lists: a workspace's oldest first and a repository's in the order of their UUIDs, as Bitbucket
+// does.
+func handleListWebhooks(w http.ResponseWriter, r *http.Request, hooks webhooks) {
+	listed := *hooks.stored
+	if hooks.subject.Type == repositorySubject {
+		listed = slices.SortedFunc(slices.Values(listed), func(a, b storedWebhook) int {
+			return strings.Compare(a.hook.UUID, b.hook.UUID)
+		})
+	}
 
-	items := make([]any, 0, len(hooks))
-	for _, hook := range hooks {
-		items = append(items, hookAnswer(hook, repository))
+	items := make([]any, 0, len(listed))
+	for _, hook := range listed {
+		items = append(items, hooks.answer(hook))
 	}
 
 	writePage(w, r, items, hooksDefaultPage, hooksLargestPage, "page", "size")
+}
+
+// handleListWebhookEvents lists the events Bitbucket lists for the webhooks of the subject type the path
+// names. Bitbucket refuses the list to a request with a credential, and a subject type it has no events for.
+func handleListWebhookEvents(w http.ResponseWriter, r *http.Request) {
+	if credentialOf(r) != CredentialNone {
+		writeSample(w, hookEventsTokenRefusedSample)
+		return
+	}
+
+	subjectType := r.PathValue("subject_type")
+	events, found := webhookEvents(subjectType)
+	if !found {
+		writeSampleWithMessage(w, hookEventsSubjectUnknownSample, fmt.Sprintf("No events for %q", subjectType))
+		return
+	}
+
+	writePage(w, r, anys(events), hookEventsDefaultPage, hookEventsLargestPage)
+}
+
+// webhookEvents returns the events Bitbucket lists for the webhooks of subjectType, and false for a
+// subject type it has no events for.
+func webhookEvents(subjectType string) ([]models.WebhookEvent, bool) {
+	var sample []byte
+	switch subjectType {
+	case workspaceSubject:
+		sample = workspaceHookEventsSample
+	case repositorySubject:
+		sample = repositoryHookEventsSample
+	default:
+		return nil, false
+	}
+
+	var list struct {
+		// Values are the events, all on the sample's one page.
+		Values []models.WebhookEvent `json:"values"`
+	}
+	decodeSample(sample, &list)
+
+	return list.Values, true
+}
+
+// listsEvent reports whether events, a list webhookEvents returned, holds event.
+func listsEvent(events []models.WebhookEvent, event string) bool {
+	return slices.ContainsFunc(events, func(listed models.WebhookEvent) bool { return listed.Event == event })
 }
 
 // apply sets the webhook's fields from a create's or update's body: its events in alphabetical order
@@ -213,25 +373,29 @@ func (h *storedWebhook) apply(body hookRequest) {
 	}
 }
 
-// hookRefused answers Bitbucket's refusal of a webhook's body and reports true, or reports false when
-// the body is taken: no events, an event Bitbucket does not know or lists for a workspace's webhooks
-// only, a URL hookURLRefused refuses, and a secret over 128 characters.
-func hookRefused(w http.ResponseWriter, r *http.Request, body hookRequest) bool {
+// refused answers Bitbucket's refusal of a webhook's body and reports true, or reports false when the
+// body is taken: no events, an event Bitbucket does not list for these webhooks, a URL hookURLRefused
+// refuses, and a secret over 128 bytes in UTF-8.
+func (h webhooks) refused(w http.ResponseWriter, r *http.Request, body hookRequest) bool {
 	if len(body.Events) == 0 {
 		writeSample(w, hookEventsNoneSample)
 		return true
 	}
 
+	ownEvents, _ := webhookEvents(h.subject.Type)
+	workspaceEvents, _ := webhookEvents(workspaceSubject)
 	for _, event := range body.Events {
 		switch {
-		case slices.Contains(strings.Fields(workspaceOnlyWebhookEvents), event):
+		case listsEvent(ownEvents, event):
+		// A repository's webhook refuses an event only a workspace's take by its name.
+		case listsEvent(workspaceEvents, event):
 			writeChangedSample(w, hookEventNotForRepositoriesSample, func(answer map[string]any) {
 				answer["error"].(map[string]any)["fields"] = map[string]any{
 					"events": []string{fmt.Sprintf("%q is not a valid hook event", event)},
 				}
 			})
 			return true
-		case !slices.Contains(strings.Fields(repositoryWebhookEvents), event):
+		default:
 			writeSample(w, hookEventUnknownSample)
 			return true
 		}
@@ -241,7 +405,7 @@ func hookRefused(w http.ResponseWriter, r *http.Request, body hookRequest) bool 
 		return true
 	}
 
-	if utf8.RuneCountInString(body.Secret.text) > longestWebhookSecret {
+	if len(body.Secret.text) > longestWebhookSecret {
 		writeSample(w, hookSecretTooLongSample)
 		return true
 	}
@@ -282,38 +446,30 @@ func hookURLRefused(w http.ResponseWriter, r *http.Request, text string) bool {
 	}
 }
 
-// hookAnswer returns a stored webhook as Bitbucket answers it: with its address, its repository as its
-// subject and whether it has a secret, never the secret itself.
-func hookAnswer(stored storedWebhook, repository *storedRepository) models.WebhookSubscription {
+// answer returns a stored webhook as Bitbucket answers it: with its address, its subject and whether it
+// has a secret, never the secret itself.
+func (h webhooks) answer(stored storedWebhook) models.WebhookSubscription {
 	hook := stored.hook
 	hook.Links = models.WebhookSubscriptionLinks{
-		Self: models.Link{Href: fmt.Sprintf("%s/hooks/%s", repository.apiBase(), url.PathEscape(hook.UUID))},
+		Self: models.Link{Href: fmt.Sprintf("%s/hooks/%s", h.address, url.PathEscape(hook.UUID))},
 	}
 	hook.SecretSet = stored.secret != ""
-	hook.Subject = models.WebhookSubscriptionSubject{
-		FullName: repository.repository.FullName,
-		Links: models.AccountLinks{
-			Avatar: repository.repository.Links.Avatar,
-			HTML:   repository.repository.Links.HTML,
-			Self:   repository.repository.Links.Self,
-		},
-		Name: repository.repository.Name,
-		Type: "repository",
-		UUID: repository.repository.UUID,
-	}
+	hook.Subject = h.subject
 
 	return hook
 }
 
-// writeWebhookNotFound answers Bitbucket's 404 for the webhook with uuid, which its message names without
-// braces.
-func writeWebhookNotFound(w http.ResponseWriter, uuid string) {
-	writeSampleWithMessage(w, hookNotFoundSample, fmt.Sprintf("%s is not a valid hook", strings.Trim(uuid, "{}")))
-}
-
-// hookIndex returns the index of the repository's webhook with uuid, in any case, or -1.
-func (r *storedRepository) hookIndex(uuid string) int {
-	return slices.IndexFunc(r.hooks, func(hook storedWebhook) bool {
+// find returns the index of the webhook the path names, its UUID in any case, or answers Bitbucket's
+// 404, whose message names the UUID without braces, and reports false.
+func (h webhooks) find(w http.ResponseWriter, r *http.Request) (int, bool) {
+	uuid := r.PathValue("uid")
+	index := slices.IndexFunc(*h.stored, func(hook storedWebhook) bool {
 		return strings.EqualFold(hook.hook.UUID, uuid)
 	})
+	if index < 0 {
+		writeSampleWithMessage(w, hookNotFoundSample, fmt.Sprintf("%s is not a valid hook", strings.Trim(uuid, "{}")))
+		return index, false
+	}
+
+	return index, true
 }
