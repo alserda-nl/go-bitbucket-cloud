@@ -182,8 +182,12 @@ func (s *Server) handleGroupPermission(w http.ResponseWriter, r *http.Request, t
 	}
 
 	group, found := s.groupFor(target.workspaceUUID, slug)
-	if !found {
+	switch {
+	case !found:
 		writeSample(w, groupNotFoundSample)
+		return
+	case group.Slug != slug:
+		handleNoRecordedAnswer(w, r, "a group named by its UUID in braces or in other capitals")
 		return
 	}
 
