@@ -150,7 +150,8 @@ func NewRepositoryWebhook() models.WebhookSubscription {
 }
 
 // SeedWorkspaceWebhook stores a webhook without a secret in a workspace, as if it existed in Bitbucket,
-// and returns it as the fake answers it. It panics when SeedWorkspace did not store that workspace first.
+// and returns it as the fake answers it. It panics when SeedWorkspace did not store that workspace
+// first.
 func (s *Server) SeedWorkspaceWebhook(workspace models.Workspace, hook models.WebhookSubscription) models.WebhookSubscription {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -229,7 +230,7 @@ func (s *Server) workspaceWebhooksRoute(handle func(http.ResponseWriter, *http.R
 	})
 }
 
-// repositoryWebhooksRoute serves a route of a repository's webhooks: handle gets them, with the lock held.
+// repositoryWebhooksRoute serves a route of a repository's webhooks; handle gets them under the lock.
 func (s *Server) repositoryWebhooksRoute(handle func(http.ResponseWriter, *http.Request, webhooks)) http.HandlerFunc {
 	return s.repositoryRoute(repositoryNotFoundSample, func(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 		handle(w, r, repository.webhooks())
@@ -313,8 +314,8 @@ func handleListWebhooks(w http.ResponseWriter, r *http.Request, hooks webhooks) 
 	writePage(w, r, items, hooksDefaultPage, hooksLargestPage, "page", "size")
 }
 
-// handleListWebhookEvents lists the events Bitbucket lists for the webhooks of the subject type the path
-// names. Bitbucket refuses the list to a request with a credential, and a subject type it has no events for.
+// handleListWebhookEvents answers the events of the webhooks of the subject type the path names. As
+// Bitbucket does, it refuses a request with a credential, and a subject type it has no events for.
 func handleListWebhookEvents(w http.ResponseWriter, r *http.Request) {
 	if credentialOf(r) != CredentialNone {
 		writeSample(w, hookEventsTokenRefusedSample)

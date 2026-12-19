@@ -32,8 +32,8 @@ func (a *WebhooksArea) CreateWorkspaceWebhook(ctx context.Context, workspace str
 	return callFor[models.WebhookSubscription](ctx, a.client, http.MethodPost, workspaceWebhooks(workspace), hook)
 }
 
-// GetWorkspaceWebhook reads a workspace's webhook by its UUID in braces. One that is not there fails with
-// an error matching ErrNotFound. An API token needs the scope read:webhook:bitbucket.
+// GetWorkspaceWebhook reads a workspace's webhook by its UUID in braces. One that is not there fails
+// with an error matching ErrNotFound. An API token needs the scope read:webhook:bitbucket.
 func (a *WebhooksArea) GetWorkspaceWebhook(ctx context.Context, workspace, hookUUID string) (*models.WebhookSubscription, error) {
 	return callFor[models.WebhookSubscription](ctx, a.client, http.MethodGet, append(workspaceWebhooks(workspace), hookUUID), nil)
 }

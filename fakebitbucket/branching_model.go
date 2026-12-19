@@ -196,8 +196,8 @@ func (s *Server) branchingModelAnswer(repository *storedRepository) models.Branc
 	return projectBranchingModelAnswer(model, project.Links.Self.Href)
 }
 
-// projectBranchingModelAnswer returns a project's model, Bitbucket's default for nil, as Bitbucket answers
-// it for the project at the API address project.
+// projectBranchingModelAnswer returns a project's model, Bitbucket's default for nil, as Bitbucket
+// answers it for the project at the API address project.
 func projectBranchingModelAnswer(model *models.BranchingModelSettings, project string) models.BranchingModelSettings {
 	answer := modelOrDefault(model, false)
 	answer.Links.Self.Href = fmt.Sprintf("%s/branching-model/settings", project)
