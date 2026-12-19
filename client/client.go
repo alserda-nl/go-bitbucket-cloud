@@ -39,6 +39,8 @@ type Client struct {
 	Pipelines *PipelinesArea
 	// Projects holds the calls of the Projects group.
 	Projects *ProjectsArea
+	// PullRequests holds the calls of the Pullrequests group: a repository's default reviewers.
+	PullRequests *PullRequestsArea
 	// Refs holds the calls of the Refs group: a repository's branches.
 	Refs *RefsArea
 	// Repositories holds the calls of the Repositories group.
@@ -171,6 +173,7 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 	client.Deployments = &DeploymentsArea{client: client}
 	client.Pipelines = &PipelinesArea{client: client}
 	client.Projects = &ProjectsArea{client: client}
+	client.PullRequests = &PullRequestsArea{client: client}
 	client.Refs = &RefsArea{client: client}
 	client.Repositories = &RepositoriesArea{client: client}
 	client.Source = &SourceArea{client: client}

@@ -45,3 +45,34 @@ func (a *ProjectsArea) Update(ctx context.Context, workspace, projectKey string,
 func (a *ProjectsArea) Delete(ctx context.Context, workspace, projectKey string) error {
 	return a.client.call(ctx, http.MethodDelete, apiPath("workspaces", workspace, "projects", projectKey), nil, nil, nil)
 }
+
+// ListDefaultReviewers returns a project's default reviewers, each in an entry with the user: all of
+// them unless a ListOption says otherwise, also one without access to the project. An API token needs
+// the scope read:pullrequest:bitbucket.
+func (a *ProjectsArea) ListDefaultReviewers(ctx context.Context, workspace, projectKey string, opts ...ListOption) ([]models.DefaultReviewer, error) {
+	return list[models.DefaultReviewer](ctx, a.client, projectDefaultReviewers(workspace, projectKey), defaultReviewersLargestPage, opts)
+}
+
+// GetDefaultReviewer reads a project's default reviewer by UUID in braces or account ID. Bitbucket
+// refuses a user who is not a reviewer with 400, and an account that does not exist with 404. An API
+// token needs the scope read:pullrequest:bitbucket.
+func (a *ProjectsArea) GetDefaultReviewer(ctx context.Context, workspace, projectKey, selectedUser string) (*models.Account, error) {
+	return callFor[models.Account](ctx, a.client, http.MethodGet, append(projectDefaultReviewers(workspace, projectKey), selectedUser), nil)
+}
+
+// AddDefaultReviewer makes a member of the workspace a project's default reviewer and answers the user;
+// a second add changes nothing. An API token needs the scope admin:project:bitbucket.
+func (a *ProjectsArea) AddDefaultReviewer(ctx context.Context, workspace, projectKey, selectedUser string) (*models.Account, error) {
+	return callFor[models.Account](ctx, a.client, http.MethodPut, append(projectDefaultReviewers(workspace, projectKey), selectedUser), nil)
+}
+
+// RemoveDefaultReviewer removes a project's default reviewer. Bitbucket refuses a user who is not one
+// with 400, where a repository's remove succeeds. An API token needs the scope admin:project:bitbucket.
+func (a *ProjectsArea) RemoveDefaultReviewer(ctx context.Context, workspace, projectKey, selectedUser string) error {
+	return a.client.call(ctx, http.MethodDelete, append(projectDefaultReviewers(workspace, projectKey), selectedUser), nil, nil, nil)
+}
+
+// projectDefaultReviewers returns the path of a project's default reviewers.
+func projectDefaultReviewers(workspace, projectKey string) []string {
+	return apiPath("workspaces", workspace, "projects", projectKey, "default-reviewers")
+}

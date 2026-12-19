@@ -1,0 +1,24 @@
+{
+  "page": 1,
+  "pagelen": 10,
+  "values": [
+    {
+      "account_id": "557058:00000000-0000-4000-8000-000000000001",
+      "display_name": "name-2",
+      "links": {
+        "avatar": {
+          "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+        },
+        "html": {
+          "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000002%7D/"
+        },
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000002%7D"
+        }
+      },
+      "nickname": "name-2",
+      "type": "user",
+      "uuid": "{00000000-0000-4000-8000-000000000002}"
+    }
+  ]
+}

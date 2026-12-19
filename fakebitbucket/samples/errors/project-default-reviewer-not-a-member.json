@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "User is not a member of the workspace"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

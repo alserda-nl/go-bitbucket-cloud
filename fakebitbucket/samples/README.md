@@ -8,6 +8,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `branch.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | 3 UUIDs, 5 names, 1 commit hash, 1 error ID, 1 avatar |
 | `branching-model-settings.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | 2 names |
 | `commits.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/commits/{revision}` | 3 UUIDs, 5 names, 2 commit hashes, 1 error ID, 1 avatar |
+| `default-reviewers.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/default-reviewers` | 2 UUIDs, 3 names, 1 error ID, 1 avatar |
 | `deploy-key.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deploy-keys/{key_id}` | 1 UUID, 2 names, 1 deploy key comment, 1 deploy key label, 1 deploy key number |
 | `deployment-variable-created.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 4 UUIDs |
 | `deployment-variable.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables/{variable_uuid}` | 1 UUID |
@@ -25,6 +26,10 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/branch-restriction-unknown-kind.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-user-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 UUID |
 | `errors/commit-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
+| `errors/default-reviewer-no-user.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/default-reviewers/{target_username}` | 1 UUID |
+| `errors/default-reviewer-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/default-reviewers/{target_username}` | nothing |
+| `errors/default-reviewer-team.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/default-reviewers/{target_username}` | nothing |
+| `errors/default-reviewer-without-access.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/default-reviewers/{target_username}` | 1 name |
 | `errors/deploy-key-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deploy-keys` | nothing |
 | `errors/deploy-key-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deploy-keys` | nothing |
 | `errors/deploy-key-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/deploy-keys/{key_id}` | nothing |
@@ -54,6 +59,9 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/parent-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/pipelines-config-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 2 UUIDs |
 | `errors/production-branch-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/branching-model/settings` | nothing |
+| `errors/project-default-reviewer-no-user.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers/{selected_user}` | 1 UUID |
+| `errors/project-default-reviewer-not-a-member.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers/{selected_user}` | nothing |
+| `errors/project-default-reviewer-not-found.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers/{selected_user}` | nothing |
 | `errors/project-exists.json` | `POST /2.0/workspaces/{workspace}/projects` | nothing |
 | `errors/project-not-empty.json` | `DELETE /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/project-not-found.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
@@ -96,6 +104,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `pipeline-schedule.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 1 UUID, 1 custom pipeline name |
 | `pipeline-ssh-key-pair.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
 | `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 2 names |
+| `project-default-reviewers.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers` | 2 UUIDs, 3 names, 1 error ID, 1 avatar |
 | `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 description, 1 project name |
 | `repository-variable.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables/{variable_uuid}` | 1 UUID |
 | `repository-webhook.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks/{uid}` | 2 UUIDs, 2 names, 1 description |
