@@ -191,22 +191,29 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	return routes
 }
 
-// projectRoutes returns the routes of a workspace's projects and of their branching models.
+// projectRoutes returns the routes of a workspace's projects and of their branching models and default
+// reviewers.
 func (s *Server) projectRoutes() map[string]http.HandlerFunc {
 	const (
-		projects = "/2.0/workspaces/{workspace}/projects"
-		project  = projects + "/{project_key}"
-		model    = project + "/branching-model/settings"
+		projects  = "/2.0/workspaces/{workspace}/projects"
+		project   = projects + "/{project_key}"
+		model     = project + "/branching-model/settings"
+		reviewers = project + "/default-reviewers"
+		reviewer  = reviewers + "/{selected_user}"
 	)
 
 	return map[string]http.HandlerFunc{
-		"GET " + projects:   s.workspaceRoute(s.handleListProjects),
-		"POST " + projects:  s.workspaceRoute(s.handleCreateProject),
-		"GET " + project:    s.workspaceRoute(s.handleGetProject),
-		"PUT " + project:    s.workspaceRoute(s.handleUpdateProject),
-		"DELETE " + project: s.workspaceRoute(s.handleDeleteProject),
-		"GET " + model:      s.workspaceRoute(s.handleProjectBranchingModel),
-		"PUT " + model:      s.workspaceRoute(s.handleProjectBranchingModel),
+		"GET " + projects:    s.workspaceRoute(s.handleListProjects),
+		"POST " + projects:   s.workspaceRoute(s.handleCreateProject),
+		"GET " + project:     s.workspaceRoute(s.handleGetProject),
+		"PUT " + project:     s.workspaceRoute(s.handleUpdateProject),
+		"DELETE " + project:  s.workspaceRoute(s.handleDeleteProject),
+		"GET " + model:       s.workspaceRoute(s.handleProjectBranchingModel),
+		"PUT " + model:       s.workspaceRoute(s.handleProjectBranchingModel),
+		"GET " + reviewers:   s.workspaceRoute(s.handleListProjectDefaultReviewers),
+		"GET " + reviewer:    s.workspaceRoute(s.handleProjectDefaultReviewer),
+		"PUT " + reviewer:    s.workspaceRoute(s.handleProjectDefaultReviewer),
+		"DELETE " + reviewer: s.workspaceRoute(s.handleProjectDefaultReviewer),
 	}
 }
 
@@ -244,10 +251,13 @@ func (s *Server) sourceRoutes() map[string]http.HandlerFunc {
 }
 
 // settingRoutes returns the routes of what a repository's settings hold besides its variables,
-// environments and webhooks: its deploy keys, pipeline schedules and pipeline SSH key pair.
+// environments and webhooks: its deploy keys, default reviewers, pipeline schedules and pipeline SSH key
+// pair.
 func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 	const (
 		deployKeys = repositoryPattern + "/deploy-keys"
+		reviewers  = repositoryPattern + "/default-reviewers"
+		reviewer   = reviewers + "/{target_username}"
 		schedules  = repositoryPattern + "/pipelines_config/schedules"
 		keyPair    = repositoryPattern + "/pipelines_config/ssh/key_pair"
 	)
@@ -261,6 +271,10 @@ func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 		"POST " + deployKeys:                       route(s.handleCreateDeployKey),
 		"GET " + deployKeys + "/{key_id}":          route(s.handleGetDeployKey),
 		"DELETE " + deployKeys + "/{key_id}":       route(s.handleDeleteDeployKey),
+		"GET " + reviewers:                         route(s.handleListDefaultReviewers),
+		"GET " + reviewer:                          route(s.handleDefaultReviewer),
+		"PUT " + reviewer:                          route(s.handleDefaultReviewer),
+		"DELETE " + reviewer:                       route(s.handleDefaultReviewer),
 		"GET " + schedules:                         route(s.handleListSchedules),
 		"POST " + schedules:                        route(s.handleCreateSchedule),
 		"GET " + schedules + "/{schedule_uuid}":    route(s.handleGetSchedule),

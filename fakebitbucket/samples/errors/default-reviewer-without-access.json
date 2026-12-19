@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "name-1 cannot be added as a default reviewer because they do not have access to this repository"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

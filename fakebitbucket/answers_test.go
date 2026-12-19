@@ -77,7 +77,8 @@ func TestAnswers(t *testing.T) {
 		fake.SeedSchedule(full, fakebitbucket.NewSchedule())
 	}
 	deployKey := fake.SeedDeployKey(repository, fakebitbucket.NewDeployKey())
-	fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
+	member := fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
+	outsider := fake.SeedWorkspaceMember(seededWorkspace(fake, "other"), fakebitbucket.NewAccount())
 	repositoryWebhook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 
 	// Paths, a body and UUIDs that several requests below share.
@@ -112,6 +113,11 @@ func TestAnswers(t *testing.T) {
 	runnerPath := fmt.Sprintf("/2.0/workspaces/acme/pipelines-config/runners/%s", url.PathEscape(runner.UUID))
 	pair := fakebitbucket.NewSSHKeyPair()
 	mainBranch := source.MainBranch.Name
+	reviewers := "/2.0/repositories/acme/website/default-reviewers"
+	missingReviewers := "/2.0/repositories/acme/nosuchrepository/default-reviewers"
+	projectReviewers := "/2.0/workspaces/acme/projects/ABC/default-reviewers"
+	missingProjectReviewers := "/2.0/workspaces/acme/projects/NOSUCHPROJECT/default-reviewers"
+	self := url.PathEscape(fakebitbucket.User().UUID)
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 	requests := []answersRequest{
 		{method: http.MethodGet, path: "/2.0/workspaces/acme"},
@@ -131,6 +137,37 @@ func TestAnswers(t *testing.T) {
 			path:   projectModel,
 			body:   `{"development": {"use_mainbranch": true, "name": "develop"}}`,
 		},
+		{method: http.MethodGet, path: reviewers},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", reviewers, self)},
+		{method: http.MethodGet, path: reviewers},
+		{method: http.MethodGet, path: fmt.Sprintf("%s?pagelen=101", reviewers)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", reviewers, self)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", reviewers, url.PathEscape(member.UUID))},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", reviewers, url.PathEscape(member.UUID))},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", reviewers, url.PathEscape(workspace.UUID))},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", reviewers, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", reviewers, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", reviewers, self)},
+		{method: http.MethodGet, path: missingReviewers},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", missingReviewers, self)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", missingReviewers, self)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", missingReviewers, self)},
+		{method: http.MethodGet, path: projectReviewers},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", projectReviewers, self)},
+		{method: http.MethodGet, path: projectReviewers},
+		{method: http.MethodGet, path: fmt.Sprintf("%s?pagelen=101", projectReviewers)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", projectReviewers, self)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", projectReviewers, url.PathEscape(member.UUID))},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", projectReviewers, url.PathEscape(outsider.UUID))},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", projectReviewers, unknownUUID)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", projectReviewers, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", projectReviewers, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", projectReviewers, self)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", projectReviewers, self)},
+		{method: http.MethodGet, path: missingProjectReviewers},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", missingProjectReviewers, self)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", missingProjectReviewers, self)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", missingProjectReviewers, self)},
 		{method: http.MethodGet, path: missingProjectModel},
 		{
 			method: http.MethodPut,

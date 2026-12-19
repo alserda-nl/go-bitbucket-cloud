@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "The given user does not exist as a reviewer for the given project"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "A team cannot be added as a default reviewer"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}
