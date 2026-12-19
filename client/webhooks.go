@@ -84,8 +84,8 @@ func (a *WebhooksArea) ListRepositoryWebhooks(ctx context.Context, workspace, re
 }
 
 // ListWebhookEvents returns the events a webhook of subjectType, "repository" or "workspace", can send a
-// request for: all of them unless a ListOption says otherwise. It goes without the credential, which
-// Bitbucket refuses on this call; another subject type fails with a 400.
+// request for: all of them unless a ListOption says otherwise. It goes without the credential, as
+// Bitbucket refuses an API token on this call; another subject type fails with a 400.
 func (a *WebhooksArea) ListWebhookEvents(ctx context.Context, subjectType string, opts ...ListOption) ([]models.WebhookEvent, error) {
 	return list[models.WebhookEvent](withoutCredential(ctx), a.client, apiPath("hook_events", subjectType), hooksLargestPage, opts)
 }

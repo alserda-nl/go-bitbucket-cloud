@@ -26,9 +26,8 @@ func (a *BranchingModelArea) UpdateSettings(ctx context.Context, workspace, repo
 	return callFor[models.BranchingModelSettings](ctx, a.client, http.MethodPut, branchingModelSettings(workspace, repoSlug), settings)
 }
 
-// GetProjectSettings reads a project's branching model, which its repositories follow until they set
-// their own. A project that is not there fails with an error matching ErrNotFound. An API token needs
-// the scope admin:project:bitbucket, even to read.
+// GetProjectSettings reads a project's branching model. A project that is not there fails with an error
+// matching ErrNotFound. An API token needs the scope admin:project:bitbucket, even to read.
 func (a *BranchingModelArea) GetProjectSettings(ctx context.Context, workspace, projectKey string) (*models.BranchingModelSettings, error) {
 	return callFor[models.BranchingModelSettings](ctx, a.client, http.MethodGet, projectBranchingModelSettings(workspace, projectKey), nil)
 }
