@@ -148,8 +148,13 @@ func TestServer_RefusesAWebhookAsBitbucketDoes(t *testing.T) {
 			sample: "errors/hook-url-not-public.json",
 		},
 		{
-			name:   "a secret of 129 characters",
+			name:   "a secret of 129 bytes",
 			body:   fmt.Sprintf(`{"url": "https://example.com/hook", "events": ["repo:push"], "secret": %q}`, strings.Repeat("s", 129)),
+			sample: "errors/hook-secret-too-long.json",
+		},
+		{
+			name:   "a secret of 65 characters of two bytes each",
+			body:   fmt.Sprintf(`{"url": "https://example.com/hook", "events": ["repo:push"], "secret": %q}`, strings.Repeat("é", 65)),
 			sample: "errors/hook-secret-too-long.json",
 		},
 	}
@@ -185,10 +190,10 @@ func TestServer_NamesTheWorkspaceEventAWebhookIsRefusedFor(t *testing.T) {
 	assert.Equal(t, map[string]any{"events": []any{`"repo:deleted" is not a valid hook event`}}, fields)
 }
 
-func TestServer_TakesAWebhooksSecretOf128CharactersAndAnHTTPURL(t *testing.T) {
+func TestServer_TakesAWebhooksSecretOf128BytesAndAnHTTPURL(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
 
-	answer := sendBody(t, fake, http.MethodPost, hooksPath, fmt.Sprintf(`{"url": "http://example.com/hook", "events": ["repo:push"], "secret": %q}`, strings.Repeat("s", 128)))
+	answer := sendBody(t, fake, http.MethodPost, hooksPath, fmt.Sprintf(`{"url": "http://example.com/hook", "events": ["repo:push"], "secret": %q}`, strings.Repeat("é", 64)))
 
 	assert.Equal(t, http.StatusCreated, answer.status)
 }
@@ -260,21 +265,16 @@ func TestServer_AnswersASeededWebhookAsTheRepositorysWithoutASecret(t *testing.T
 
 func TestServer_NamesAWebhookItDoesNotHaveWithoutBraces(t *testing.T) {
 	fake, _ := seededRepositoryIn(t, "acme", "website")
+	path := fmt.Sprintf("%s/%%7B11111111-2222-4333-8444-555555555555%%7D", hooksPath)
 
-	read := send(t, fake, http.MethodGet, fmt.Sprintf("%s/%%7B11111111-2222-4333-8444-555555555555%%7D", hooksPath))
-	deleted := send(t, fake, http.MethodDelete, fmt.Sprintf("%s/%%7B11111111-2222-4333-8444-555555555555%%7D", hooksPath))
+	read := send(t, fake, http.MethodGet, path)
+	updated := sendBody(t, fake, http.MethodPut, path, `{"url": "https://example.com/hook", "events": ["repo:push"]}`)
+	deleted := send(t, fake, http.MethodDelete, path)
 
 	assert.Equal(t, http.StatusNotFound, read.status)
 	assert.Equal(t, "11111111-2222-4333-8444-555555555555 is not a valid hook", errorMessage(read.body))
+	assert.Equal(t, http.StatusNotFound, updated.status)
 	assert.Equal(t, http.StatusNotFound, deleted.status)
-}
-
-func TestServer_AnswersAnUpdateOfAWebhookItDoesNotHaveWith501(t *testing.T) {
-	fake, _ := seededRepositoryIn(t, "acme", "website")
-
-	answer := sendBody(t, fake, http.MethodPut, fmt.Sprintf("%s/%%7Bnobody%%7D", hooksPath), `{"url": "https://example.com/hook", "events": ["repo:push"]}`)
-
-	assert.Equal(t, http.StatusNotImplemented, answer.status)
 }
 
 func TestServer_ReplacesAKeyPairAndKeepsItsPublicKeyAsSent(t *testing.T) {

@@ -42,6 +42,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/hook-event-not-for-repositories.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-event-unknown.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-events-none.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
+| `errors/hook-events-subject-unknown.json` | `GET /2.0/hook_events/{subject_type}` | nothing |
+| `errors/hook-events-token-refused.json` | `GET /2.0/hook_events/{subject_type}` | nothing |
 | `errors/hook-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks/{uid}` | 1 UUID |
 | `errors/hook-secret-too-long.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-url-not-public.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
@@ -88,6 +90,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/variable-not-found.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 2 UUIDs |
 | `errors/variable-secured-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
+| `hook-events-repository.json` | `GET /2.0/hook_events/{subject_type}` | 24 descriptions |
+| `hook-events-workspace.json` | `GET /2.0/hook_events/{subject_type}` | 29 descriptions |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
 | `pipeline-schedule.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 1 UUID, 1 custom pipeline name |
 | `pipeline-ssh-key-pair.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
