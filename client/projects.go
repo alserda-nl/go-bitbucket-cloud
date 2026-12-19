@@ -47,8 +47,8 @@ func (a *ProjectsArea) Delete(ctx context.Context, workspace, projectKey string)
 }
 
 // ListDefaultReviewers returns a project's default reviewers, each in an entry with the user: all of
-// them unless a ListOption says otherwise. A reviewer reaches a repository's pull requests only while
-// they can read it. An API token needs the scope read:pullrequest:bitbucket.
+// them unless a ListOption says otherwise, also one without access to the project. An API token needs
+// the scope read:pullrequest:bitbucket.
 func (a *ProjectsArea) ListDefaultReviewers(ctx context.Context, workspace, projectKey string, opts ...ListOption) ([]models.DefaultReviewer, error) {
 	return list[models.DefaultReviewer](ctx, a.client, projectDefaultReviewers(workspace, projectKey), defaultReviewersLargestPage, opts)
 }
