@@ -114,8 +114,8 @@ type storedRepository struct {
 	branchingModel *models.BranchingModelSettings
 	// defaultReviewers are its default reviewers, in the order they were added.
 	defaultReviewers []models.Account
-	// readers are the members GrantRepositoryAccess let read it, by their UUIDs.
-	readers []models.UUID
+	// permissions are its users' and groups' explicit permissions.
+	permissions permissions
 	// restrictions are its branch restrictions, oldest first.
 	restrictions []models.BranchRestriction
 	// schedules are its pipeline schedules, oldest first.

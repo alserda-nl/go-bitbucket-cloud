@@ -80,6 +80,7 @@ func TestAnswers(t *testing.T) {
 	member := fake.SeedWorkspaceMember(workspace, fakebitbucket.NewAccount())
 	outsider := fake.SeedWorkspaceMember(seededWorkspace(fake, "other"), fakebitbucket.NewAccount())
 	repositoryWebhook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
+	group := fake.SeedGroup(workspace, "Developers")
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (
@@ -117,6 +118,12 @@ func TestAnswers(t *testing.T) {
 	missingReviewers := "/2.0/repositories/acme/nosuchrepository/default-reviewers"
 	projectReviewers := "/2.0/workspaces/acme/projects/ABC/default-reviewers"
 	missingProjectReviewers := "/2.0/workspaces/acme/projects/NOSUCHPROJECT/default-reviewers"
+	permissions := "/2.0/repositories/acme/website/permissions-config"
+	missingPermissions := "/2.0/repositories/acme/nosuchrepository/permissions-config"
+	projectPermissions := "/2.0/workspaces/acme/projects/ABC/permissions-config"
+	missingProjectPermissions := "/2.0/workspaces/acme/projects/NOSUCHPROJECT/permissions-config"
+	memberPath := url.PathEscape(member.UUID)
+	noGroup := "00000000-0000-0000-0000-000000000000"
 	self := url.PathEscape(fakebitbucket.User().UUID)
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
 	requests := []answersRequest{
@@ -168,6 +175,43 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodGet, path: fmt.Sprintf("%s/%s", missingProjectReviewers, self)},
 		{method: http.MethodPut, path: fmt.Sprintf("%s/%s", missingProjectReviewers, self)},
 		{method: http.MethodDelete, path: fmt.Sprintf("%s/%s", missingProjectReviewers, self)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", permissions, self)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", permissions, memberPath), body: `{"permission": "read"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", permissions, member.AccountID), body: `{"permission": "admin"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", permissions, member.AccountID)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", permissions, memberPath), body: `{"permission": "none"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", permissions, url.PathEscape(outsider.UUID)), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", permissions, url.PathEscape(outsider.UUID))},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", permissions, unknownUUID), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", permissions, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/users/%s", permissions, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/users/%s", permissions, memberPath)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/users/%s", permissions, memberPath)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", missingPermissions, self)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/groups/%s", permissions, group.Slug)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/%s", permissions, group.Slug), body: `{"permission": "write"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/%s", permissions, group.Slug), body: `{"permission": "maintain"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/developers", permissions), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/groups/developers", permissions)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/%s", permissions, noGroup), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/groups/%s", permissions, url.PathEscape(fmt.Sprintf("{%s}", noGroup)))},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/groups/%s", permissions, noGroup)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/groups/%s", permissions, group.Slug)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/%s", missingPermissions, group.Slug), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", projectPermissions, self)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", projectPermissions, memberPath), body: `{"permission": "create-repo"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", projectPermissions, memberPath), body: `{"permission": "CREATE-REPO"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", projectPermissions, url.PathEscape(outsider.UUID)), body: `{"permission": "read"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/users/%s", projectPermissions, unknownUUID), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/users/%s", projectPermissions, unknownUUID)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/users/%s", projectPermissions, memberPath)},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/groups/%s", projectPermissions, group.Slug)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/%s", projectPermissions, group.Slug), body: `{"permission": "create-repo"}`},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/developers", projectPermissions), body: `{"permission": "read"}`},
+		{method: http.MethodGet, path: fmt.Sprintf("%s/groups/%s", projectPermissions, noGroup)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/groups/%s", projectPermissions, noGroup)},
+		{method: http.MethodDelete, path: fmt.Sprintf("%s/groups/%s", projectPermissions, group.Slug)},
+		{method: http.MethodPut, path: fmt.Sprintf("%s/groups/%s", missingProjectPermissions, group.Slug), body: `{"permission": "read"}`},
 		{method: http.MethodGet, path: missingProjectModel},
 		{
 			method: http.MethodPut,

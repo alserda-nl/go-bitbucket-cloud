@@ -38,8 +38,8 @@ const (
 	defaultReviewersLargestPage = 100
 )
 
-// GrantRepositoryAccess lets a member of a repository's workspace read the repository, as a permission
-// in Bitbucket does; the fake's login account reads every repository already. It panics when
+// GrantRepositoryAccess gives a member of a repository's workspace the read permission on the repository,
+// unless they hold one; the fake's login account reads every repository already. It panics when
 // SeedRepository did not store the repository or the account is not a member of its workspace.
 func (s *Server) GrantRepositoryAccess(repository models.Repository, account models.Account) {
 	s.mu.Lock()
@@ -51,28 +51,24 @@ func (s *Server) GrantRepositoryAccess(repository models.Repository, account mod
 	}
 
 	if !stored.canRead(account) {
-		stored.readers = append(stored.readers, account.UUID)
+		stored.permissions.grantUser(account.UUID, models.PermissionRead)
 	}
 }
 
-// RevokeRepositoryAccess takes back what GrantRepositoryAccess gave. A default reviewer who loses it
+// RevokeRepositoryAccess deletes the member's permission on the repository. A default reviewer who loses it
 // stays one, but the repository's list leaves them out until the access returns, as Bitbucket does.
 func (s *Server) RevokeRepositoryAccess(repository models.Repository, account models.Account) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	stored := s.seededRepository("RevokeRepositoryAccess", repository)
-	stored.readers = slices.DeleteFunc(stored.readers, func(reader models.UUID) bool {
-		return strings.EqualFold(reader, account.UUID)
-	})
+	delete(stored.permissions.users, strings.ToLower(account.UUID))
 }
 
-// canRead reports whether account reads the repository: the fake's login account, or a member
-// GrantRepositoryAccess let in.
+// canRead reports whether account reads the repository: the fake's login account, or a member with a
+// permission on it.
 func (stored *storedRepository) canRead(account models.Account) bool {
-	return account.UUID == User().UUID || slices.ContainsFunc(stored.readers, func(reader models.UUID) bool {
-		return strings.EqualFold(reader, account.UUID)
-	})
+	return account.UUID == User().UUID || stored.permissions.userPermission(account.UUID) != models.PermissionNone
 }
 
 // isMember reports whether account is a member of the workspace with workspaceUUID; the fake's login
