@@ -44,6 +44,10 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/environment-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/environments/{environment_uuid}` | 2 UUIDs |
 | `errors/environment-uuid-not-valid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | nothing |
 | `errors/file-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
+| `errors/fork-name-taken.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
+| `errors/fork-not-allowed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
+| `errors/fork-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | nothing |
+| `errors/fork-slug-taken.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
 | `errors/group-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
 | `errors/group-slug-not-a-uuid.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
 | `errors/hook-event-not-for-repositories.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
@@ -56,6 +60,11 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/hook-url-not-public.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-url-unparsable.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/invalid-pagelen.json` | `GET /2.0/workspaces/{workspace}/projects` | nothing |
+| `errors/known-host-hostname-not-allowed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | nothing |
+| `errors/known-host-hostname-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | nothing |
+| `errors/known-host-key-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | nothing |
+| `errors/known-host-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts/{known_host_uuid}` | 2 UUIDs |
+| `errors/known-host-public-key-not-allowed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | nothing |
 | `errors/main-branch-delete-refused.json` | `DELETE /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
 | `errors/no-such-file.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/parent-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
@@ -74,6 +83,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/push-refused.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/repository-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
 | `errors/repository-name-taken.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | 1 name |
+| `errors/repository-not-available.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-forks-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
@@ -94,18 +104,28 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/schedule-server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules` | 1 error ID |
 | `errors/scope-refused.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | nothing |
 | `errors/server-error.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | 1 error ID |
+| `errors/ssh-key-exists.json` | `POST /2.0/users/{selected_user}/ssh-keys` | nothing |
+| `errors/ssh-key-expiry-past.json` | `POST /2.0/users/{selected_user}/ssh-keys` | nothing |
+| `errors/ssh-key-expiry-unchangeable.json` | `PUT /2.0/users/{selected_user}/ssh-keys/{key_id}` | nothing |
+| `errors/ssh-key-held-as-deploy-key.json` | `POST /2.0/users/{selected_user}/ssh-keys` | nothing |
+| `errors/ssh-key-not-found.json` | `GET /2.0/users/{selected_user}/ssh-keys/{key_id}` | nothing |
 | `errors/ssh-key-pair-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | 2 UUIDs |
 | `errors/ssh-key-pair-private-key-required.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
 | `errors/ssh-key-pair-public-key-missing.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | 1 error ID |
+| `errors/ssh-key-too-short.json` | `POST /2.0/users/{selected_user}/ssh-keys` | nothing |
+| `errors/ssh-key-unchangeable.json` | `PUT /2.0/users/{selected_user}/ssh-keys/{key_id}` | nothing |
 | `errors/text-answer.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | hand-written: Bitbucket answers some errors in text/plain or text/html: the text here is made up, the status and the content type are Bitbucket's |
 | `errors/variable-duplicate.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 2 UUIDs |
 | `errors/variable-key-invalid.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-not-found.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 2 UUIDs |
 | `errors/variable-secured-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
+| `forked-repository.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 4 UUIDs, 5 names, 1 project name |
 | `hook-events-repository.json` | `GET /2.0/hook_events/{subject_type}` | 24 descriptions |
 | `hook-events-workspace.json` | `GET /2.0/hook_events/{subject_type}` | 29 descriptions |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
+| `pipeline-known-host.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts/{known_host_uuid}` | 1 UUID |
+| `pipeline-known-hosts.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | 5 UUIDs |
 | `pipeline-schedule.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 1 UUID, 1 custom pipeline name |
 | `pipeline-ssh-key-pair.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/key_pair` | nothing |
 | `pipelines-config.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config` | 1 UUID, 2 names |
@@ -120,6 +140,9 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `repository-webhooks.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/hooks` | 2 UUIDs, 2 names, 1 description |
 | `repository.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | 3 UUIDs, 3 names, 1 project name |
 | `runner.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/runners/{runner_uuid}` | 1 UUID, 1 name, 1 OAuth client ID |
+| `ssh-key-expiring.json` | `GET /2.0/users/{selected_user}/ssh-keys/{key_id}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
+| `ssh-key.json` | `GET /2.0/users/{selected_user}/ssh-keys/{key_id}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
+| `ssh-keys.json` | `GET /2.0/users/{selected_user}/ssh-keys` | 6 UUIDs, 4 names, 1 error ID, 4 avatars |
 | `webhook.json` | `GET /2.0/workspaces/{workspace}/hooks/{uid}` | 2 UUIDs, 1 name, 1 description |
 | `workspace-members.json` | `GET /2.0/workspaces/{workspace}/members` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `workspace-variable.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 1 UUID |

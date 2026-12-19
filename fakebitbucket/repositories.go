@@ -99,6 +99,8 @@ type storedRepository struct {
 	hiddenEnvironmentLists map[string]int
 	// hiddenVariableRequests counts the requests to its variables that still answer 404.
 	hiddenVariableRequests int
+	// unavailableRequests counts the reads and updates of it that still answer 403, as a new fork's can.
+	unavailableRequests int
 	// pipelines says whether its pipelines run; nil until they were switched on or off once.
 	pipelines *bool
 	// pipelinesWereOn is true once its pipelines were switched on; the fake makes the hidden default
@@ -126,6 +128,10 @@ type storedRepository struct {
 	hooks []storedWebhook
 	// keyPair is its pipelines' SSH key pair, nil for none.
 	keyPair *models.PipelineSSHKeyPairRequest
+	// knownHosts are its pipelines' known hosts, oldest first.
+	knownHosts []models.PipelineKnownHost
+	// parent is the repository it was forked from, nil unless it is a fork.
+	parent *storedRepository
 }
 
 // apiBase returns the repository's address in the API.
@@ -156,6 +162,18 @@ func (r *storedRepository) variablesHidden() bool {
 	}
 
 	r.hiddenVariableRequests--
+
+	return true
+}
+
+// unavailable spends one of the reads and updates of the repository that still answer 403, and reports
+// whether there was one; the lock is held.
+func (r *storedRepository) unavailable() bool {
+	if r.unavailableRequests == 0 {
+		return false
+	}
+
+	r.unavailableRequests--
 
 	return true
 }
@@ -290,9 +308,10 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 	s.storeRepository(repository)
 
 	// Bitbucket gives a repository's creator an explicit admin permission on it.
-	s.repositories[workspace.UUID][slug].permissions.grantUser(User().UUID, models.PermissionAdmin)
+	stored := s.repositories[workspace.UUID][slug]
+	stored.permissions.grantUser(User().UUID, models.PermissionAdmin)
 
-	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
+	writeJSON(w, http.StatusOK, repositoryAnswer(stored, workspace))
 }
 
 // projectFor returns the project a repository's create names, or the workspace's oldest when it names
@@ -317,8 +336,13 @@ func (s *Server) projectFor(workspace models.Workspace, named *models.ProjectKey
 
 // handleGetRepository answers the repository the path names.
 func (s *Server) handleGetRepository(w http.ResponseWriter, _ *http.Request, repository *storedRepository) {
+	if repository.unavailable() {
+		writeSample(w, repositoryNotAvailableSample)
+		return
+	}
+
 	workspace, _ := s.findWorkspace(repository.repository.Workspace.UUID)
-	writeJSON(w, http.StatusOK, repositoryAnswer(repository.repository, workspace))
+	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
 }
 
 // handleUpdateRepository changes the fields the body has, as Bitbucket's PUT does: a name of another slug
@@ -332,6 +356,9 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 		return
 	case !visible(r, stored.repository.IsPrivate):
 		writeSample(w, repositoryNotFoundSample)
+		return
+	case stored.unavailable():
+		writeSample(w, repositoryNotAvailableSample)
 		return
 	}
 
@@ -367,7 +394,7 @@ func (s *Server) handleUpdateRepository(w http.ResponseWriter, r *http.Request, 
 	repository.UpdatedOn = time.Now().UTC()
 	stored.repository = repository
 
-	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
+	writeJSON(w, http.StatusOK, repositoryAnswer(stored, workspace))
 }
 
 // checkRepositoryUpdate returns the slug and the project a repository update leaves the repository
@@ -424,17 +451,27 @@ func (s *Server) handleDeleteRepository(w http.ResponseWriter, _ *http.Request, 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// repositoryAnswer is a repository as Bitbucket answers it, its owner, project and workspace in the
-// short forms Bitbucket embeds, made from workspace as it is stored.
-func repositoryAnswer(repository models.Repository, workspace models.Workspace) any {
+// repositoryAnswer is a stored repository as Bitbucket answers it, its owner, parent, project and
+// workspace in the short forms Bitbucket embeds, made from workspace as it is stored.
+func repositoryAnswer(stored *storedRepository, workspace models.Workspace) any {
+	var parent *repositoryReference
+	if stored.parent != nil {
+		reference := repositoryReferenceTo(stored.parent.repository)
+		parent = &reference
+	}
+
+	repository := stored.repository
+
 	return struct {
 		models.Repository
-		Owner     teamReference      `json:"owner"`
-		Project   projectReference   `json:"project"`
-		Workspace workspaceReference `json:"workspace"`
+		Owner     teamReference        `json:"owner"`
+		Parent    *repositoryReference `json:"parent"`
+		Project   projectReference     `json:"project"`
+		Workspace workspaceReference   `json:"workspace"`
 	}{
 		Repository: repository,
 		Owner:      teamReferenceTo(ownerOf(workspace, repository.Owner.Username)),
+		Parent:     parent,
 		Project:    projectReferenceFrom(repository.Project),
 		Workspace:  workspaceReferenceTo(workspace),
 	}

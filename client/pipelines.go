@@ -16,6 +16,8 @@ const (
 	// schedulesLargestPage is the largest page the schedules list is asked for; a repository holds at
 	// most 100 schedules.
 	schedulesLargestPage = 100
+	// knownHostsLargestPage is the page the known hosts list is asked for, which takes larger ones too.
+	knownHostsLargestPage = 100
 )
 
 // PipelinesArea holds the calls of the Pipelines group of Atlassian's API reference. For the
@@ -208,6 +210,36 @@ func (a *PipelinesArea) DeleteSSHKeyPair(ctx context.Context, workspace, repoSlu
 	return a.client.call(ctx, http.MethodDelete, sshKeyPair(workspace, repoSlug), nil, nil, nil)
 }
 
+// CreateKnownHost adds a host to those a repository's pipelines trust over SSH. Bitbucket takes the same
+// host and key twice. An API token needs the scope admin:pipeline:bitbucket.
+func (a *PipelinesArea) CreateKnownHost(ctx context.Context, workspace, repoSlug string, host models.PipelineKnownHostRequest) (*models.PipelineKnownHost, error) {
+	return callFor[models.PipelineKnownHost](ctx, a.client, http.MethodPost, knownHosts(workspace, repoSlug), host)
+}
+
+// GetKnownHost reads a repository's known host by its UUID. One that is not there fails with an error
+// matching ErrNotFound. An API token needs the scope read:pipeline:bitbucket.
+func (a *PipelinesArea) GetKnownHost(ctx context.Context, workspace, repoSlug, hostUUID string) (*models.PipelineKnownHost, error) {
+	return callFor[models.PipelineKnownHost](ctx, a.client, http.MethodGet, knownHost(workspace, repoSlug, hostUUID), nil)
+}
+
+// UpdateKnownHost changes a known host's hostname and key. An API token needs the scope
+// admin:pipeline:bitbucket.
+func (a *PipelinesArea) UpdateKnownHost(ctx context.Context, workspace, repoSlug, hostUUID string, host models.PipelineKnownHostRequest) (*models.PipelineKnownHost, error) {
+	return callFor[models.PipelineKnownHost](ctx, a.client, http.MethodPut, knownHost(workspace, repoSlug, hostUUID), host)
+}
+
+// DeleteKnownHost deletes a repository's known host. One that is not there fails with an error matching
+// ErrNotFound. An API token needs the scope admin:pipeline:bitbucket.
+func (a *PipelinesArea) DeleteKnownHost(ctx context.Context, workspace, repoSlug, hostUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, knownHost(workspace, repoSlug, hostUUID), nil, nil, nil)
+}
+
+// ListKnownHosts returns a repository's known hosts, the oldest first: all of them unless a ListOption
+// says otherwise. An API token needs the scope read:pipeline:bitbucket.
+func (a *PipelinesArea) ListKnownHosts(ctx context.Context, workspace, repoSlug string, opts ...ListOption) ([]models.PipelineKnownHost, error) {
+	return list[models.PipelineKnownHost](ctx, a.client, knownHosts(workspace, repoSlug), knownHostsLargestPage, opts)
+}
+
 // workspaceVariables is the path of a workspace's variables; its "pipelines-config" has a hyphen.
 func workspaceVariables(workspace string) []string {
 	return apiPath("workspaces", workspace, "pipelines-config", "variables")
@@ -236,4 +268,14 @@ func schedules(workspace, repoSlug string) []string {
 // sshKeyPair is the path of a repository's SSH key pair.
 func sshKeyPair(workspace, repoSlug string) []string {
 	return apiPath("repositories", workspace, repoSlug, "pipelines_config", "ssh", "key_pair")
+}
+
+// knownHosts is the path of a repository's known hosts.
+func knownHosts(workspace, repoSlug string) []string {
+	return apiPath("repositories", workspace, repoSlug, "pipelines_config", "ssh", "known_hosts")
+}
+
+// knownHost is the path of one known host.
+func knownHost(workspace, repoSlug, hostUUID string) []string {
+	return append(knownHosts(workspace, repoSlug), hostUUID)
 }

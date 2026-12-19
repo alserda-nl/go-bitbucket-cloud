@@ -52,6 +52,7 @@ func TestAnswers(t *testing.T) {
 	repository := seededRepository(fake, workspace, project, "website")
 	hidden := seededRepository(fake, workspace, project, "hidden")
 	fake.HideRepositoryVariables(hidden, 1)
+	fake.DelayNewForks(2)
 	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
 	workspaceVariable := fake.SeedWorkspaceVariable(workspace, fakebitbucket.NewVariable())
 	repositoryVariable := fake.SeedRepositoryVariable(repository, fakebitbucket.NewVariable())
@@ -81,6 +82,9 @@ func TestAnswers(t *testing.T) {
 	outsider := fake.SeedWorkspaceMember(seededWorkspace(fake, "other"), fakebitbucket.NewAccount())
 	repositoryWebhook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 	group := fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(workspace), fakebitbucket.Group.WithName("Developers")))
+	knownHost := fake.SeedKnownHost(repository, fakebitbucket.NewKnownHost())
+	sshKey := fake.SeedSSHKey(fakebitbucket.NewSSHKey())
+	heldDeployKey := fake.SeedDeployKey(full, fakebitbucket.NewDeployKey())
 
 	// Paths, a body and UUIDs that several requests below share.
 	const (
@@ -126,6 +130,16 @@ func TestAnswers(t *testing.T) {
 	noGroup := "00000000-0000-0000-0000-000000000000"
 	self := url.PathEscape(fakebitbucket.User().UUID)
 	form := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}
+	forks := "/2.0/repositories/acme/website/forks"
+	knownHosts := "/2.0/repositories/acme/website/pipelines_config/ssh/known_hosts"
+	knownHostPath := fmt.Sprintf("%s/%s", knownHosts, url.PathEscape(knownHost.UUID))
+	newKnownHost := func(hostname, key string) string {
+		return fmt.Sprintf(`{"hostname": %q, "public_key": {"key": %q, "key_type": "ssh-ed25519"}}`, hostname, key)
+	}
+	_, hostKey, _ := strings.Cut(fakebitbucket.NewEd25519Key(), " ")
+	sshKeys := fmt.Sprintf("/2.0/users/%s/ssh-keys", self)
+	sshKeyPath := fmt.Sprintf("%s/%s", sshKeys, url.PathEscape(sshKey.UUID))
+	accountKey := fakebitbucket.NewEd25519Key()
 	requests := []answersRequest{
 		{method: http.MethodGet, path: "/2.0/workspaces/acme"},
 		{method: http.MethodGet, path: "/2.0/workspaces/%7B11111111-2222-4333-8444-555555555555%7D"},
@@ -617,6 +631,11 @@ func TestAnswers(t *testing.T) {
 			path:   deployKeys,
 			body:   fmt.Sprintf(`{"key": "%s"}`, fakebitbucket.NewRSAKey(1024)),
 		},
+		{
+			method: http.MethodPost,
+			path:   deployKeys,
+			body:   fmt.Sprintf(`{"key": %q}`, sshKey.Key),
+		},
 		{method: http.MethodGet, path: deployKeyPath},
 		{method: http.MethodGet, path: deployKeys + "/1"},
 		{method: http.MethodDelete, path: deployKeyPath},
@@ -685,6 +704,125 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodGet, path: keyPair},
 		{method: http.MethodDelete, path: keyPair},
 		{method: http.MethodDelete, path: keyPair},
+		{method: http.MethodGet, path: knownHosts},
+		{method: http.MethodGet, path: fmt.Sprintf("%s?pagelen=101", knownHosts)},
+		{
+			method: http.MethodPost,
+			path:   knownHosts,
+			body:   newKnownHost("git.example.com", hostKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   knownHosts,
+			body:   fmt.Sprintf(`{"public_key": {"key": %q, "key_type": "ssh-ed25519"}}`, hostKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   knownHosts,
+			body:   newKnownHost("prefixed.example.com", fmt.Sprintf("ssh-ed25519 %s", hostKey)),
+		},
+		{
+			method: http.MethodPost,
+			path:   knownHosts,
+			body:   newKnownHost("bitbucket.org", hostKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   knownHosts,
+			body:   newKnownHost("git.example.com", "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"),
+		},
+		{method: http.MethodGet, path: knownHostPath},
+		{
+			method: http.MethodPut,
+			path:   knownHostPath,
+			body:   newKnownHost("[git.example.com]:2222", hostKey),
+		},
+		{method: http.MethodDelete, path: knownHostPath},
+		{method: http.MethodGet, path: knownHostPath},
+		{method: http.MethodDelete, path: knownHostPath},
+		{method: http.MethodGet, path: sshKeys},
+		{method: http.MethodGet, path: fmt.Sprintf("%s?pagelen=101", sshKeys)},
+		{
+			method: http.MethodPost,
+			path:   sshKeys,
+			body:   fmt.Sprintf(`{"key": "%s ci@example.com", "label": "ci"}`, accountKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   sshKeys,
+			body:   fmt.Sprintf(`{"key": %q}`, accountKey),
+		},
+		{
+			method: http.MethodPost,
+			path:   sshKeys,
+			body:   fmt.Sprintf(`{"key": %q}`, fakebitbucket.NewRSAKey(1024)),
+		},
+		{
+			method: http.MethodPost,
+			path:   sshKeys,
+			body:   fmt.Sprintf(`{"key": %q}`, heldDeployKey.Key),
+		},
+		{
+			method: http.MethodPost,
+			path:   sshKeys,
+			body:   fmt.Sprintf(`{"key": %q, "expires_on": "2026-01-01T00:00:00Z"}`, fakebitbucket.NewEd25519Key()),
+		},
+		{method: http.MethodGet, path: sshKeyPath},
+		{
+			method: http.MethodPut,
+			path:   sshKeyPath,
+			body:   `{"label": "relabelled"}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   sshKeyPath,
+			body:   `{"key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPBCN42/I26g+roPua4yVTdkJKQnwqvJ9AP6dZCG5lok"}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   sshKeyPath,
+			body:   `{"expires_on": "2099-01-01T00:00:00Z"}`,
+		},
+		{method: http.MethodDelete, path: sshKeyPath},
+		{method: http.MethodGet, path: sshKeyPath},
+		{method: http.MethodDelete, path: sshKeyPath},
+		{
+			method: http.MethodPost,
+			path:   forks,
+			body:   `{"name": "website fork", "is_private": true, "project": {"key": "ABC"}}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website-fork"},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website-fork",
+			body:   `{"description": "A fork"}`,
+		},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/website-fork"},
+		{
+			method: http.MethodPost,
+			path:   forks,
+			body:   `{"name": "website fork", "is_private": true, "project": {"key": "ABC"}}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   forks,
+			body:   `{"is_private": true}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   forks,
+			body:   `{"name": "public fork", "is_private": false, "project": {"key": "ABC"}}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website",
+			body:   `{"fork_policy": "no_forks"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   forks,
+			body:   `{"name": "forbidden fork", "is_private": true, "project": {"key": "ABC"}}`,
+		},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodDelete, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},

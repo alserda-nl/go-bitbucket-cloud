@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "expires_on": [
+          "SSH key expiration date cannot be in the past"
+        ]
+      },
+      "message": "expires_on: SSH key expiration date cannot be in the past"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

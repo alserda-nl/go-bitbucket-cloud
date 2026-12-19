@@ -14,8 +14,9 @@
 //	workspace, err := c.Workspaces.Get(ctx, "acme")
 //
 // Where it knowingly differs from Bitbucket:
-//   - A timestamp ends in "Z" where Bitbucket writes "+00:00". A project without a description has
-//     "", where Bitbucket answers null for a description that was never set.
+//   - A timestamp ends in "Z" where Bitbucket writes "+00:00", and a fraction of a second has no
+//     trailing zeros, where Bitbucket writes six digits. A project without a description has "",
+//     where Bitbucket answers null for a description that was never set.
 //   - A refused credential answers 401 in the repository endpoints' error shape,
 //     {"type": "error", "error": {"message": "..."}}, which Bitbucket's own answer to one may not
 //     have. The token address answers a refused consumer as RFC 6749, section 5.2, describes.
@@ -32,8 +33,8 @@
 //     update that moves its object to a new key or slug.
 //   - The variables of a repository it does not have answer the 404 Bitbucket answers right after a
 //     repository's create; the fake has no recorded answer for a repository that does not exist.
-//   - In the variables, runners, deployment environments and schedules lists, pagelen is the page size,
-//     where Bitbucket answers the number of items on the page.
+//   - In the variables, runners, deployment environments, schedules and known hosts lists, pagelen is
+//     the page size, where Bitbucket answers the number of items on the page.
 //   - The first switch on of a repository's pipelines makes its hidden environments at once, where
 //     Bitbucket takes a few seconds. The fake has no recorded answer for a switch on after a first
 //     switch off, which makes them, or for one after every environment was deleted, which does not.
@@ -52,8 +53,15 @@
 //   - A key pair is stored as sent, neither half read; one with an empty public key answers 501.
 //   - A schedule's cron pattern is refused when it has neither six nor seven fields, or "?" in both or
 //     neither of day-of-month and day-of-week; the fake takes the other patterns Quartz refuses.
-//   - A deploy key is read for its type, its base64 holding a key of that type, and an RSA key's
-//     length, no further.
+//   - A deploy key or an account's SSH key is read for its type, its base64 holding a key of that
+//     type, and an RSA key's length, no further.
+//   - A known host's key is refused as one Bitbucket configures when it is bitbucket.org's or
+//     github.com's ed25519 host key; their other keys are taken, which Bitbucket's refusal is not
+//     recorded for.
+//   - The SSH keys are those of the account the fake's credentials belong to; another account's
+//     answer 501.
+//   - A fork names its parent as the parent last was, after the parent's delete too; the fake has no
+//     recorded answer that shows what Bitbucket names then.
 //   - The account the fake's credentials belong to is a member of every workspace, listed first.
 //   - A variable's or an environment's UUID in a path matches in any case; Bitbucket's answers write
 //     UUIDs in lowercase.

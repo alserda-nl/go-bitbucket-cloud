@@ -26,6 +26,9 @@ func TestServer_RefusesACreateBodyItCannotRead(t *testing.T) {
 		"/2.0/repositories/acme/website/pipelines_config/schedules",
 		"/2.0/repositories/acme/website/deploy-keys",
 		"/2.0/repositories/acme/website/hooks",
+		"/2.0/repositories/acme/website/forks",
+		"/2.0/repositories/acme/website/pipelines_config/ssh/known_hosts",
+		fmt.Sprintf("/2.0/users/%s/ssh-keys", url.PathEscape(fakebitbucket.User().UUID)),
 	} {
 		assert.Equal(t, http.StatusBadRequest, sendBody(t, fake, http.MethodPost, path, `not JSON`).status, "POST %s", path)
 	}
@@ -397,6 +400,8 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 	environment := fake.SeedEnvironment(repository, fakebitbucket.NewEnvironment())
 	schedule := fake.SeedSchedule(repository, fakebitbucket.NewSchedule())
 	hook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
+	host := fake.SeedKnownHost(repository, fakebitbucket.NewKnownHost())
+	key := fake.SeedSSHKey(fakebitbucket.NewSSHKey())
 
 	cases := []struct {
 		name   string
@@ -442,6 +447,16 @@ func TestServer_RefusesAnUpdateBodyItCannotRead(t *testing.T) {
 			name:   "a key pair's put",
 			method: http.MethodPut,
 			path:   "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair",
+		},
+		{
+			name:   "a known host's update",
+			method: http.MethodPut,
+			path:   "/2.0/repositories/acme/website/pipelines_config/ssh/known_hosts/" + url.PathEscape(host.UUID),
+		},
+		{
+			name:   "an SSH key's update",
+			method: http.MethodPut,
+			path:   fmt.Sprintf("/2.0/users/%s/ssh-keys/%s", url.PathEscape(fakebitbucket.User().UUID), url.PathEscape(key.UUID)),
 		},
 	}
 

@@ -72,6 +72,13 @@ func TestVerify_ReadsAgainAfterWhatALaterReadCanChange(t *testing.T) {
 			failure: &APIError{StatusCode: http.StatusNotFound},
 		},
 		{
+			name: "a new fork's 403",
+			failure: &APIError{
+				StatusCode: http.StatusForbidden,
+				Message:    "Repository currently not available.",
+			},
+		},
+		{
 			name:    "a 429",
 			failure: &APIError{StatusCode: http.StatusTooManyRequests},
 		},

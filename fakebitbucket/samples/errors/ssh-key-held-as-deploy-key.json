@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "key": [
+          "SSH keys must be unique and deleted keys may take up to 30 days to be removed. Please use a unique SSH key."
+        ]
+      },
+      "message": "key: SSH keys must be unique and deleted keys may take up to 30 days to be removed. Please use a unique SSH key."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

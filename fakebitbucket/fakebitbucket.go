@@ -83,6 +83,8 @@ type Server struct {
 	workspaceVariables map[models.UUID]*variables
 	// newVariablesHiddenLists is how many lists of its parent a new variable stays out of.
 	newVariablesHiddenLists int
+	// newForkDelay is how many of a new fork's first reads and updates answer 403; DelayNewForks sets it.
+	newForkDelay int
 	// commitTime is how long a commit through the API takes; SlowCommits sets it.
 	commitTime time.Duration
 	// hooks holds the workspaces' webhooks by the workspace's UUID; workspaceWebhooks makes an entry.
@@ -93,6 +95,8 @@ type Server struct {
 	members map[models.UUID][]models.Account
 	// groups holds the groups SeedGroup stored by their workspace's UUID, oldest first.
 	groups map[models.UUID][]models.Group
+	// sshKeys holds the SSH keys of the account the fake's credentials belong to, oldest first.
+	sshKeys []models.SSHKey
 	// tokens holds the access tokens the token address issued that have not expired.
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
@@ -165,6 +169,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 		"GET " + repository:                        repositoryRoute(s.handleGetRepository),
 		"PUT " + repository:                        s.workspaceRoute(s.handleUpdateRepository),
 		"DELETE " + repository:                     repositoryRoute(s.handleDeleteRepository),
+		"POST " + repository + "/forks":            repositoryRoute(s.handleForkRepository),
 		"GET " + repository + "/pipelines_config":  repositoryRoute(s.handlePipelinesConfig),
 		"PUT " + repository + "/pipelines_config":  repositoryRoute(s.handlePipelinesConfig),
 		"GET " + repository + "/override-settings": repositoryRoute(s.handleOverrideSettings),
@@ -191,6 +196,7 @@ func (s *Server) routes() map[string]http.HandlerFunc {
 	maps.Copy(routes, s.webhookRoutes())
 	maps.Copy(routes, s.runnerRoutes())
 	maps.Copy(routes, s.permissionRoutes())
+	maps.Copy(routes, s.sshKeyRoutes())
 
 	return routes
 }
@@ -218,6 +224,22 @@ func (s *Server) projectRoutes() map[string]http.HandlerFunc {
 		"GET " + reviewer:    s.workspaceRoute(s.handleProjectDefaultReviewer),
 		"PUT " + reviewer:    s.workspaceRoute(s.handleProjectDefaultReviewer),
 		"DELETE " + reviewer: s.workspaceRoute(s.handleProjectDefaultReviewer),
+	}
+}
+
+// sshKeyRoutes returns the routes of the SSH keys of the account the fake's credentials belong to.
+func (s *Server) sshKeyRoutes() map[string]http.HandlerFunc {
+	const (
+		sshKeys = "/2.0/users/{selected_user}/ssh-keys"
+		sshKey  = sshKeys + "/{key_id}"
+	)
+
+	return map[string]http.HandlerFunc{
+		"GET " + sshKeys:   s.sshKeysRoute(s.handleListSSHKeys),
+		"POST " + sshKeys:  s.sshKeysRoute(s.handleCreateSSHKey),
+		"GET " + sshKey:    s.sshKeysRoute(s.handleSSHKey),
+		"PUT " + sshKey:    s.sshKeysRoute(s.handleSSHKey),
+		"DELETE " + sshKey: s.sshKeysRoute(s.handleSSHKey),
 	}
 }
 
@@ -264,6 +286,8 @@ func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 		reviewer   = reviewers + "/{target_username}"
 		schedules  = repositoryPattern + "/pipelines_config/schedules"
 		keyPair    = repositoryPattern + "/pipelines_config/ssh/key_pair"
+		knownHosts = repositoryPattern + "/pipelines_config/ssh/known_hosts"
+		knownHost  = knownHosts + "/{known_host_uuid}"
 	)
 
 	route := func(handle func(http.ResponseWriter, *http.Request, *storedRepository)) http.HandlerFunc {
@@ -287,6 +311,11 @@ func (s *Server) settingRoutes() map[string]http.HandlerFunc {
 		"GET " + keyPair:                           route(s.handleGetSSHKeyPair),
 		"PUT " + keyPair:                           route(s.handlePutSSHKeyPair),
 		"DELETE " + keyPair:                        route(s.handleDeleteSSHKeyPair),
+		"GET " + knownHosts:                        route(s.handleListKnownHosts),
+		"POST " + knownHosts:                       route(s.handleCreateKnownHost),
+		"GET " + knownHost:                         route(s.handleKnownHost),
+		"PUT " + knownHost:                         route(s.handleKnownHost),
+		"DELETE " + knownHost:                      route(s.handleKnownHost),
 	}
 }
 

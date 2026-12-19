@@ -1,0 +1,12 @@
+{
+  "hostname": "git2.example.com",
+  "public_key": {
+    "key": "AAAAC3NzaC1lZDI1NTE5AAAAIJKJA6uYj5PW20eSGLvZhOOH80fkKi6WHjviZluU9afD",
+    "key_type": "ssh-ed25519",
+    "md5_fingerprint": "md5:38:6e:fb:8a:e1:ac:f8:0e:84:0a:24:e8:d1:19:e2:b5",
+    "sha256_fingerprint": "SHA256:JgP03PcIBmLFa43Ktp8nSYR4zPOFBcYjyXJBo/RnX9s",
+    "type": "pipeline_ssh_public_key"
+  },
+  "type": "pipeline_known_host",
+  "uuid": "{00000000-0000-4000-8000-000000000001}"
+}

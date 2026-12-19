@@ -143,6 +143,21 @@ type RepositoryRequest struct {
 	Links *AvatarLinks `json:"links,omitempty"`
 }
 
+// ForkRequest is what a fork's create sends: Fork(ctx, "acme", "website", ForkRequest{IsPrivate: true,
+// Name: "website fork"}). The fork takes the parent's other properties, such as its description and
+// fork policy, which a RepositoryUpdate then changes.
+type ForkRequest struct {
+	// IsPrivate is always sent; Bitbucket refuses a public fork in a private project with 400.
+	IsPrivate bool `json:"is_private"`
+	// Name is the fork's name, of which Bitbucket makes its slug. Left out, the fork takes the parent's
+	// name, which the parent's workspace refuses with 400.
+	Name string `json:"name,omitempty"`
+	// Project is the project to put the fork in; nil puts it in the workspace's oldest, not the parent's.
+	Project *ProjectKey `json:"project,omitempty"`
+	// Workspace is the workspace to put the fork in; nil puts it in the parent's.
+	Workspace *WorkspaceSlug `json:"workspace,omitempty"`
+}
+
 // RepositoryUpdate is what a repository's update sends; a nil field keeps its value:
 // Update(ctx, "acme", "website", RepositoryUpdate{Description: new("")}). Bitbucket ignores a slug,
 // so the update has none.
@@ -180,6 +195,12 @@ type OverrideSettingsUpdate struct {
 type ProjectKey struct {
 	// Key is the project's key, which is case-sensitive.
 	Key string `json:"key"`
+}
+
+// WorkspaceSlug names a workspace by its slug, as a fork's create takes it.
+type WorkspaceSlug struct {
+	// Slug is the workspace's slug.
+	Slug string `json:"slug"`
 }
 
 // RepositorySlug returns the slug Bitbucket makes from a repository's name, which a rename moves the

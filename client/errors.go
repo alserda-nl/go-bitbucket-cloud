@@ -19,6 +19,9 @@ const jsonMediaType = "application/json"
 // as a 402 for a repository's downloads, are a whole HTML page.
 const textShown = 300
 
+// repositoryNotAvailable is Bitbucket's message in the 403 a new fork answers for a few seconds.
+const repositoryNotAvailable = "Repository currently not available."
+
 // The errors to match with errors.Is.
 var (
 	// ErrInvalidConfig is New's error for a credential with an empty part or an option it cannot use.
@@ -29,6 +32,9 @@ var (
 	// ErrNotFound matches every 404, whatever its shape. A "not found" that Bitbucket answers with
 	// 400, such as stopping a pipeline run that does not exist, does not match it.
 	ErrNotFound = errors.New("bitbucket: not found")
+	// ErrNotAvailableYet matches the 403 "Repository currently not available." that a new fork answers
+	// for a few seconds after its create; a later call reaches the fork.
+	ErrNotAvailableYet = errors.New("bitbucket: not available yet")
 	// ErrLogin is a call's error when its OAuth consumer gets no access token. It never matches
 	// ErrNotFound: a 404 from the token address says nothing about the object a call asked for.
 	ErrLogin = errors.New("logging in with the OAuth consumer failed")
@@ -115,9 +121,17 @@ func (e *APIError) describe() string {
 	return text
 }
 
-// Is makes errors.Is(err, ErrNotFound) true for every 404.
+// Is makes errors.Is(err, ErrNotFound) true for every 404, and errors.Is(err, ErrNotAvailableYet) for
+// a new fork's 403.
 func (e *APIError) Is(target error) bool {
-	return target == ErrNotFound && e.StatusCode == http.StatusNotFound
+	switch target {
+	case ErrNotFound:
+		return e.StatusCode == http.StatusNotFound
+	case ErrNotAvailableYet:
+		return e.StatusCode == http.StatusForbidden && e.Message == repositoryNotAvailable
+	}
+
+	return false
 }
 
 // MissingScopes returns the scopes a 403 says the call needs and the credential was not granted,

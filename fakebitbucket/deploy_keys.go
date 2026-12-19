@@ -101,8 +101,8 @@ func (s *Server) SeedDeployKey(repository models.Repository, key models.DeployKe
 }
 
 // handleCreateDeployKey adds a deploy key to the repository the path names and answers 200, as Bitbucket
-// does where its specification says 201. It refuses a key it cannot read, an RSA key under 2048 bits
-// and a key the repository has, whatever its comment, with Bitbucket's answers.
+// does where its specification says 201. It refuses a key it cannot read, an RSA key under 2048 bits,
+// and a key the repository or the account has, whatever its comment, with Bitbucket's answers.
 func (s *Server) handleCreateDeployKey(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	body, ok := decodeBody[models.DeployKeyRequest](w, r, "deploy key")
 	if !ok {
@@ -119,6 +119,9 @@ func (s *Server) handleCreateDeployKey(w http.ResponseWriter, r *http.Request, r
 		return
 	case slices.ContainsFunc(repository.deployKeys, func(key models.DeployKey) bool { return key.Key == sent.key }):
 		writeSample(w, deployKeyExistsSample)
+		return
+	case slices.ContainsFunc(s.sshKeys, func(key models.SSHKey) bool { return key.Key == sent.key }):
+		writeSample(w, sshKeyNotUniqueSample)
 		return
 	}
 
