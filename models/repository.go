@@ -152,7 +152,7 @@ type ForkRequest struct {
 	// Name is the fork's name, of which Bitbucket makes its slug. Left out, the fork takes the parent's
 	// name, which the parent's workspace refuses with 400.
 	Name string `json:"name,omitempty"`
-	// Project is the project to put the fork in; nil leaves the choice to Bitbucket.
+	// Project is the project to put the fork in; nil puts it in the workspace's oldest, not the parent's.
 	Project *ProjectKey `json:"project,omitempty"`
 	// Workspace is the workspace to put the fork in; nil puts it in the parent's.
 	Workspace *WorkspaceSlug `json:"workspace,omitempty"`
