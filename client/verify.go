@@ -46,7 +46,7 @@ func WithMaxAttempts(maxAttempts int) VerifyOption {
 // after a write: at once, then every 3 seconds, at most 20 times unless an option says otherwise.
 // A call made with the context check gets is sent once, without the client's retries.
 // A false or an error from check reads again, but an error a later read cannot change, such as a
-// 403 or a refused login, ends the reads. Without a match the error matches ErrNotVerified and
+// missing scope or a refused login, ends the reads. Without a match the error matches ErrNotVerified and
 // holds the last error as text only, so a final 404 does not read as a missing object:
 //
 //	err := client.Verify(ctx, func(ctx context.Context) (bool, error) {
@@ -95,8 +95,8 @@ func Verify(ctx context.Context, check func(context.Context) (bool, error), opts
 }
 
 // readAgain reports whether a later read can answer otherwise than a read that failed with err: a
-// 404, a temporary status, no answer and the check's own error can, at the token address too; a
-// refused login, an option out of range and any other answer of 400 or above cannot.
+// 404, a new fork's 403, a temporary status, no answer and the check's own error can, at the token
+// address too; a refused login, an option out of range and any other answer of 400 or above cannot.
 func readAgain(err error) bool {
 	if errors.Is(err, ErrInvalidOption) {
 		return false
@@ -109,7 +109,7 @@ func readAgain(err error) bool {
 
 	var apiErr *APIError
 	if errors.As(err, &apiErr) {
-		return apiErr.StatusCode == http.StatusNotFound || temporary(apiErr.StatusCode)
+		return apiErr.StatusCode == http.StatusNotFound || errors.Is(apiErr, ErrNotAvailableYet) || temporary(apiErr.StatusCode)
 	}
 
 	return true

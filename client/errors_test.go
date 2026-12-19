@@ -333,6 +333,21 @@ func TestAPIError_ErrorSaysTheCallTheStatusAndBitbucketsWords(t *testing.T) {
 	}
 }
 
+func TestAPIError_ANewForks403MatchesErrNotAvailableYet(t *testing.T) {
+	notAvailable := &APIError{
+		StatusCode: http.StatusForbidden,
+		Message:    "Repository currently not available.",
+	}
+	missingScope := &APIError{
+		StatusCode: http.StatusForbidden,
+		Message:    "Your credentials lack one or more required privilege scopes.",
+	}
+
+	assert.ErrorIs(t, notAvailable, ErrNotAvailableYet)
+	assert.NotErrorIs(t, notAvailable, ErrNotFound, "a new fork's 403 must not match ErrNotFound")
+	assert.NotErrorIs(t, missingScope, ErrNotAvailableYet, "another 403 must not match ErrNotAvailableYet")
+}
+
 func TestAPIError_EveryNotFoundMatchesErrNotFound(t *testing.T) {
 	notFound := &APIError{StatusCode: http.StatusNotFound}
 	// Stopping a pipeline run that does not exist answers 400 "Unexpected response body".

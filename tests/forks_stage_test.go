@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"context"
 	"testing"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -14,7 +15,9 @@ type forkStage struct {
 
 	parent models.Repository
 	fork   *models.Repository
-	err    error
+	// created is the fork as its create answered it, which a failed read leaves in place.
+	created *models.Repository
+	err     error
 }
 
 func newForkStage(t *testing.T) (*forkStage, *forkStage, *forkStage) {
@@ -48,8 +51,15 @@ func (s *forkStage) another_workspace_with_the_project(slug, projectKey string) 
 	return s
 }
 
+func (s *forkStage) new_forks_are_not_available_for(requests int) *forkStage {
+	s.fake.DelayNewForks(requests)
+	return s
+}
+
 func (s *forkStage) the_repository_is_forked_with(fork models.ForkRequest) *forkStage {
 	s.fork, s.err = s.client.Repositories.Fork(s.t.Context(), s.workspace.Slug, s.parent.Slug, fork)
+	s.created = s.fork
+
 	return s
 }
 
@@ -93,6 +103,21 @@ func (s *forkStage) the_fork_is_read() *forkStage {
 	return s
 }
 
+func (s *forkStage) the_fork_is_read_through_verify() *forkStage {
+	s.err = client.Verify(s.t.Context(), func(ctx context.Context) (bool, error) {
+		read, err := s.client.Repositories.Get(ctx, s.workspace.Slug, s.created.UUID)
+		if err != nil {
+			return false, err
+		}
+
+		s.fork = read
+
+		return true, nil
+	}, client.WithInterval(0))
+
+	return s
+}
+
 func (s *forkStage) the_fork_is_at(slug string) *forkStage {
 	s.require.NoError(s.err)
 	s.assert.Equal(slug, s.fork.Slug)
@@ -124,6 +149,11 @@ func (s *forkStage) the_fork_is_in(workspace, projectKey string) *forkStage {
 	s.require.NoError(s.err)
 	s.assert.Equal(workspace, s.fork.Workspace.Slug)
 	s.assert.Equal(projectKey, s.fork.Project.Key)
+	return s
+}
+
+func (s *forkStage) the_fork_is_not_available_yet() *forkStage {
+	s.assert.ErrorIs(s.err, client.ErrNotAvailableYet)
 	return s
 }
 

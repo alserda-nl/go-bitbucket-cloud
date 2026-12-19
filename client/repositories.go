@@ -25,9 +25,9 @@ func (a *RepositoriesArea) Create(ctx context.Context, workspace, repoSlug strin
 
 // Fork forks the repository repoSlug in workspace: Fork(ctx, "acme", "website",
 // models.ForkRequest{IsPrivate: true, Name: "website fork"}). Bitbucket answers 201 with the fork, which
-// can answer 404, then 403 "Repository currently not available.", for a few seconds. A repository whose
-// fork policy is no_forks refuses the fork with 400. An API token needs read:repository:bitbucket and
-// write:repository:bitbucket.
+// can answer 404, then a 403 matching ErrNotAvailableYet, for a few seconds; Verify reads through both.
+// A repository whose fork policy is no_forks refuses the fork with 400. An API token needs
+// read:repository:bitbucket and write:repository:bitbucket.
 func (a *RepositoriesArea) Fork(ctx context.Context, workspace, repoSlug string, fork models.ForkRequest) (*models.Repository, error) {
 	return callFor[models.Repository](ctx, a.client, http.MethodPost, apiPath("repositories", workspace, repoSlug, "forks"), fork)
 }
