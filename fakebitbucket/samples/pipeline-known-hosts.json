@@ -1,0 +1,67 @@
+{
+  "page": 1,
+  "pagelen": 5,
+  "size": 5,
+  "values": [
+    {
+      "hostname": "git2.example.com:22",
+      "public_key": {
+        "key": "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBG9zNhvi1RUxQz0VHXtjXRTMg73TTg0478sdqm+vbTn/ZiHQGCBQFW4JpTqy+eIMuS7MyrPdp+G34SjM9qFsloc=",
+        "key_type": "ecdsa-sha2-nistp256",
+        "md5_fingerprint": "md5:3a:1b:8b:96:4a:bf:81:af:33:4b:8e:7d:6b:28:72:01",
+        "sha256_fingerprint": "SHA256:vmliz/D7yB74HytBvH0knzBFQ1KG88NYW/92GHTOpBs",
+        "type": "pipeline_ssh_public_key"
+      },
+      "type": "pipeline_known_host",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+    },
+    {
+      "hostname": "mismatch.example.com",
+      "public_key": {
+        "key": "AAAAC3NzaC1lZDI1NTE5AAAAIJKJA6uYj5PW20eSGLvZhOOH80fkKi6WHjviZluU9afD",
+        "key_type": "ssh-rsa",
+        "md5_fingerprint": "md5:38:6e:fb:8a:e1:ac:f8:0e:84:0a:24:e8:d1:19:e2:b5",
+        "sha256_fingerprint": "SHA256:JgP03PcIBmLFa43Ktp8nSYR4zPOFBcYjyXJBo/RnX9s",
+        "type": "pipeline_ssh_public_key"
+      },
+      "type": "pipeline_known_host",
+      "uuid": "{00000000-0000-4000-8000-000000000002}"
+    },
+    {
+      "hostname": "nistp384.example.com",
+      "public_key": {
+        "key": "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBG9zNhvi1RUxQz0VHXtjXRTMg73TTg0478sdqm+vbTn/ZiHQGCBQFW4JpTqy+eIMuS7MyrPdp+G34SjM9qFsloc=",
+        "key_type": "ecdsa-sha2-nistp384",
+        "md5_fingerprint": "md5:3a:1b:8b:96:4a:bf:81:af:33:4b:8e:7d:6b:28:72:01",
+        "sha256_fingerprint": "SHA256:vmliz/D7yB74HytBvH0knzBFQ1KG88NYW/92GHTOpBs",
+        "type": "pipeline_ssh_public_key"
+      },
+      "type": "pipeline_known_host",
+      "uuid": "{00000000-0000-4000-8000-000000000003}"
+    },
+    {
+      "hostname": "git2.example.com:22",
+      "public_key": {
+        "key": "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBG9zNhvi1RUxQz0VHXtjXRTMg73TTg0478sdqm+vbTn/ZiHQGCBQFW4JpTqy+eIMuS7MyrPdp+G34SjM9qFsloc=",
+        "key_type": "ecdsa-sha2-nistp256",
+        "md5_fingerprint": "md5:3a:1b:8b:96:4a:bf:81:af:33:4b:8e:7d:6b:28:72:01",
+        "sha256_fingerprint": "SHA256:vmliz/D7yB74HytBvH0knzBFQ1KG88NYW/92GHTOpBs",
+        "type": "pipeline_ssh_public_key"
+      },
+      "type": "pipeline_known_host",
+      "uuid": "{00000000-0000-4000-8000-000000000004}"
+    },
+    {
+      "hostname": "[git2.example.com]:2222",
+      "public_key": {
+        "key": "AAAAB3NzaC1yc2EAAAADAQABAAABAQCt5/mSZ6wV3WKqALzwfS1EkG3j9lG6iEMjVYJClJNbA66rtvieCgh2RFWp38HDiEiBwBbLwYI1q/vNJGyLrUKIb9dPiD/kpcMY/g8xAhwJ6O7PfLzDLVXmTdr4zjSlPtpidivqZCce6PSK9BaPAvHsVC0JnMYyzVk38KqmpihaDp8TQZi7B+0iMhs3gm9PyR3ZHskShR3VrIetmBNj4Y1tlnADWIiOk1t75yv+bvjruFUeS/2pQrgTz9HLex8Y/Ddvy/ksQBLtBDjuBDttIRnCeGEHvcKRMlcgKMOpC/Rumwmj+OPwz+theW2Mkj4/mHQugfH8+0fKHztBcYIn/vBp",
+        "key_type": "ssh-rsa",
+        "md5_fingerprint": "md5:2c:7c:06:fc:01:44:1f:96:c7:d6:57:e2:0f:1d:9a:e7",
+        "sha256_fingerprint": "SHA256:u2ZOF1DZIpELjchrBPKzL4zgLBREqmijpsymscBiXWg",
+        "type": "pipeline_ssh_public_key"
+      },
+      "type": "pipeline_known_host",
+      "uuid": "{00000000-0000-4000-8000-000000000005}"
+    }
+  ]
+}

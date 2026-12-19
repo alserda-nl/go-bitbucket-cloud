@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "Repository name-1 does not allow forking."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

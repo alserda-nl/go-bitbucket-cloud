@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "key": [
+          "For security reasons, you can't modify the contents of an SSH key. To update, delete and re-add the key."
+        ]
+      },
+      "message": "key: For security reasons, you can't modify the contents of an SSH key. To update, delete and re-add the key."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

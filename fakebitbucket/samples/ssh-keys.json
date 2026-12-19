@@ -1,0 +1,143 @@
+{
+  "page": 1,
+  "pagelen": 10,
+  "size": 4,
+  "values": [
+    {
+      "comment": "",
+      "created_on": "2026-10-24T22:18:22.814068+00:00",
+      "expires_on": null,
+      "fingerprint": "PKGR1CSVBMKEskdecoEXsXVWpbTHw1+UJMQSAE94dZY",
+      "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJquy8LbdGvGMi0XGXWmZoPGKYJ1b+PLSTG2IWwpg/CO",
+      "label": "no expiry",
+      "last_used": null,
+      "links": {
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/users/name-1/ssh-keys/00000000-0000-4000-8000-000000000001"
+        }
+      },
+      "owner": {
+        "account_id": "557058:00000000-0000-4000-8000-000000000002",
+        "display_name": "name-3",
+        "links": {
+          "avatar": {
+            "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+          },
+          "html": {
+            "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000003%7D/"
+          },
+          "self": {
+            "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000003%7D"
+          }
+        },
+        "nickname": "name-3",
+        "type": "user",
+        "uuid": "{00000000-0000-4000-8000-000000000003}"
+      },
+      "type": "ssh_key",
+      "uuid": "{00000000-0000-4000-8000-000000000001}"
+    },
+    {
+      "comment": "",
+      "created_on": "2026-10-24T22:18:18.859440+00:00",
+      "expires_on": "2036-01-01T00:00:00+00:00",
+      "fingerprint": "Xu8rJiyma01mmjOXMnPV5FUqKThQPmiul5dzhmx9l3c",
+      "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHZnB5qZR7VGpvfAicKSVyos3wtTilG7VrASx93uHly7",
+      "label": "expires 2036",
+      "last_used": null,
+      "links": {
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/users/name-1/ssh-keys/00000000-0000-4000-8000-000000000004"
+        }
+      },
+      "owner": {
+        "account_id": "557058:00000000-0000-4000-8000-000000000002",
+        "display_name": "name-3",
+        "links": {
+          "avatar": {
+            "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+          },
+          "html": {
+            "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000003%7D/"
+          },
+          "self": {
+            "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000003%7D"
+          }
+        },
+        "nickname": "name-3",
+        "type": "user",
+        "uuid": "{00000000-0000-4000-8000-000000000003}"
+      },
+      "type": "ssh_key",
+      "uuid": "{00000000-0000-4000-8000-000000000004}"
+    },
+    {
+      "comment": "",
+      "created_on": "2026-10-24T22:18:14.845661+00:00",
+      "expires_on": "2027-02-28T00:00:00+00:00",
+      "fingerprint": "ZVOAfd/SbIfwHdStWYtpjlP+b0VuoTqBz8u0tNtyHeA",
+      "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHqNV1t7D7N7nuv0WDATPpo00V3cvr4yNdcYDbpJpBwf",
+      "label": "date only",
+      "last_used": null,
+      "links": {
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/users/name-1/ssh-keys/00000000-0000-4000-8000-000000000005"
+        }
+      },
+      "owner": {
+        "account_id": "557058:00000000-0000-4000-8000-000000000002",
+        "display_name": "name-3",
+        "links": {
+          "avatar": {
+            "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+          },
+          "html": {
+            "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000003%7D/"
+          },
+          "self": {
+            "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000003%7D"
+          }
+        },
+        "nickname": "name-3",
+        "type": "user",
+        "uuid": "{00000000-0000-4000-8000-000000000003}"
+      },
+      "type": "ssh_key",
+      "uuid": "{00000000-0000-4000-8000-000000000005}"
+    },
+    {
+      "comment": "",
+      "created_on": "2026-10-24T22:18:02.860776+00:00",
+      "expires_on": "2027-01-31T00:00:00+00:00",
+      "fingerprint": "e0pBcQ2OZmopebGveVSXl27AVV63obaX35Tf3TLjmAA",
+      "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDy9aTY4wYvC6N4EayT3RJ8EFPj/EiOp1A13Gnycb01A",
+      "label": "expires 2027-01-31",
+      "last_used": null,
+      "links": {
+        "self": {
+          "href": "https://api.bitbucket.org/2.0/users/name-1/ssh-keys/00000000-0000-4000-8000-000000000006"
+        }
+      },
+      "owner": {
+        "account_id": "557058:00000000-0000-4000-8000-000000000002",
+        "display_name": "name-3",
+        "links": {
+          "avatar": {
+            "href": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png"
+          },
+          "html": {
+            "href": "https://bitbucket.org/%7B00000000-0000-4000-8000-000000000003%7D/"
+          },
+          "self": {
+            "href": "https://api.bitbucket.org/2.0/users/%7B00000000-0000-4000-8000-000000000003%7D"
+          }
+        },
+        "nickname": "name-3",
+        "type": "user",
+        "uuid": "{00000000-0000-4000-8000-000000000003}"
+      },
+      "type": "ssh_key",
+      "uuid": "{00000000-0000-4000-8000-000000000006}"
+    }
+  ]
+}
