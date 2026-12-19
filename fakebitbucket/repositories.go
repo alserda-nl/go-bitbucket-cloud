@@ -289,6 +289,9 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 	repository.UpdatedOn = repository.CreatedOn
 	s.storeRepository(repository)
 
+	// Bitbucket gives a repository's creator an explicit admin permission on it.
+	s.repositories[workspace.UUID][slug].permissions.grantUser(User().UUID, models.PermissionAdmin)
+
 	writeJSON(w, http.StatusOK, repositoryAnswer(repository, workspace))
 }
 

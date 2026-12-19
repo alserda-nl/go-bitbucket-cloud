@@ -79,6 +79,15 @@ func (s *permissionsStage) a_project_is_created() *permissionsStage {
 	return s
 }
 
+func (s *permissionsStage) a_repository_is_created() *permissionsStage {
+	request := models.RepositoryRequest{SCM: "git", IsPrivate: true, Project: &models.ProjectKey{Key: s.project.Key}}
+	repository, err := s.client.Repositories.Create(s.t.Context(), s.workspace.Slug, "website", request)
+	s.require.NoError(err)
+
+	s.repository = *repository
+	return s
+}
+
 func (s *permissionsStage) the_members_repository_permission_is_read() *permissionsStage {
 	return s.readOnTheRepository(s.repository.Slug, s.member.UUID)
 }
@@ -161,6 +170,15 @@ func (s *permissionsStage) groupGrantedOnTheRepository(groupSlug, permission str
 
 func (s *permissionsStage) the_groups_repository_permission_is_deleted() *permissionsStage {
 	s.err = s.client.Repositories.DeleteGroupPermission(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.group.Slug)
+	return s
+}
+
+func (s *permissionsStage) the_login_accounts_repository_permission_is_read() *permissionsStage {
+	return s.readOnTheRepository(s.repository.Slug, fakebitbucket.User().UUID)
+}
+
+func (s *permissionsStage) the_login_accounts_repository_permission_is_deleted() *permissionsStage {
+	s.err = s.client.Repositories.DeleteUserPermission(s.t.Context(), s.workspace.Slug, s.repository.Slug, fakebitbucket.User().UUID)
 	return s
 }
 

@@ -145,6 +145,22 @@ func TestPermissions_AMissingRepositoryIsNotFound(t *testing.T) {
 	then.it_is_not_found()
 }
 
+func TestPermissions_ARepositorysCreatorHoldsAdmin(t *testing.T) {
+	given, when, then := newPermissionsStage(t)
+
+	given.a_project()
+
+	when.a_repository_is_created().
+		and().the_login_accounts_repository_permission_is_read()
+
+	then.the_permission_is(models.PermissionAdmin)
+
+	when.the_login_accounts_repository_permission_is_deleted().
+		and().the_login_accounts_repository_permission_is_read()
+
+	then.the_permission_is(models.PermissionNone)
+}
+
 func TestPermissions_AProjectsCreatorHoldsAdmin(t *testing.T) {
 	given, when, then := newPermissionsStage(t)
 

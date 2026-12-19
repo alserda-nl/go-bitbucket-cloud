@@ -19,9 +19,9 @@ type permissionUpdate struct {
 	Permission string `json:"permission"`
 }
 
-// GetUserPermission reads a user's explicit permission on a repository, the user named by UUID in braces
-// or account ID: models.PermissionNone for none. An unknown account fails with an error matching
-// ErrNotFound. An API token needs the scope read:repository:bitbucket.
+// GetUserPermission reads a user's explicit permission on a repository, by the user's UUID in braces or
+// account ID: models.PermissionNone for none, models.PermissionAdmin for its creator. An unknown account
+// fails with an error matching ErrNotFound. An API token needs the scope read:repository:bitbucket.
 func (a *RepositoriesArea) GetUserPermission(ctx context.Context, workspace, repoSlug, selectedUserID string) (*models.UserPermission, error) {
 	return callFor[models.UserPermission](ctx, a.client, http.MethodGet, repositoryPermission(workspace, repoSlug, permissionsOfUsers, selectedUserID), nil)
 }
