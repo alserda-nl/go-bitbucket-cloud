@@ -62,8 +62,8 @@ type WebhookSubscriptionSubject struct {
 	UUID UUID `json:"uuid"`
 }
 
-// WebhookSubscriptionRequest is what a repository webhook's create and update send: the whole
-// webhook, as Bitbucket refuses an update without its URL or events.
+// WebhookSubscriptionRequest is what a webhook's create and update send: the whole webhook, as
+// Bitbucket refuses an update without its URL or events.
 type WebhookSubscriptionRequest struct {
 	// Active is false for a webhook that sends no requests.
 	Active bool `json:"active"`
@@ -73,7 +73,7 @@ type WebhookSubscriptionRequest struct {
 	Events []string `json:"events"`
 	// HistoryEnabled keeps the webhook's requests for viewing; Bitbucket stores false on the Free plan.
 	HistoryEnabled bool `json:"history_enabled"`
-	// Secret signs the requests, at most 128 characters. An update without it keeps the webhook's
+	// Secret signs the requests, at most 128 bytes in UTF-8. An update without it keeps the webhook's
 	// secret; an empty one removes it.
 	Secret *string `json:"secret,omitempty"`
 	// SkipCertVerification sends the requests without checking the URL's certificate.

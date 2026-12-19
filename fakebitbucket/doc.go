@@ -72,8 +72,9 @@
 //     no recorded answer that shows whether Bitbucket's * matches a slash.
 //   - A push restriction's refusal is the one recorded, which names the branch main, whatever branch the
 //     commit went to.
-//   - A repository that follows its project's branching model reads the default model, as the fake
-//     keeps no project model. A model's write stops the repository following it, a side effect
+//   - A repository that follows its project's branching model answers the project's as its settings
+//     and keeps Bitbucket's default in force, as Bitbucket's recorded answers do for minutes after the
+//     project's model changes. A model's write stops the repository following it, a side effect
 //     Atlassian's reference calls deprecated.
 //   - A runner's labels are answered without repeats in the order sent, the labels Bitbucket adds
 //     coming last; Bitbucket answers them in an order of its own.
