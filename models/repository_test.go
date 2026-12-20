@@ -202,7 +202,6 @@ func TestRepository_DecodesAForksParent(t *testing.T) {
 	assert.Empty(t, fieldsLostDecoding[models.Repository](t, "forked-repository.json"), "json.Unmarshal of forked-repository.json into a models.Repository should keep every field")
 }
 
-// TestRepository_ANullEnforcedSignedCommitsReadsAsFalse decodes the null an unset setting can answer.
 func TestRepository_ANullEnforcedSignedCommitsReadsAsFalse(t *testing.T) {
 	var actual models.Repository
 	require.NoError(t, json.Unmarshal([]byte(`{"enforced_signed_commits": null}`), &actual))
