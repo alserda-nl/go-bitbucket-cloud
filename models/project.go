@@ -9,6 +9,9 @@ type Project struct {
 	CreatedOn time.Time `json:"created_on"`
 	// Description is the project's description, empty when it has none.
 	Description string `json:"description"`
+	// EnforcedSignedCommits is the project's setting that enforces signed commits, which only a Premium
+	// plan can turn on.
+	EnforcedSignedCommits bool `json:"enforced_signed_commits"`
 	// HasPubliclyVisibleRepos is true when anyone may see one of the project's repositories.
 	HasPubliclyVisibleRepos bool `json:"has_publicly_visible_repos"`
 	// IsPrivate is true when only the workspace's members may see the project. A private project

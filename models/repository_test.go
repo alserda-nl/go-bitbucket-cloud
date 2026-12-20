@@ -22,7 +22,7 @@ func TestRepository_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 	document := `{
 		"created_on": "2026-10-14T07:44:56Z",
 		"description": "the description",
-		"enforced_signed_commits": null,
+		"enforced_signed_commits": true,
 		"fork_policy": "no_public_forks",
 		"full_name": "acme/website",
 		"is_private": true,
@@ -52,7 +52,7 @@ func TestRepository_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 	expected := models.Repository{
 		CreatedOn:             time.Date(2026, 10, 14, 7, 44, 56, 0, time.UTC),
 		Description:           "the description",
-		EnforcedSignedCommits: json.RawMessage("null"),
+		EnforcedSignedCommits: true,
 		ForkPolicy:            "no_public_forks",
 		FullName:              "acme/website",
 		IsPrivate:             true,
@@ -200,6 +200,14 @@ func TestRepository_DecodesAForksParent(t *testing.T) {
 	require.NotNil(t, actual.Parent, "json.Unmarshal of forked-repository.json should read the parent")
 	assert.NotEmpty(t, actual.Parent.FullName, "the parent's full name")
 	assert.Empty(t, fieldsLostDecoding[models.Repository](t, "forked-repository.json"), "json.Unmarshal of forked-repository.json into a models.Repository should keep every field")
+}
+
+// TestRepository_ANullEnforcedSignedCommitsReadsAsFalse decodes the null an unset setting can answer.
+func TestRepository_ANullEnforcedSignedCommitsReadsAsFalse(t *testing.T) {
+	var actual models.Repository
+	require.NoError(t, json.Unmarshal([]byte(`{"enforced_signed_commits": null}`), &actual))
+
+	assert.False(t, actual.EnforcedSignedCommits, "json.Unmarshal of a null enforced_signed_commits should read as false")
 }
 
 func TestRepositoryUpdate_SendsOnlyTheFieldsItHas(t *testing.T) {

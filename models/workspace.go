@@ -18,6 +18,9 @@ const (
 type Workspace struct {
 	// CreatedOn is when the workspace was created.
 	CreatedOn time.Time `json:"created_on"`
+	// EnforcedSignedCommits is the workspace's setting that enforces signed commits, which only a Premium
+	// plan can turn on.
+	EnforcedSignedCommits bool `json:"enforced_signed_commits"`
 	// ForkingMode says where the workspace's repositories may be forked to: one of the ForkingMode
 	// constants, or a value Bitbucket adds later.
 	ForkingMode string `json:"forking_mode"`

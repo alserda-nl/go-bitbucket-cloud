@@ -1,21 +1,22 @@
 {
-  "created_on": "2026-10-14T06:38:37.737143+00:00",
-  "description": "description-1",
+  "created_on": "2026-12-20T20:50:20.128263+00:00",
+  "description": null,
+  "enforced_signed_commits": false,
   "has_publicly_visible_repos": false,
   "is_private": true,
-  "key": "RPWHOLE",
+  "key": "RPSIGNB",
   "links": {
     "avatar": {
-      "href": "https://bitbucket.org/name-1/workspace/projects/RPWHOLE/avatar/32?ts=1791959917"
+      "href": "https://bitbucket.org/name-1/workspace/projects/RPSIGNB/avatar/32?ts=1797799820"
     },
     "html": {
-      "href": "https://bitbucket.org/name-1/workspace/projects/RPWHOLE"
+      "href": "https://bitbucket.org/name-1/workspace/projects/RPSIGNB"
     },
     "repositories": {
-      "href": "https://api.bitbucket.org/2.0/repositories/name-1?q=project.key=\"RPWHOLE\""
+      "href": "https://api.bitbucket.org/2.0/repositories/name-1?q=project.key=\"RPSIGNB\""
     },
     "self": {
-      "href": "https://api.bitbucket.org/2.0/workspaces/name-1/projects/RPWHOLE"
+      "href": "https://api.bitbucket.org/2.0/workspaces/name-1/projects/RPSIGNB"
     }
   },
   "name": "project-1",
@@ -37,7 +38,7 @@
     "uuid": "{00000000-0000-4000-8000-000000000001}"
   },
   "type": "project",
-  "updated_on": "2026-10-14T06:38:37.737156+00:00",
+  "updated_on": "2026-12-20T20:50:20.128272+00:00",
   "uuid": "{00000000-0000-4000-8000-000000000002}",
   "workspace": {
     "links": {

@@ -1,7 +1,7 @@
 {
-  "created_on": "2026-10-14T07:44:56.303565+00:00",
+  "created_on": "2026-12-20T20:50:48.233906+00:00",
   "description": "",
-  "enforced_signed_commits": null,
+  "enforced_signed_commits": false,
   "fork_policy": "allow_forks",
   "full_name": "name-1/name-2",
   "is_private": true,
@@ -19,7 +19,7 @@
         "name": "https"
       },
       {
-        "href": "<redacted: string, 17 chars>:name-1/name-2.git",
+        "href": "<redacted: string, 21 chars>:name-1/name-2.git",
         "name": "ssh"
       }
     ],
@@ -55,7 +55,7 @@
     }
   },
   "mainbranch": {
-    "name": "master",
+    "name": "main",
     "type": "branch"
   },
   "name": "name-2",
@@ -82,16 +82,16 @@
   },
   "parent": null,
   "project": {
-    "key": "RRWHOLE",
+    "key": "RPSIGNB",
     "links": {
       "avatar": {
-        "href": "https://bitbucket.org/name-1/workspace/projects/RRWHOLE/avatar/32?ts=1791963892"
+        "href": "https://bitbucket.org/name-1/workspace/projects/RPSIGNB/avatar/32?ts=1797799820"
       },
       "html": {
-        "href": "https://bitbucket.org/name-1/workspace/projects/RRWHOLE"
+        "href": "https://bitbucket.org/name-1/workspace/projects/RPSIGNB"
       },
       "self": {
-        "href": "https://api.bitbucket.org/2.0/workspaces/name-1/projects/RRWHOLE"
+        "href": "https://api.bitbucket.org/2.0/workspaces/name-1/projects/RPSIGNB"
       }
     },
     "name": "project-1",
@@ -102,7 +102,7 @@
   "size": 0,
   "slug": "name-2",
   "type": "repository",
-  "updated_on": "2026-10-14T07:44:56.502861+00:00",
+  "updated_on": "2026-12-20T20:50:56.247210+00:00",
   "uuid": "{00000000-0000-4000-8000-000000000001}",
   "website": null,
   "workspace": {
