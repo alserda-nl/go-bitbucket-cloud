@@ -49,6 +49,8 @@ type Client struct {
 	Source *SourceArea
 	// SSH holds the calls of the SSH group: an account's SSH keys.
 	SSH *SSHArea
+	// Users holds the calls of the Users group: the credential's own account and a user's lookup.
+	Users *UsersArea
 	// Webhooks holds the calls of the Webhooks group.
 	Webhooks *WebhooksArea
 	// Workspaces holds the calls of the Workspaces group.
@@ -180,6 +182,7 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 	client.Repositories = &RepositoriesArea{client: client}
 	client.Source = &SourceArea{client: client}
 	client.SSH = &SSHArea{client: client}
+	client.Users = &UsersArea{client: client}
 	client.Webhooks = &WebhooksArea{client: client}
 	client.Workspaces = &WorkspacesArea{client: client}
 

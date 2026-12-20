@@ -67,6 +67,10 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/known-host-public-key-not-allowed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | nothing |
 | `errors/main-branch-delete-refused.json` | `DELETE /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
 | `errors/no-such-file.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
+| `errors/oidc-configuration-token-refused.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/identity/oidc/.well-known/openid-configuration` | nothing |
+| `errors/oidc-configuration-workspace-not-found.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/identity/oidc/.well-known/openid-configuration` | nothing |
+| `errors/oidc-keys-token-refused.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/identity/oidc/keys.json` | nothing |
+| `errors/oidc-keys-workspace-not-found.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/identity/oidc/keys.json` | nothing |
 | `errors/parent-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/src` | nothing |
 | `errors/permission-no-user.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | 1 UUID |
 | `errors/permission-not-a-member.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | nothing |
@@ -115,6 +119,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/ssh-key-too-short.json` | `POST /2.0/users/{selected_user}/ssh-keys` | nothing |
 | `errors/ssh-key-unchangeable.json` | `PUT /2.0/users/{selected_user}/ssh-keys/{key_id}` | nothing |
 | `errors/text-answer.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | hand-written: Bitbucket answers some errors in text/plain or text/html: the text here is made up, the status and the content type are Bitbucket's |
+| `errors/user-not-found.json` | `GET /2.0/users/{selected_user}` | 1 UUID |
 | `errors/variable-duplicate.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/deployments_config/environments/{environment_uuid}/variables` | 2 UUIDs |
 | `errors/variable-key-invalid.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-not-found.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 2 UUIDs |
@@ -124,6 +129,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `hook-events-repository.json` | `GET /2.0/hook_events/{subject_type}` | 24 descriptions |
 | `hook-events-workspace.json` | `GET /2.0/hook_events/{subject_type}` | 29 descriptions |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
+| `oidc-configuration.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/identity/oidc/.well-known/openid-configuration` | 1 name |
+| `oidc-keys.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/identity/oidc/keys.json` | 1 UUID |
 | `pipeline-known-host.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts/{known_host_uuid}` | 1 UUID |
 | `pipeline-known-hosts.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/ssh/known_hosts` | 5 UUIDs |
 | `pipeline-schedule.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/schedules/{schedule_uuid}` | 1 UUID, 1 custom pipeline name |
@@ -143,6 +150,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `ssh-key-expiring.json` | `GET /2.0/users/{selected_user}/ssh-keys/{key_id}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `ssh-key.json` | `GET /2.0/users/{selected_user}/ssh-keys/{key_id}` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `ssh-keys.json` | `GET /2.0/users/{selected_user}/ssh-keys` | 6 UUIDs, 4 names, 1 error ID, 4 avatars |
+| `user-lookup.json` | `GET /2.0/users/{selected_user}` | 2 UUIDs, 3 names, 1 error ID, 1 avatar |
+| `user.json` | `GET /2.0/user` | 2 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `webhook.json` | `GET /2.0/workspaces/{workspace}/hooks/{uid}` | 2 UUIDs, 1 name, 1 description |
 | `workspace-members.json` | `GET /2.0/workspaces/{workspace}/members` | 3 UUIDs, 4 names, 1 error ID, 1 avatar |
 | `workspace-variable.json` | `GET /2.0/workspaces/{workspace}/pipelines-config/variables/{variable_uuid}` | 1 UUID |

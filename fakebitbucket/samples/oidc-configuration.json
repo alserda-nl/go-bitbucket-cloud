@@ -1,0 +1,32 @@
+{
+  "authorization_endpoint": "urn:bitbucket_cloud:programmatic_authorization",
+  "claims_supported": [
+    "sub",
+    "iss",
+    "aud",
+    "exp",
+    "iat",
+    "branchName",
+    "compliant",
+    "deploymentEnvironmentUuid",
+    "pipelineUuid",
+    "repositoryUuid",
+    "stepUuid",
+    "commitSha",
+    "pipelineRunUuid",
+    "workspaceUuid",
+    "isPrivateRepository",
+    "isInternalWorkspace"
+  ],
+  "id_token_signing_alg_values_supported": [
+    "<redacted: string, 5 chars>"
+  ],
+  "issuer": "https://api.bitbucket.org/2.0/workspaces/name-1/pipelines-config/identity/oidc",
+  "jwks_uri": "https://api.bitbucket.org/2.0/workspaces/name-1/pipelines-config/identity/oidc/keys.json",
+  "response_types_supported": [
+    "id_token"
+  ],
+  "subject_types_supported": [
+    "public"
+  ]
+}

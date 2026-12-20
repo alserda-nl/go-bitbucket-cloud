@@ -96,6 +96,8 @@ func TestAnswers(t *testing.T) {
 		projectModel        = "/2.0/workspaces/acme/projects/ABC/branching-model/settings"
 		missingProjectModel = "/2.0/workspaces/acme/projects/NOSUCHPROJECT/branching-model/settings"
 		unknownUUID         = "%7B11111111-2222-4333-8444-555555555555%7D"
+		oidcProvider        = "/2.0/workspaces/acme/pipelines-config/identity/oidc"
+		missingOIDCProvider = "/2.0/workspaces/" + unknownUUID + "/pipelines-config/identity/oidc"
 	)
 	environmentPath := fmt.Sprintf("/2.0/repositories/acme/website/environments/%s", url.PathEscape(environment.UUID))
 	deploymentVariables := fmt.Sprintf("/2.0/repositories/acme/website/deployments_config/environments/%s/variables", url.PathEscape(environment.UUID))
@@ -282,6 +284,18 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodGet, path: "/2.0/hook_events/workspace?pagelen=101", anonymous: true},
 		{method: http.MethodGet, path: "/2.0/hook_events/project", anonymous: true},
 		{method: http.MethodGet, path: "/2.0/hook_events/repository"},
+		{method: http.MethodGet, path: "/2.0/user"},
+		{method: http.MethodGet, path: "/2.0/user/emails"},
+		{method: http.MethodGet, path: "/2.0/user/emails?pagelen=101"},
+		{method: http.MethodGet, path: "/2.0/users/" + url.PathEscape(member.UUID)},
+		{method: http.MethodGet, path: "/2.0/users/" + url.PathEscape(member.AccountID)},
+		{method: http.MethodGet, path: "/2.0/users/" + unknownUUID},
+		{method: http.MethodGet, path: oidcProvider + "/.well-known/openid-configuration", anonymous: true},
+		{method: http.MethodGet, path: oidcProvider + "/.well-known/openid-configuration"},
+		{method: http.MethodGet, path: missingOIDCProvider + "/.well-known/openid-configuration", anonymous: true},
+		{method: http.MethodGet, path: oidcProvider + "/keys.json", anonymous: true},
+		{method: http.MethodGet, path: oidcProvider + "/keys.json"},
+		{method: http.MethodGet, path: missingOIDCProvider + "/keys.json", anonymous: true},
 		{method: http.MethodGet, path: "/2.0/workspaces/acme/pipelines-config/runners"},
 		{
 			method: http.MethodPost,

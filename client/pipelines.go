@@ -240,6 +240,20 @@ func (a *PipelinesArea) ListKnownHosts(ctx context.Context, workspace, repoSlug 
 	return list[models.PipelineKnownHost](ctx, a.client, knownHosts(workspace, repoSlug), knownHostsLargestPage, opts)
 }
 
+// GetOIDCConfiguration reads the OpenID Connect discovery document of a workspace's Pipelines, by its
+// slug in any case or its UUID in braces. It goes without the credential, as Bitbucket refuses an API
+// token here; a workspace that is not there fails with an error matching ErrNotFound.
+func (a *PipelinesArea) GetOIDCConfiguration(ctx context.Context, workspace string) (*models.PipelineOIDCConfiguration, error) {
+	return callFor[models.PipelineOIDCConfiguration](withoutCredential(ctx), a.client, http.MethodGet, oidcProvider(workspace, ".well-known", "openid-configuration"), nil)
+}
+
+// GetOIDCKeys reads the public keys that sign the identity tokens of a workspace's steps. It goes
+// without the credential, as Bitbucket refuses an API token here; a workspace that is not there fails
+// with an error matching ErrNotFound.
+func (a *PipelinesArea) GetOIDCKeys(ctx context.Context, workspace string) (*models.PipelineOIDCKeys, error) {
+	return callFor[models.PipelineOIDCKeys](withoutCredential(ctx), a.client, http.MethodGet, oidcProvider(workspace, "keys.json"), nil)
+}
+
 // workspaceVariables is the path of a workspace's variables; its "pipelines-config" has a hyphen.
 func workspaceVariables(workspace string) []string {
 	return apiPath("workspaces", workspace, "pipelines-config", "variables")
@@ -278,4 +292,9 @@ func knownHosts(workspace, repoSlug string) []string {
 // knownHost is the path of one known host.
 func knownHost(workspace, repoSlug, hostUUID string) []string {
 	return append(knownHosts(workspace, repoSlug), hostUUID)
+}
+
+// oidcProvider is the path of a workspace's Pipelines OpenID Connect provider, then segments.
+func oidcProvider(workspace string, segments ...string) []string {
+	return append(apiPath("workspaces", workspace, "pipelines-config", "identity", "oidc"), segments...)
 }
