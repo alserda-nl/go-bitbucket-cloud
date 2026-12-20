@@ -91,6 +91,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/repository-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-forks-required.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
 | `errors/repository-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}` | nothing |
+| `errors/repository-runner-name-missing.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines-config/runners` | nothing |
+| `errors/repository-runners-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines-config/runners/{runner_uuid}` | nothing |
 | `errors/repository-variables-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables` | nothing |
 | `errors/revision-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/src/{commit}/{path}` | nothing |
 | `errors/runner-custom-labels.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/runners` | nothing |

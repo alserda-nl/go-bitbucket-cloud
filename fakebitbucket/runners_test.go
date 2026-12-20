@@ -256,6 +256,87 @@ func TestServer_AnswersARunnerBodyItCannotReadWith400(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, updated.status)
 }
 
+func TestServer_KeepsARepositorysRunnersApartFromTheWorkspacesAndOtherRepositories(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	seededRepository(fake, workspace, project, "website")
+	seededRepository(fake, workspace, project, "docs")
+
+	created := sendBody(t, fake, http.MethodPost, repositoryRunnersPath("website"), `{"name": "build", "labels": ["self.hosted", "linux"]}`)
+	require.Equal(t, http.StatusOK, created.status)
+	assert.NotEmpty(t, created.body["oauth_client"].(map[string]any)["secret"])
+
+	read := send(t, fake, http.MethodGet, repositoryRunnerPath("website", created.body["uuid"]))
+	require.Equal(t, http.StatusOK, read.status)
+	assert.NotContains(t, read.body["oauth_client"], "secret")
+
+	listed := send(t, fake, http.MethodGet, repositoryRunnersPath("website"))
+	require.Equal(t, http.StatusOK, listed.status)
+	assert.Len(t, listed.body["values"], 1)
+
+	// Neither the workspace's path nor another repository's finds it, and their lists leave it out.
+	for _, path := range []string{runnerPath(created.body["uuid"]), repositoryRunnerPath("docs", created.body["uuid"])} {
+		answer := send(t, fake, http.MethodGet, path)
+
+		assert.Equal(t, http.StatusNotFound, answer.status, path)
+		assert.Equal(t, "agent-service.runner.not-found", answer.body["key"], path)
+	}
+
+	for _, path := range []string{runnersPath, repositoryRunnersPath("docs")} {
+		answer := send(t, fake, http.MethodGet, path)
+
+		require.Equal(t, http.StatusOK, answer.status, path)
+		assert.Empty(t, answer.body["values"], path)
+	}
+}
+
+func TestServer_DeletesARepositorysRunnersWithTheRepository(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := seededWorkspace(fake, "acme")
+	project := fake.SeedProject(fakebitbucket.NewProject(fakebitbucket.Project.WithWorkspace(workspace), fakebitbucket.Project.WithKey("WEB")))
+	repository := seededRepository(fake, workspace, project, "website")
+	runner := fake.SeedRepositoryRunner(repository, fakebitbucket.NewRunner())
+
+	deleted := send(t, fake, http.MethodDelete, "/2.0/repositories/acme/website")
+	require.Equal(t, http.StatusNoContent, deleted.status)
+
+	// Through a repository that is not there, Bitbucket's own 404, not the runner service's.
+	gone := send(t, fake, http.MethodGet, repositoryRunnerPath("website", runner.UUID))
+	assert.Equal(t, http.StatusNotFound, gone.status)
+	assert.Equal(t, "error", gone.body["type"])
+
+	// A new repository of the same slug starts without runners.
+	seededRepository(fake, workspace, project, "website")
+
+	again := send(t, fake, http.MethodGet, repositoryRunnerPath("website", runner.UUID))
+	assert.Equal(t, http.StatusNotFound, again.status)
+	assert.Equal(t, "agent-service.runner.not-found", again.body["key"])
+}
+
+func TestServer_RefusesARepositoryRunnerWithoutANameInItsOwnWords(t *testing.T) {
+	fake, repository := seededRepositoryIn(t, "acme", "website")
+	runner := fake.SeedRepositoryRunner(repository, fakebitbucket.NewRunner())
+
+	created := sendBody(t, fake, http.MethodPost, repositoryRunnersPath("website"), `{"labels": ["self.hosted", "linux"]}`)
+	updated := sendBody(t, fake, http.MethodPut, repositoryRunnerPath("website", runner.UUID), `{}`)
+
+	for _, answer := range []answer{created, updated} {
+		assert.Equal(t, http.StatusBadRequest, answer.status)
+		assert.Equal(t, "Cannot build RepositoryRunner, some of required attributes are not set [name]", answer.body["message"])
+	}
+}
+
+// repositoryRunnersPath is the path of the runners of acme's repository slug.
+func repositoryRunnersPath(slug string) string {
+	return fmt.Sprintf("/2.0/repositories/acme/%s/pipelines-config/runners", slug)
+}
+
+// repositoryRunnerPath is the path of the runner with uuid of acme's repository slug.
+func repositoryRunnerPath(slug string, uuid any) string {
+	return fmt.Sprintf("%s/%s", repositoryRunnersPath(slug), url.PathEscape(fmt.Sprint(uuid)))
+}
+
 // runnerPath is the path of the workspace acme's runner with uuid.
 func runnerPath(uuid any) string {
 	return fmt.Sprintf("%s/%s", runnersPath, url.PathEscape(fmt.Sprint(uuid)))

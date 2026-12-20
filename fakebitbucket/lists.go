@@ -21,8 +21,8 @@ const (
 //go:embed samples/runner.json
 var runnerSample []byte
 
-// NewRunner returns a workspace's runner as Bitbucket answers one, with a name and a UUID no other
-// builder call returns. It stores nothing: SeedWorkspaceRunner puts it in a fake.
+// NewRunner returns a runner as Bitbucket answers one, with a name and a UUID no other builder call
+// returns. It stores nothing: SeedWorkspaceRunner or SeedRepositoryRunner puts it in a fake.
 func NewRunner() models.PipelineRunner {
 	var runner models.PipelineRunner
 	decodeSample(runnerSample, &runner)
@@ -49,10 +49,26 @@ func (s *Server) SeedWorkspaceRunner(workspace models.Workspace, runner models.P
 	return runner
 }
 
-// handleListRunners lists a workspace's runners, newest first as Bitbucket does, each without its
-// version, which Bitbucket's list holds only for a registered runner.
+// SeedRepositoryRunner stores a runner in a repository, as if it existed in Bitbucket, and returns it. It
+// panics when SeedRepository did not store that repository first.
+func (s *Server) SeedRepositoryRunner(repository models.Repository, runner models.PipelineRunner) models.PipelineRunner {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	stored := s.seededRepository("SeedRepositoryRunner", repository)
+	stored.runners = append(stored.runners, runner)
+
+	return runner
+}
+
+// handleListRunners lists a workspace's runners.
 func (s *Server) handleListRunners(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
-	stored := s.runners[workspace.UUID]
+	listRunners(w, r, s.runners[workspace.UUID])
+}
+
+// listRunners lists runners newest first, as Bitbucket does, each without its version, which
+// Bitbucket's list holds only for a registered runner.
+func listRunners(w http.ResponseWriter, r *http.Request, stored []models.PipelineRunner) {
 	runners := make([]any, 0, len(stored))
 	for i := len(stored) - 1; i >= 0; i-- {
 		runner := stored[i]

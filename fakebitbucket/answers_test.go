@@ -59,6 +59,7 @@ func TestAnswers(t *testing.T) {
 	deploymentVariable := fake.SeedDeploymentVariable(repository, environment.UUID, fakebitbucket.NewVariable())
 	workspaceWebhook := fake.SeedWorkspaceWebhook(workspace, fakebitbucket.NewWebhook())
 	runner := fake.SeedWorkspaceRunner(workspace, fakebitbucket.NewRunner())
+	repositoryRunner := fake.SeedRepositoryRunner(repository, fakebitbucket.NewRunner())
 	source := seededRepository(fake, workspace, project, "source")
 	fake.SeedCommit(source, models.CommitFiles{Files: map[string]string{"README.md": "# Source\n"}})
 	fake.SeedCommit(source, models.CommitFiles{Branch: "develop", Files: map[string]string{"CHANGELOG.md": "# Changes\n"}})
@@ -118,6 +119,8 @@ func TestAnswers(t *testing.T) {
 	}
 	keyPair := "/2.0/repositories/acme/website/pipelines_config/ssh/key_pair"
 	runnerPath := fmt.Sprintf("/2.0/workspaces/acme/pipelines-config/runners/%s", url.PathEscape(runner.UUID))
+	repositoryRunners := "/2.0/repositories/acme/website/pipelines-config/runners"
+	repositoryRunnerPath := fmt.Sprintf("%s/%s", repositoryRunners, url.PathEscape(repositoryRunner.UUID))
 	pair := fakebitbucket.NewSSHKeyPair()
 	mainBranch := source.MainBranch.Name
 	reviewers := "/2.0/repositories/acme/website/default-reviewers"
@@ -331,6 +334,37 @@ func TestAnswers(t *testing.T) {
 		},
 		{method: http.MethodDelete, path: runnerPath},
 		{method: http.MethodDelete, path: runnerPath},
+		{method: http.MethodGet, path: repositoryRunners},
+		{
+			method: http.MethodPost,
+			path:   repositoryRunners,
+			body:   `{"name": "build", "labels": ["self.hosted", "linux", "build"]}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   repositoryRunners,
+			body:   `{"labels": ["self.hosted", "linux"]}`,
+		},
+		{method: http.MethodGet, path: repositoryRunnerPath},
+		{method: http.MethodGet, path: repositoryRunners + "/" + unknownUUID},
+		{method: http.MethodGet, path: "/2.0/repositories/acme/nosuchrepository/pipelines-config/runners/" + unknownUUID},
+		{
+			method: http.MethodPut,
+			path:   repositoryRunnerPath,
+			body:   `{"name": "renamed", "labels": ["self.hosted", "linux", "other"]}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   repositoryRunnerPath,
+			body:   `{}`,
+		},
+		{
+			method: http.MethodPut,
+			path:   repositoryRunners + "/" + unknownUUID,
+			body:   `{"name": "renamed"}`,
+		},
+		{method: http.MethodDelete, path: repositoryRunnerPath},
+		{method: http.MethodDelete, path: repositoryRunnerPath},
 		{method: http.MethodGet, path: workspaceVariables},
 		{method: http.MethodGet, path: workspaceVariables + "/" + url.PathEscape(workspaceVariable.UUID)},
 		{method: http.MethodGet, path: workspaceVariables + "/" + unknownUUID},
