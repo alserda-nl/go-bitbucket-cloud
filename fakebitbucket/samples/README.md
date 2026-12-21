@@ -48,8 +48,12 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/fork-not-allowed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
 | `errors/fork-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | nothing |
 | `errors/fork-slug-taken.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
+| `errors/group-members-not-found.json` | `GET /1.0/groups/{workspace}/{group_slug}/members` | nothing |
 | `errors/group-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
+| `errors/group-read-not-found.json` | `GET /1.0/groups/{workspace}/{group_slug}` | nothing |
 | `errors/group-slug-not-a-uuid.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
+| `errors/group-write-not-allowed-text.json` | `POST /1.0/groups/{workspace}` | hand-written: Bitbucket answers a 1.0 group create, update and member add with 405 in text/plain in a workspace administered at admin.atlassian.com: the text here is made up, the status and the content type are Bitbucket's |
+| `errors/group-write-not-allowed.json` | `DELETE /1.0/groups/{workspace}/{group_slug}` | nothing |
 | `errors/hook-event-not-for-repositories.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-event-unknown.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-events-none.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |

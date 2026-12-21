@@ -22,8 +22,8 @@
 //     have. The token address answers a refused consumer as RFC 6749, section 5.2, describes.
 //   - A list page has no "previous" link, which Bitbucket gives from the second page on, and an
 //     avatar link has no "?ts=" query.
-//   - A list or a project in a workspace that does not exist answers the workspace's 404, where
-//     Bitbucket's own answer may differ.
+//   - A list, a project or a group in a workspace that does not exist answers the workspace's 404,
+//     where Bitbucket's own answer may differ.
 //   - A path it has no route for answers 501, so a call to a wrong address fails instead of looking
 //     like a 404. So does a request it has no recorded answer for, such as a project's new key another
 //     project has, or an update at a key or slug the workspace does not have, where Bitbucket creates
@@ -89,4 +89,11 @@
 //   - A runner's update is answered with the runner as it was, which Bitbucket answers most of the
 //     time, though not always.
 //   - A runner stays UNREGISTERED, as no runner process registers with the fake.
+//   - A group the 1.0 API makes takes a name of lowercase letters, digits and dashes, which becomes its
+//     slug; any other name, and a new name that is another group's slug, answers 501.
+//   - The 2.0 permission calls take a group's slug only as a UUID, as Bitbucket does in a workspace
+//     administered at admin.atlassian.com, so they refuse a group the 1.0 API made.
+//   - A 1.0 group call's 404 or 409 in text/plain has the fake's own text.
+//   - A member add takes the account the fake's credentials belong to and the members
+//     SeedWorkspaceMember stored; another account answers 501.
 package fakebitbucket
