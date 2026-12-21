@@ -49,6 +49,11 @@ func TestGroups_AMemberIsAddedListedAndRemoved(t *testing.T) {
 		and().a_member().
 		and().a_group("developers")
 
+	// A UUID without braces names no member.
+	when.the_member_is_added_by_its_uuid_without_braces_to("developers")
+
+	then.it_is_not_found()
+
 	when.the_member_is_added_to("developers")
 
 	then.the_member_is_answered()
@@ -125,6 +130,10 @@ func TestGroups_TheGroupsOfAWorkspaceThatIsNotThereAreNotFound(t *testing.T) {
 const readOnlyCreate = "bitbucket: the workspace's groups are managed in Atlassian Administration (admin.atlassian.com), " +
 	"and Bitbucket's 1.0 API takes no writes to them: POST /1.0/groups/acme: 405 Method Not Allowed: Not allowed"
 
+// readOnlyDelete is the error of a group's delete there, whose 405 Bitbucket answers in JSON.
+const readOnlyDelete = "bitbucket: the workspace's groups are managed in Atlassian Administration (admin.atlassian.com), " +
+	"and Bitbucket's 1.0 API takes no writes to them: DELETE /1.0/groups/acme/developers: 405 Method Not Allowed"
+
 func TestGroups_AWorkspaceAdministeredAtAtlassianTakesNoWrites(t *testing.T) {
 	given, when, then := newGroupsStage(t)
 
@@ -135,7 +144,8 @@ func TestGroups_AWorkspaceAdministeredAtAtlassianTakesNoWrites(t *testing.T) {
 	when.every_write_is_made_to_the_group("developers")
 
 	then.every_write_is_refused_as_read_only().
-		and().the_create_fails_saying(readOnlyCreate)
+		and().the_create_fails_saying(readOnlyCreate).
+		and().the_delete_fails_saying(readOnlyDelete)
 
 	// The reads still answer.
 	when.the_group_is_read("developers")

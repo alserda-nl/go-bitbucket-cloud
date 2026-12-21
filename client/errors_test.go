@@ -151,6 +151,15 @@ func TestNewAPIError_ReadsThe10GroupAPIsRefusalOfAField(t *testing.T) {
 	assert.Equal(t, "bitbucket: POST /1.0/groups/acme: 400 Bad Request (name: A group with that name already exists.)", actual.Error())
 }
 
+func TestNewAPIError_KeepsEveryComplaintOfThe10GroupAPIInOrder(t *testing.T) {
+	// Written by hand in the shape of the 1.0 group API's refusal of a permission with auto_add.
+	body := []byte(`{"privilege": [{"code": "", "message": "first"}, {"code": "", "message": "second"}], "__all__": [{"code": "", "message": "third"}]}`)
+
+	actual := newAPIError(http.MethodPut, "/1.0/groups/acme/developers", http.StatusBadRequest, "application/json", body)
+
+	assert.Equal(t, map[string][]string{"privilege": {"first", "second"}, "__all__": {"third"}}, actual.Fields)
+}
+
 func TestNewAPIError_NamesTheArgumentsOfAValidationError(t *testing.T) {
 	// Written by hand in the shapes Bitbucket answers a deployment environment and a deployment
 	// variable it refuses with.
@@ -212,6 +221,10 @@ func TestNewAPIError_KeepsTheTextOfJSONInAnUnknownShape(t *testing.T) {
 		{
 			name: "a complaint without a message",
 			body: `{"name": [{"code": "required"}]}`,
+		},
+		{
+			name: "a refused field beside a field without complaints",
+			body: `{"name": [{"code": "", "message": "A group with that name already exists."}], "other": []}`,
 		},
 	}
 

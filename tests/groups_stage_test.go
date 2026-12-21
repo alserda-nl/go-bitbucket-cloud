@@ -3,6 +3,7 @@ package e2e
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -110,6 +111,11 @@ func (s *groupsStage) a_group_of_a_workspace_that_is_not_there_is_read() *groups
 
 func (s *groupsStage) the_member_is_added_to(slug string) *groupsStage {
 	s.added, s.err = s.client.Groups.AddMember(s.t.Context(), s.workspace.Slug, slug, s.member.UUID)
+	return s
+}
+
+func (s *groupsStage) the_member_is_added_by_its_uuid_without_braces_to(slug string) *groupsStage {
+	s.added, s.err = s.client.Groups.AddMember(s.t.Context(), s.workspace.Slug, slug, strings.Trim(s.member.UUID, "{}"))
 	return s
 }
 
@@ -300,5 +306,12 @@ func (s *groupsStage) every_write_is_refused_as_read_only() *groupsStage {
 func (s *groupsStage) the_create_fails_saying(message string) *groupsStage {
 	s.require.Error(s.err)
 	s.assert.Equal(message, s.err.Error())
+	return s
+}
+
+func (s *groupsStage) the_delete_fails_saying(message string) *groupsStage {
+	err := s.errs["Delete"]
+	s.require.Error(err)
+	s.assert.Equal(message, err.Error())
 	return s
 }
