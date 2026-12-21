@@ -11,7 +11,7 @@ import (
 	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
-// formMediaType is the media type of the form a commit through the src endpoint sends.
+// formMediaType is the media type of a form: a commit through the src endpoint, a group's create.
 const formMediaType = "application/x-www-form-urlencoded"
 
 // SourceArea holds the calls of the Source group of Atlassian's API reference.
