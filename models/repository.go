@@ -1,7 +1,6 @@
 package models
 
 import (
-	"encoding/json"
 	"strings"
 	"time"
 )
@@ -26,9 +25,9 @@ type Repository struct {
 	CreatedOn time.Time `json:"created_on"`
 	// Description is the repository's description, empty when it has none.
 	Description string `json:"description"`
-	// EnforcedSignedCommits is left out of Bitbucket's specification and answered as null, so its type
-	// is unknown and it stays raw JSON.
-	EnforcedSignedCommits json.RawMessage `json:"enforced_signed_commits"`
+	// EnforcedSignedCommits is the repository's setting that enforces signed commits, which only a Premium
+	// plan can turn on; an unset one reads as false.
+	EnforcedSignedCommits bool `json:"enforced_signed_commits"`
 	// ForkPolicy says who may fork the repository: [ForkPolicyAllowForks], [ForkPolicyNoPublicForks] or
 	// [ForkPolicyNoForks]. Bitbucket refuses [ForkPolicyNoPublicForks] for a public repository.
 	ForkPolicy string `json:"fork_policy"`

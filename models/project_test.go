@@ -23,6 +23,7 @@ func TestProject_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 	document := `{
 		"created_on": "2026-10-14T06:38:37Z",
 		"description": "the description",
+		"enforced_signed_commits": true,
 		"has_publicly_visible_repos": true,
 		"is_private": false,
 		"key": "KEY",
@@ -45,6 +46,7 @@ func TestProject_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 	expected := models.Project{
 		CreatedOn:               time.Date(2026, 10, 14, 6, 38, 37, 0, time.UTC),
 		Description:             "the description",
+		EnforcedSignedCommits:   true,
 		HasPubliclyVisibleRepos: true,
 		Key:                     "KEY",
 		Links: models.ProjectLinks{

@@ -139,7 +139,7 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `project-default-reviewers.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}/default-reviewers` | 2 UUIDs, 3 names, 1 error ID, 1 avatar |
 | `project-group-permission.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/permissions-config/groups/{group_slug}` | 3 UUIDs, 2 names |
 | `project-user-permission.json` | `PUT /2.0/workspaces/{workspace}/projects/{project_key}/permissions-config/users/{selected_user_id}` | 2 UUIDs, 4 names, 1 error ID, 1 avatar |
-| `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 description, 1 project name |
+| `project.json` | `GET /2.0/workspaces/{workspace}/projects/{project_key}` | 2 UUIDs, 2 names, 1 project name |
 | `repository-group-permission.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | 3 UUIDs, 3 names |
 | `repository-user-permission.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/users/{selected_user_id}` | 2 UUIDs, 5 names, 1 error ID, 1 avatar |
 | `repository-variable.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/pipelines_config/variables/{variable_uuid}` | 1 UUID |

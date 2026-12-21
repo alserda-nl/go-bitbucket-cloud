@@ -1,5 +1,6 @@
 {
   "created_on": "2026-10-10T19:28:58.433091+00:00",
+  "enforced_signed_commits": false,
   "forking_mode": "internal_only",
   "is_personal": false,
   "is_privacy_enforced": false,

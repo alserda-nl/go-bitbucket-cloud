@@ -28,6 +28,7 @@ func TestWorkspace_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 			name: "every field",
 			document: `{
 				"created_on": "2026-10-10T08:00:00Z",
+				"enforced_signed_commits": true,
 				"forking_mode": "allow_forks",
 				"is_personal": true,
 				"is_privacy_enforced": false,
@@ -44,9 +45,10 @@ func TestWorkspace_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 				"uuid": "{workspace}"
 			}`,
 			expected: models.Workspace{
-				CreatedOn:   time.Date(2026, 10, 10, 8, 0, 0, 0, time.UTC),
-				ForkingMode: models.ForkingModeAllowForks,
-				IsPersonal:  true,
+				CreatedOn:             time.Date(2026, 10, 10, 8, 0, 0, 0, time.UTC),
+				EnforcedSignedCommits: true,
+				ForkingMode:           models.ForkingModeAllowForks,
+				IsPersonal:            true,
 				Links: models.WorkspaceLinks{
 					Avatar:       models.Link{Href: "avatar"},
 					Hooks:        models.Link{Href: "hooks"},
