@@ -126,6 +126,29 @@ func TestBranchRestrictions_ARestrictionIsCreatedChangedListedAndDeleted(t *test
 	then.the_restriction_is_not_found()
 }
 
+func TestBranchRestrictions_AGroupIsExceptedWhileItMayWriteToTheRepository(t *testing.T) {
+	given, when, then := newBranchRulesStage(t)
+
+	given.a_repository_with_the_branch("develop").
+		and().a_group()
+
+	when.a_merge_restriction_excepting_the_group_is_created()
+
+	then.the_call_is_refused_with(400)
+
+	// With write access, the group is excepted.
+	when.the_group_is_given_write_access().
+		and().a_merge_restriction_excepting_the_group_is_created()
+
+	then.the_restriction_excepts_the_group()
+
+	// Without its permission on the repository, the group drops out of the restriction.
+	when.the_groups_permission_is_deleted().
+		and().the_restriction_is_read()
+
+	then.the_restriction_excepts_no_group()
+}
+
 func TestBranchRestrictions_TheSameKindOnTheSamePatternIsRefused(t *testing.T) {
 	given, when, then := newBranchRulesStage(t)
 

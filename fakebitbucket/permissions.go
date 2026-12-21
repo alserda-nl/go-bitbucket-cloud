@@ -76,6 +76,8 @@ type permissionTarget struct {
 	kind string
 	// address is the API address of its permissions-config.
 	address string
+	// repository is the repository, nil for a project: a group leaves its restrictions with its permission.
+	repository *storedRepository
 }
 
 // permissionRoutes returns the routes of the explicit permissions of users and groups on repositories
@@ -109,6 +111,7 @@ func (s *Server) repositoryPermissionRoute(handle func(http.ResponseWriter, *htt
 			workspaceUUID: repository.Workspace.UUID,
 			kind:          repositorySubject,
 			address:       fmt.Sprintf("%s/repositories/%s/%s/permissions-config", apiAddress, repository.Workspace.Slug, repository.Slug),
+			repository:    stored,
 		})
 	})
 }
@@ -194,6 +197,9 @@ func (s *Server) handleGroupPermission(w http.ResponseWriter, r *http.Request, t
 	switch r.Method {
 	case http.MethodDelete:
 		delete(target.permissions.groups, group.Slug)
+		if target.repository != nil {
+			target.repository.dropGroup(group.Slug)
+		}
 		w.WriteHeader(http.StatusNoContent)
 
 		return

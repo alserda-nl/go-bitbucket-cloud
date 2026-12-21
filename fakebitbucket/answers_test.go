@@ -600,6 +600,26 @@ func TestAnswers(t *testing.T) {
 			path:   "/2.0/repositories/acme/source/branch-restrictions",
 			body:   `{"kind": "enforce_merge_checks", "pattern": "main"}`,
 		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   `{"kind": "push", "pattern": "develop", "groups": [{"slug": "no-such-group"}]}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   fmt.Sprintf(`{"kind": "restrict_merges", "pattern": "develop", "groups": [{"slug": %q}]}`, group.Slug),
+		},
+		{
+			method: http.MethodPut,
+			path:   fmt.Sprintf("/2.0/repositories/acme/source/permissions-config/groups/%s", group.Slug),
+			body:   `{"permission": "write"}`,
+		},
+		{
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/source/branch-restrictions",
+			body:   fmt.Sprintf(`{"kind": "restrict_merges", "pattern": "develop", "groups": [{"slug": %q}]}`, group.Slug),
+		},
 		{method: http.MethodGet, path: restrictionPath},
 		{method: http.MethodGet, path: "/2.0/repositories/acme/source/branch-restrictions/0"},
 		{

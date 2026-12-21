@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "group not found: no-such-group"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

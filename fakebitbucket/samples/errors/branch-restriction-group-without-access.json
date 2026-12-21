@@ -1,0 +1,10 @@
+{
+  "body": {
+    "error": {
+      "message": "bitbucket-users-name-1 needs to have write or admin access to the repository before you can add them to this branch restriction."
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

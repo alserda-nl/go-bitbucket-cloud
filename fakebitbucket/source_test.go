@@ -47,6 +47,9 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 	empty := seededRepository(fake, repository.Workspace, repository.Project, "empty")
 	restrictionPath := fmt.Sprintf("/2.0/repositories/acme/website/branch-restrictions/%d", restriction.ID)
 	mainBranch := repository.MainBranch.Name
+	writer, creator := seededGroup(fake, repository), seededGroup(fake, repository)
+	grantGroup(t, fake, websitePermissions, writer, models.PermissionWrite)
+	grantGroup(t, fake, webProjectPermissions, creator, models.PermissionCreateRepo)
 
 	cases := []struct {
 		name   string
@@ -230,6 +233,24 @@ func TestServer_AnswersAGitCallItHasNoRecordedAnswerForWith501(t *testing.T) {
 			method: http.MethodPost,
 			path:   "/2.0/repositories/acme/website/branch-restrictions",
 			body:   fmt.Sprintf(`{"kind": "delete", "pattern": "main", "users": [{"uuid": %q}]}`, fakebitbucket.User().UUID),
+		},
+		{
+			name:   "groups on a kind that takes none",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   fmt.Sprintf(`{"kind": "delete", "pattern": "main", "groups": [{"slug": %q}]}`, writer.Slug),
+		},
+		{
+			name:   "a group named by its UUID in braces",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   fmt.Sprintf(`{"kind": "push", "pattern": "main", "groups": [{"slug": "{%s}"}]}`, writer.Slug),
+		},
+		{
+			name:   "a group with create-repo access through the project",
+			method: http.MethodPost,
+			path:   "/2.0/repositories/acme/website/branch-restrictions",
+			body:   fmt.Sprintf(`{"kind": "push", "pattern": "main", "groups": [{"slug": %q}]}`, creator.Slug),
 		},
 		{
 			name:   "a change of a restriction's kind",
