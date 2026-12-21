@@ -21,6 +21,10 @@ var (
 	branchRestrictionPremiumSample []byte
 	//go:embed samples/errors/branch-restriction-user-not-found.json
 	branchRestrictionUserNotFoundSample []byte
+	//go:embed samples/errors/branch-restriction-group-not-found.json
+	branchRestrictionGroupNotFoundSample []byte
+	//go:embed samples/errors/branch-restriction-group-without-access.json
+	branchRestrictionGroupWithoutAccessSample []byte
 )
 
 // The kinds of branch restriction the fake's own rules look at.
@@ -76,6 +80,8 @@ type branchRestrictionWrite struct {
 	BranchMatchKind *string `json:"branch_match_kind"`
 	// BranchType is the branch type to match.
 	BranchType *string `json:"branch_type"`
+	// Groups are the groups excepted; Bitbucket ignores an owner sent with one.
+	Groups []models.GroupSlug `json:"groups"`
 	// Kind is what it restricts.
 	Kind *string `json:"kind"`
 	// Pattern is the glob to match.
@@ -89,8 +95,8 @@ type branchRestrictionWrite struct {
 }
 
 // handleCreateBranchRestriction creates the branch restriction a body describes, refusing a kind the
-// Free plan lacks, a user other than the fake's account and one a restriction of the same kind and
-// match has.
+// Free plan lacks, a user other than the fake's account, a group without write access to the
+// repository and one a restriction of the same kind and match has.
 func (s *Server) handleCreateBranchRestriction(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	body, ok := decodeBody[branchRestrictionWrite](w, r, "branch restriction")
 	if !ok {
@@ -112,7 +118,7 @@ func (s *Server) handleCreateBranchRestriction(w http.ResponseWriter, r *http.Re
 		Kind:            *body.Kind,
 		Type:            branchRestrictionType,
 	}
-	if !repository.writeBranchRestriction(w, r, &restriction, body) {
+	if !s.writeBranchRestriction(w, r, repository, &restriction, body) {
 		return
 	}
 
@@ -121,8 +127,8 @@ func (s *Server) handleCreateBranchRestriction(w http.ResponseWriter, r *http.Re
 }
 
 // handleBranchRestriction reads, changes or deletes the branch restriction the path names. A change
-// sets the users to what its body sends, and the groups to none, but keeps any other field it leaves
-// out; a kind that takes a value needs it sent again.
+// sets the users and the groups to what its body sends, but keeps any other field it leaves out; a
+// kind that takes a value needs it sent again.
 func (s *Server) handleBranchRestriction(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
 	id, _ := strconv.Atoi(r.PathValue("id"))
 	index := slices.IndexFunc(repository.restrictions, func(restriction models.BranchRestriction) bool { return restriction.ID == id })
@@ -148,7 +154,7 @@ func (s *Server) handleBranchRestriction(w http.ResponseWriter, r *http.Request,
 			handleNoRecordedAnswer(w, r, "a change of a branch restriction's kind")
 			return
 		}
-		if !repository.writeBranchRestriction(w, r, &restriction, body) {
+		if !s.writeBranchRestriction(w, r, repository, &restriction, body) {
 			return
 		}
 
@@ -157,9 +163,9 @@ func (s *Server) handleBranchRestriction(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// writeBranchRestriction changes restriction as body asks and reports whether it could; when it could
-// not, it has answered the refusal. The lock is held.
-func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *http.Request, restriction *models.BranchRestriction, body branchRestrictionWrite) bool {
+// writeBranchRestriction changes restriction, one of repository's, as body asks and reports whether it
+// could; when it could not, it has answered the refusal. The lock is held.
+func (s *Server) writeBranchRestriction(w http.ResponseWriter, req *http.Request, repository *storedRepository, restriction *models.BranchRestriction, body branchRestrictionWrite) bool {
 	switch refusal, unrecorded := applyRestrictionValue(restriction, body.Value); {
 	case refusal != "":
 		writeError(w, http.StatusBadRequest, refusal)
@@ -186,14 +192,14 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 		restriction.PipelinesSourceBranches = withoutRepeats(*sent)
 	}
 
-	if len(body.Users) > 0 && restriction.Kind != restrictionKindPush && restriction.Kind != "restrict_merges" {
-		handleNoRecordedAnswer(w, req, "users on a kind that takes none")
+	if (len(body.Users) > 0 || len(body.Groups) > 0) && restriction.Kind != restrictionKindPush && restriction.Kind != "restrict_merges" {
+		handleNoRecordedAnswer(w, req, "users or groups on a kind that takes none")
 		return false
 	}
 
 	// Bitbucket knows one account in the fake: the one its credentials belong to.
 	user := User()
-	restriction.Users, restriction.Groups = nil, nil
+	restriction.Users = nil
 	for _, sent := range body.Users {
 		if !strings.EqualFold(sent.UUID, user.UUID) {
 			writeSample(w, branchRestrictionUserNotFoundSample)
@@ -204,16 +210,82 @@ func (r *storedRepository) writeBranchRestriction(w http.ResponseWriter, req *ht
 		restriction.Users = []models.Account{user}
 	}
 
+	groups, ok := s.exceptedGroups(w, req, repository, body.Groups)
+	if !ok {
+		return false
+	}
+
+	restriction.Groups = groups
+
 	if slices.Contains(premiumRestrictionKinds, restriction.Kind) {
 		writeSample(w, branchRestrictionPremiumSample)
 		return false
 	}
-	if existing, found := r.duplicate(*restriction); found {
+	if existing, found := repository.duplicate(*restriction); found {
 		writeError(w, http.StatusConflict, existsMessage(existing))
 		return false
 	}
 
 	return true
+}
+
+// exceptedGroups returns the groups a restriction of repository excepts, each once, from the slugs
+// sent, and reports whether it could; when it could not, it has answered the refusal. The lock is held.
+func (s *Server) exceptedGroups(w http.ResponseWriter, r *http.Request, repository *storedRepository, sent []models.GroupSlug) ([]models.Group, bool) {
+	var groups []models.Group
+	for _, named := range sent {
+		group, found := s.groupFor(repository.repository.Workspace.UUID, named.Slug)
+		switch {
+		case !found:
+			writeSampleWithMessage(w, branchRestrictionGroupNotFoundSample, fmt.Sprintf("group not found: %s", named.Slug))
+			return nil, false
+		case group.Slug != named.Slug:
+			handleNoRecordedAnswer(w, r, "a restriction's group named by its UUID in braces or in other capitals")
+			return nil, false
+		}
+
+		switch access := s.groupAccess(repository, group.Slug); {
+		case access == models.PermissionCreateRepo:
+			handleNoRecordedAnswer(w, r, "a restriction's group with create-repo access through the project")
+			return nil, false
+		case access != models.PermissionWrite && access != models.PermissionAdmin:
+			message := fmt.Sprintf("%s needs to have write or admin access to the repository before you can add them to this branch restriction.", group.Name)
+			writeSampleWithMessage(w, branchRestrictionGroupWithoutAccessSample, message)
+
+			return nil, false
+		}
+
+		if !slices.ContainsFunc(groups, func(kept models.Group) bool { return kept.Slug == group.Slug }) {
+			groups = append(groups, group)
+		}
+	}
+
+	return groups, true
+}
+
+// groupAccess returns the group's permission on repository when it is write or admin, and otherwise
+// the group's permission on the repository's project. The lock is held.
+func (s *Server) groupAccess(repository *storedRepository, slug string) string {
+	if own := repository.permissions.groupPermission(slug); own == models.PermissionWrite || own == models.PermissionAdmin {
+		return own
+	}
+
+	project, found := s.projects[repository.repository.Workspace.UUID][repository.repository.Project.Key]
+	if !found {
+		return models.PermissionNone
+	}
+
+	return project.permissions.groupPermission(slug)
+}
+
+// dropGroup takes the group with slug out of the repository's branch restrictions, as Bitbucket does
+// when the group's permission on the repository is deleted. The lock is held.
+func (r *storedRepository) dropGroup(slug string) {
+	for index, restriction := range r.restrictions {
+		r.restrictions[index].Groups = slices.DeleteFunc(slices.Clone(restriction.Groups), func(group models.Group) bool {
+			return group.Slug == slug
+		})
+	}
 }
 
 // applyRestrictionValue sets restriction's value from the one a body sends, nil when it sends none, and
@@ -405,7 +477,7 @@ type branchRestrictionAnswer struct {
 	// BranchType is the branch type it matches.
 	BranchType string `json:"branch_type,omitempty"`
 	// Groups are the groups it excepts.
-	Groups []json.RawMessage `json:"groups"`
+	Groups []groupAnswer `json:"groups"`
 	// ID is its id.
 	ID int `json:"id"`
 	// Kind is what it restricts.
@@ -429,7 +501,7 @@ func (r *storedRepository) branchRestrictionAnswer(restriction models.BranchRest
 	answer := branchRestrictionAnswer{
 		BranchMatchKind:         restriction.BranchMatchKind,
 		BranchType:              restriction.BranchType,
-		Groups:                  restriction.Groups,
+		Groups:                  []groupAnswer{},
 		ID:                      restriction.ID,
 		Kind:                    restriction.Kind,
 		Pattern:                 restriction.Pattern,
@@ -439,14 +511,14 @@ func (r *storedRepository) branchRestrictionAnswer(restriction models.BranchRest
 		Value:                   restriction.Value,
 	}
 	answer.Links.Self.Href = fmt.Sprintf("%s/branch-restrictions/%d", r.apiBase(), restriction.ID)
-	if answer.Groups == nil {
-		answer.Groups = []json.RawMessage{}
-	}
 	if answer.PipelinesSourceBranches == nil {
 		answer.PipelinesSourceBranches = []string{}
 	}
 	for _, user := range restriction.Users {
 		answer.Users = append(answer.Users, userReferenceTo(user))
+	}
+	for _, group := range restriction.Groups {
+		answer.Groups = append(answer.Groups, groupAnswerTo(group))
 	}
 
 	return answer
@@ -471,7 +543,7 @@ var BranchRestriction BranchRestrictionOptionSet
 func NewBranchRestriction(opts ...BranchRestrictionOption) models.BranchRestriction {
 	restriction := models.BranchRestriction{
 		BranchMatchKind:         models.BranchMatchKindGlob,
-		Groups:                  []json.RawMessage{},
+		Groups:                  []models.Group{},
 		ID:                      int(nextID()),
 		Kind:                    restrictionKindPush,
 		Pattern:                 "main",
@@ -506,9 +578,8 @@ func (BranchRestrictionOptionSet) WithBranchType(branchType string) BranchRestri
 	}
 }
 
-// WithGroups sets the groups a push or restrict_merges restriction excepts, each as Bitbucket answers
-// a group.
-func (BranchRestrictionOptionSet) WithGroups(groups ...json.RawMessage) BranchRestrictionOption {
+// WithGroups sets the groups a push or restrict_merges restriction excepts.
+func (BranchRestrictionOptionSet) WithGroups(groups ...models.Group) BranchRestrictionOption {
 	return func(r *models.BranchRestriction) { r.Groups = groups }
 }
 

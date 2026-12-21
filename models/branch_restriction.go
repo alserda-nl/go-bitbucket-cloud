@@ -26,9 +26,9 @@ type BranchRestriction struct {
 	// BranchType is the branch a BranchMatchKindBranchingModel restriction matches:
 	// RestrictionBranchTypeDevelopment, RestrictionBranchTypeProduction or a BranchType's Kind.
 	BranchType string `json:"branch_type,omitempty"`
-	// Groups are the groups a push or restrict_merges restriction excepts; their form is not
-	// modelled, so each stays raw JSON.
-	Groups []json.RawMessage `json:"groups"`
+	// Groups are the groups a push or restrict_merges restriction excepts; Bitbucket takes a group out
+	// when the group's permission on the repository is deleted.
+	Groups []Group `json:"groups"`
 	// ID is the restriction's number, which names it in its address.
 	ID int `json:"id"`
 	// Kind is what it restricts, such as push or require_approvals_to_merge.
@@ -48,12 +48,15 @@ type BranchRestriction struct {
 }
 
 // BranchRestrictionRequest is the body of a branch restriction's create and update, which sets the
-// restriction to it; it sends no groups, so an update empties them.
+// restriction to it.
 type BranchRestrictionRequest struct {
 	// BranchMatchKind is BranchMatchKindGlob or BranchMatchKindBranchingModel.
 	BranchMatchKind string `json:"branch_match_kind"`
 	// BranchType is the branch type to match, with BranchMatchKindBranchingModel.
 	BranchType string `json:"branch_type,omitempty"`
+	// Groups are the groups a push or restrict_merges restriction excepts, each with write or admin
+	// access to the repository; nil sends none.
+	Groups []GroupSlug `json:"groups"`
 	// Kind is what it restricts; Bitbucket refuses a change of kind.
 	Kind string `json:"kind"`
 	// Pattern is the glob to match, with BranchMatchKindGlob.
@@ -72,6 +75,9 @@ func (r BranchRestrictionRequest) MarshalJSON() ([]byte, error) {
 	type plain BranchRestrictionRequest
 
 	body := plain(r)
+	if body.Groups == nil {
+		body.Groups = []GroupSlug{}
+	}
 	if body.PipelinesSourceBranches == nil {
 		body.PipelinesSourceBranches = []string{}
 	}
@@ -86,4 +92,10 @@ func (r BranchRestrictionRequest) MarshalJSON() ([]byte, error) {
 type AccountUUID struct {
 	// UUID is the account's UUID in braces.
 	UUID UUID `json:"uuid"`
+}
+
+// GroupSlug names a restriction's group by its slug; Bitbucket ignores an owner sent with it.
+type GroupSlug struct {
+	// Slug is the group's slug, its UUID without braces in a workspace administered at admin.atlassian.com.
+	Slug string `json:"slug"`
 }

@@ -33,7 +33,7 @@ func TestBranchRestriction_EachFieldDecodesFromItsOwnKey(t *testing.T) {
 	expected := models.BranchRestriction{
 		BranchMatchKind:         models.BranchMatchKindBranchingModel,
 		BranchType:              "production",
-		Groups:                  []json.RawMessage{json.RawMessage(`{"slug": "developers"}`)},
+		Groups:                  []models.Group{{Slug: "developers"}},
 		ID:                      42,
 		Kind:                    "require_approvals_to_merge",
 		Links:                   models.SelfLinks{Self: models.Link{Href: "https://self"}},
@@ -63,18 +63,19 @@ func TestBranchRestrictionRequest_SendsEveryListSoAnUpdateEmptiesWhatItLeavesOut
 				Kind:            "push",
 				Pattern:         "main",
 			},
-			expected: `{"branch_match_kind": "glob", "kind": "push", "pattern": "main", "pipelines_source_branches": [], "users": [], "value": null}`,
+			expected: `{"branch_match_kind": "glob", "groups": [], "kind": "push", "pattern": "main", "pipelines_source_branches": [], "users": [], "value": null}`,
 		},
 		{
 			name: "a branch type goes without a pattern's value",
 			restriction: models.BranchRestrictionRequest{
 				BranchMatchKind:         models.BranchMatchKindBranchingModel,
 				BranchType:              "production",
+				Groups:                  []models.GroupSlug{{Slug: "developers"}},
 				Kind:                    "push",
 				PipelinesSourceBranches: []string{"develop"},
 				Users:                   []models.AccountUUID{{UUID: "{user}"}},
 			},
-			expected: `{"branch_match_kind": "branching_model", "branch_type": "production", "kind": "push", "pattern": "", "pipelines_source_branches": ["develop"], "users": [{"uuid": "{user}"}], "value": null}`,
+			expected: `{"branch_match_kind": "branching_model", "branch_type": "production", "groups": [{"slug": "developers"}], "kind": "push", "pattern": "", "pipelines_source_branches": ["develop"], "users": [{"uuid": "{user}"}], "value": null}`,
 		},
 	}
 

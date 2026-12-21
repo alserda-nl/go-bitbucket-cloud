@@ -17,6 +17,7 @@ type branchRulesStage struct {
 	repository       models.Repository
 	settings         *models.BranchingModelSettings
 	overrideSettings *models.OverrideSettings
+	group            models.Group
 	restriction      *models.BranchRestriction
 	restrictions     []models.BranchRestriction
 	err              error
@@ -36,6 +37,11 @@ func (s *branchRulesStage) a_repository_with_the_branch(branch string) *branchRu
 	s.repository = seedRepository(s.fake, s.workspace, "website")
 	s.fake.SeedCommit(s.repository, models.CommitFiles{Files: map[string]string{"README.md": "# Website\n"}})
 	s.fake.SeedCommit(s.repository, models.CommitFiles{Branch: branch, Files: map[string]string{"CHANGELOG.md": "# Changes\n"}})
+	return s
+}
+
+func (s *branchRulesStage) a_group() *branchRulesStage {
+	s.group = s.fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(s.workspace)))
 	return s
 }
 
@@ -139,6 +145,25 @@ func (s *branchRulesStage) a_push_restriction_excepting_the_fakes_account_is_cre
 		Pattern:         pattern,
 		Users:           []models.AccountUUID{{UUID: fakebitbucket.User().UUID}},
 	})
+}
+
+func (s *branchRulesStage) a_merge_restriction_excepting_the_group_is_created() *branchRulesStage {
+	return s.a_restriction_is_created(models.BranchRestrictionRequest{
+		BranchMatchKind: models.BranchMatchKindGlob,
+		Groups:          []models.GroupSlug{{Slug: s.group.Slug}},
+		Kind:            "restrict_merges",
+		Pattern:         "main",
+	})
+}
+
+func (s *branchRulesStage) the_group_is_given_write_access() *branchRulesStage {
+	_, s.err = s.client.Repositories.UpdateGroupPermission(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.group.Slug, models.PermissionWrite)
+	return s
+}
+
+func (s *branchRulesStage) the_groups_permission_is_deleted() *branchRulesStage {
+	s.err = s.client.Repositories.DeleteGroupPermission(s.t.Context(), s.workspace.Slug, s.repository.Slug, s.group.Slug)
+	return s
 }
 
 func (s *branchRulesStage) a_restriction_of_the_kind_is_created(kind, pattern string) *branchRulesStage {
@@ -271,6 +296,20 @@ func (s *branchRulesStage) the_restriction_excepts_the_fakes_account() *branchRu
 	s.require.NoError(s.err)
 	s.require.Len(s.restriction.Users, 1)
 	s.assert.Equal(fakebitbucket.User().UUID, s.restriction.Users[0].UUID)
+	return s
+}
+
+func (s *branchRulesStage) the_restriction_excepts_the_group() *branchRulesStage {
+	s.require.NoError(s.err)
+	s.require.Len(s.restriction.Groups, 1)
+	s.assert.Equal(s.group.Slug, s.restriction.Groups[0].Slug)
+	s.assert.Equal(s.group.Name, s.restriction.Groups[0].Name)
+	return s
+}
+
+func (s *branchRulesStage) the_restriction_excepts_no_group() *branchRulesStage {
+	s.require.NoError(s.err)
+	s.assert.Empty(s.restriction.Groups)
 	return s
 }
 

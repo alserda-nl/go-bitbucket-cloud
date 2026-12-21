@@ -18,6 +18,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/branch-name-invalid.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/refs/branches` | nothing |
 | `errors/branch-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/refs/branches/{name}` | nothing |
 | `errors/branch-restriction-exists.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 restriction number |
+| `errors/branch-restriction-group-not-found.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
+| `errors/branch-restriction-group-without-access.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | 1 name |
 | `errors/branch-restriction-not-found.json` | `GET /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions/{id}` | nothing |
 | `errors/branch-restriction-premium.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |
 | `errors/branch-restriction-source-branch-empty.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/branch-restrictions` | nothing |

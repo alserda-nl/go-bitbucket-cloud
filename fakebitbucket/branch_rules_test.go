@@ -21,6 +21,44 @@ const (
 	restrictions  = "/2.0/repositories/acme/website/branch-restrictions"
 )
 
+// The permissions-config of the repository seededSource makes and of its project.
+const (
+	websitePermissions    = "/2.0/repositories/acme/website/permissions-config"
+	webProjectPermissions = "/2.0/workspaces/acme/projects/WEB/permissions-config"
+)
+
+// seededGroup seeds a group in repository's workspace and returns it.
+func seededGroup(fake *fakebitbucket.Server, repository models.Repository) models.Group {
+	return fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(repository.Workspace)))
+}
+
+// grantGroup gives group permission through the permissions-config at address.
+func grantGroup(t *testing.T, fake *fakebitbucket.Server, address string, group models.Group, permission string) {
+	t.Helper()
+
+	granted := sendBody(t, fake, http.MethodPut, fmt.Sprintf("%s/groups/%s", address, group.Slug), fmt.Sprintf(`{"permission": %q}`, permission))
+	require.Equal(t, http.StatusOK, granted.status)
+}
+
+// groupSlugs returns the slugs of the groups a restriction's answer excepts.
+func groupSlugs(t *testing.T, restriction map[string]any) []string {
+	t.Helper()
+
+	var answer struct {
+		Groups []models.Group `json:"groups"`
+	}
+	encoded, err := json.Marshal(restriction)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(encoded, &answer))
+
+	slugs := make([]string, 0, len(answer.Groups))
+	for _, group := range answer.Groups {
+		slugs = append(slugs, group.Slug)
+	}
+
+	return slugs
+}
+
 // commitStatus returns the status of a commit of a file to branch through the API.
 func commitStatus(t *testing.T, fake *fakebitbucket.Server, branch string) int {
 	t.Helper()
@@ -456,32 +494,146 @@ func TestServer_ListsTheNewestRestrictionFirst(t *testing.T) {
 	assert.Equal(t, older.body["id"], values[1].(map[string]any)["id"])
 }
 
-func TestServer_KeepsEachSourceBranchAndUserOnce(t *testing.T) {
+func TestServer_KeepsEachSourceBranchUserAndGroupOnce(t *testing.T) {
 	fake := fakebitbucket.New(t)
-	seededSource(t, fake)
+	group := seededGroup(fake, seededSource(t, fake))
+	grantGroup(t, fake, websitePermissions, group, models.PermissionWrite)
 	user := fakebitbucket.User().UUID
 
-	created := sendBody(t, fake, http.MethodPost, restrictions,
-		fmt.Sprintf(`{"kind": "push", "pattern": " main ", "pipelines_source_branches": ["develop", "develop"], "users": [{"uuid": %q}, {"uuid": %q}]}`, user, user))
+	created := sendBody(t, fake, http.MethodPost, restrictions, fmt.Sprintf(
+		`{"kind": "push", "pattern": " main ", "pipelines_source_branches": ["develop", "develop"], "users": [{"uuid": %q}, {"uuid": %q}], "groups": [{"slug": %q}, {"slug": %q}]}`,
+		user, user, group.Slug, group.Slug,
+	))
 
 	require.Equal(t, http.StatusCreated, created.status)
 	assert.Equal(t, "main", created.body["pattern"])
 	assert.Equal(t, []any{"develop"}, created.body["pipelines_source_branches"])
 	assert.Len(t, created.body["users"], 1)
+	assert.Equal(t, []string{group.Slug}, groupSlugs(t, created.body))
 }
 
-func TestServer_AnswersTheGroupsARestrictionExceptsUntilAChangeRemovesThem(t *testing.T) {
+func TestServer_ExceptsAGroupWithWriteOrAdminAccessToTheRepository(t *testing.T) {
+	cases := []struct {
+		name        string
+		permissions string
+		permission  string
+	}{
+		{
+			name:        "write on the repository",
+			permissions: websitePermissions,
+			permission:  models.PermissionWrite,
+		},
+		{
+			name:        "admin on the repository",
+			permissions: websitePermissions,
+			permission:  models.PermissionAdmin,
+		},
+		{
+			name:        "write on the project",
+			permissions: webProjectPermissions,
+			permission:  models.PermissionWrite,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			group := seededGroup(fake, seededSource(t, fake))
+			grantGroup(t, fake, testCase.permissions, group, testCase.permission)
+
+			// Bitbucket ignores the owner a group is sent with.
+			created := sendBody(t, fake, http.MethodPost, restrictions,
+				fmt.Sprintf(`{"kind": "restrict_merges", "pattern": "main", "groups": [{"owner": {"username": "nobody"}, "slug": %q}]}`, group.Slug))
+
+			require.Equal(t, http.StatusCreated, created.status)
+			assert.Equal(t, []string{group.Slug}, groupSlugs(t, created.body))
+		})
+	}
+}
+
+func TestServer_RefusesARestrictionsGroupWithoutWriteAccessToTheRepository(t *testing.T) {
+	cases := []struct {
+		name        string
+		permissions string
+		permission  string
+	}{
+		{
+			name: "no access",
+		},
+		{
+			name:        "read on the repository",
+			permissions: websitePermissions,
+			permission:  models.PermissionRead,
+		},
+		{
+			name:        "read on the project",
+			permissions: webProjectPermissions,
+			permission:  models.PermissionRead,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			fake := fakebitbucket.New(t)
+			group := seededGroup(fake, seededSource(t, fake))
+			if testCase.permissions != "" {
+				grantGroup(t, fake, testCase.permissions, group, testCase.permission)
+			}
+
+			refused := sendBody(t, fake, http.MethodPost, restrictions, fmt.Sprintf(`{"kind": "push", "pattern": "main", "groups": [{"slug": %q}]}`, group.Slug))
+
+			expected := recordedBody(t, "errors/branch-restriction-group-without-access.json")
+			expected["error"] = map[string]any{
+				"message": fmt.Sprintf("%s needs to have write or admin access to the repository before you can add them to this branch restriction.", group.Name),
+			}
+			assert.Equal(t, http.StatusBadRequest, refused.status)
+			assert.Equal(t, expected, refused.body)
+		})
+	}
+}
+
+func TestServer_RefusesARestrictionsGroupThatDoesNotExist(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededSource(t, fake)
+
+	refused := sendBody(t, fake, http.MethodPost, restrictions, `{"kind": "push", "pattern": "main", "groups": [{"slug": "no-such-group"}]}`)
+
+	assert.Equal(t, http.StatusBadRequest, refused.status)
+	assert.Equal(t, recordedBody(t, "errors/branch-restriction-group-not-found.json"), refused.body)
+}
+
+func TestServer_SetsARestrictionsGroupsToWhatAChangeSends(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	repository := seededSource(t, fake)
-	group := json.RawMessage(`{"slug": "developers"}`)
+	group := seededGroup(fake, repository)
+	grantGroup(t, fake, websitePermissions, group, models.PermissionWrite)
 	restriction := fake.SeedBranchRestriction(repository, fakebitbucket.NewBranchRestriction(fakebitbucket.BranchRestriction.WithGroups(group)))
-	path := fmt.Sprintf("/2.0/repositories/acme/website/branch-restrictions/%d", restriction.ID)
+	path := fmt.Sprintf("%s/%d", restrictions, restriction.ID)
 
 	read := send(t, fake, http.MethodGet, path).body
-	changed := sendBody(t, fake, http.MethodPut, path, `{"pattern": "release"}`).body
+	kept := sendBody(t, fake, http.MethodPut, path, fmt.Sprintf(`{"groups": [{"slug": %q}]}`, group.Slug)).body
+	emptied := sendBody(t, fake, http.MethodPut, path, `{"pattern": "release"}`).body
 
-	assert.Equal(t, []any{map[string]any{"slug": "developers"}}, read["groups"])
-	assert.Equal(t, []any{}, changed["groups"])
+	assert.Equal(t, []string{group.Slug}, groupSlugs(t, read))
+	assert.Equal(t, []string{group.Slug}, groupSlugs(t, kept))
+	assert.Empty(t, groupSlugs(t, emptied))
+}
+
+func TestServer_TakesAGroupOutOfTheRestrictionsWhenItsRepositoryPermissionGoes(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	repository := seededSource(t, fake)
+	leaving, staying := seededGroup(fake, repository), seededGroup(fake, repository)
+	grantGroup(t, fake, websitePermissions, leaving, models.PermissionWrite)
+	grantGroup(t, fake, websitePermissions, staying, models.PermissionWrite)
+	alone := sendBody(t, fake, http.MethodPost, restrictions, fmt.Sprintf(`{"kind": "push", "pattern": "main", "groups": [{"slug": %q}]}`, leaving.Slug)).body
+	together := sendBody(t, fake, http.MethodPost, restrictions,
+		fmt.Sprintf(`{"kind": "restrict_merges", "pattern": "main", "groups": [{"slug": %q}, {"slug": %q}]}`, leaving.Slug, staying.Slug)).body
+
+	deleted := send(t, fake, http.MethodDelete, fmt.Sprintf("%s/groups/%s", websitePermissions, leaving.Slug))
+
+	require.Equal(t, http.StatusNoContent, deleted.status)
+	assert.Empty(t, groupSlugs(t, send(t, fake, http.MethodGet, fmt.Sprintf("%s/%.0f", restrictions, alone["id"])).body))
+	assert.Equal(t, []string{staying.Slug}, groupSlugs(t, send(t, fake, http.MethodGet, fmt.Sprintf("%s/%.0f", restrictions, together["id"])).body))
 }
 
 func TestServer_AnswersARestrictionsValue(t *testing.T) {
