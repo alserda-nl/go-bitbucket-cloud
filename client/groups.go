@@ -36,7 +36,7 @@ func (a *GroupsArea) List(ctx context.Context, workspace string) ([]models.Group
 func (a *GroupsArea) Get(ctx context.Context, workspace, groupSlug string) (*models.GroupV1, error) {
 	group, err := callFor[models.GroupV1](ctx, a.client, http.MethodGet, groupsPath(workspace, groupSlug), nil)
 	if err != nil {
-		return nil, missingGroup(err)
+		return nil, asGroupNotFound(err)
 	}
 
 	return group, nil
@@ -52,7 +52,7 @@ func (a *GroupsArea) Create(ctx context.Context, workspace, name string) (*model
 
 	var group models.GroupV1
 	if err := a.client.sendForm(ctx, http.MethodPost, address, url.Values{groupNameField: {name}}, &group); err != nil {
-		return nil, readOnly(err)
+		return nil, asGroupsReadOnly(err)
 	}
 
 	return &group, nil
@@ -69,7 +69,7 @@ func (a *GroupsArea) Update(ctx context.Context, workspace, groupSlug string, gr
 
 	updated, err := callFor[models.GroupV1](ctx, a.client, http.MethodPut, groupsPath(workspace, groupSlug), group)
 	if err != nil {
-		return nil, readOnly(err)
+		return nil, asGroupsReadOnly(err)
 	}
 
 	return updated, nil
@@ -78,7 +78,7 @@ func (a *GroupsArea) Update(ctx context.Context, workspace, groupSlug string, gr
 // Delete deletes a group, also one with members. A group that is not there fails with an error matching
 // ErrNotFound.
 func (a *GroupsArea) Delete(ctx context.Context, workspace, groupSlug string) error {
-	return readOnly(a.client.call(ctx, http.MethodDelete, groupsPath(workspace, groupSlug), nil, nil, nil))
+	return asGroupsReadOnly(a.client.call(ctx, http.MethodDelete, groupsPath(workspace, groupSlug), nil, nil, nil))
 }
 
 // ListMembers returns a group's members in one answer. A group that is not there fails with an error
@@ -98,7 +98,7 @@ func (a *GroupsArea) ListMembers(ctx context.Context, workspace, groupSlug strin
 func (a *GroupsArea) AddMember(ctx context.Context, workspace, groupSlug, account string) (*models.AccountV1, error) {
 	member, err := callFor[models.AccountV1](ctx, a.client, http.MethodPut, groupsPath(workspace, groupSlug, "members", account), nil)
 	if err != nil {
-		return nil, readOnly(err)
+		return nil, asGroupsReadOnly(err)
 	}
 
 	return member, nil
@@ -108,7 +108,7 @@ func (a *GroupsArea) AddMember(ctx context.Context, workspace, groupSlug, accoun
 // answers the same for an account that is no member; a group that is not there fails with an error
 // matching ErrNotFound.
 func (a *GroupsArea) RemoveMember(ctx context.Context, workspace, groupSlug, account string) error {
-	return readOnly(a.client.call(ctx, http.MethodDelete, groupsPath(workspace, groupSlug, "members", account), nil, nil, nil))
+	return asGroupsReadOnly(a.client.call(ctx, http.MethodDelete, groupsPath(workspace, groupSlug, "members", account), nil, nil, nil))
 }
 
 // groupsPath returns the segments of a path in Bitbucket's 1.0 group API: groupsPath("acme", "devs")
@@ -117,9 +117,9 @@ func groupsPath(workspace string, segments ...string) []string {
 	return append([]string{"1.0", "groups", workspace}, segments...)
 }
 
-// missingGroup returns err as an error that also matches ErrNotFound when it is the 400 a group's read
-// gets for a group that is not there, which names the group as the field it refused.
-func missingGroup(err error) error {
+// asGroupNotFound returns err as an error that also matches ErrNotFound when it is the 400 a group's
+// read gets for a group that is not there, which names the group as the field it refused.
+func asGroupNotFound(err error) error {
 	var apiErr *APIError
 	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusBadRequest && len(apiErr.Fields["group"]) > 0 {
 		return &groupNotFoundError{apiErr: apiErr}
@@ -128,8 +128,9 @@ func missingGroup(err error) error {
 	return err
 }
 
-// readOnly returns err as an error that also matches ErrGroupsReadOnly when it is a group write's 405.
-func readOnly(err error) error {
+// asGroupsReadOnly returns err as an error that also matches ErrGroupsReadOnly when it is a group
+// write's 405.
+func asGroupsReadOnly(err error) error {
 	var apiErr *APIError
 	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusMethodNotAllowed {
 		return &groupsReadOnlyError{apiErr: apiErr}
