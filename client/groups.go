@@ -59,9 +59,14 @@ func (a *GroupsArea) Create(ctx context.Context, workspace, name string) (*model
 }
 
 // Update replaces a group's name and email forwarding setting and answers the group with its members.
-// A new name gives the group a new slug, which the answer holds. A group that is not there fails with
-// an error matching ErrNotFound.
+// A new name gives the group a new slug, which the answer holds; a name other than the slug is sent
+// again after a 429 only. A group that is not there fails with an error matching ErrNotFound.
 func (a *GroupsArea) Update(ctx context.Context, workspace, groupSlug string, group models.GroupV1Request) (*models.GroupV1, error) {
+	// A name other than the slug can give the group a new slug, where a retry at the old one fails.
+	if group.Name != groupSlug {
+		ctx = withUnrepeatable(ctx)
+	}
+
 	updated, err := callFor[models.GroupV1](ctx, a.client, http.MethodPut, groupsPath(workspace, groupSlug), group)
 	if err != nil {
 		return nil, readOnly(err)

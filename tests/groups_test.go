@@ -166,3 +166,35 @@ func TestGroups_AWorkspaceIsNamedByItsUUID(t *testing.T) {
 
 	then.the_groups_listed_are("developers", "maintainers")
 }
+
+func TestGroups_ARenameIsSentAgainAfterA429Only(t *testing.T) {
+	given, when, then := newGroupsStage(t)
+
+	given.a_workspace()
+
+	when.a_group_is_created("developers").
+		and().bitbucket_answers_the_next_request_with(502).
+		and().the_group_is_updated("developers", "maintainers", false)
+
+	then.the_call_is_refused_with(502).
+		and().the_update_was_sent_once_to("/1.0/groups/acme/developers")
+
+	// The rename goes through once Bitbucket answers 429 instead.
+	when.bitbucket_answers_the_next_request_with(429).
+		and().the_group_is_updated("developers", "maintainers", false)
+
+	then.the_group_is_answered_as("maintainers", "maintainers")
+}
+
+func TestGroups_AnUpdateThatKeepsItsSlugIsSentAgainAfterA5xx(t *testing.T) {
+	given, when, then := newGroupsStage(t)
+
+	given.a_workspace()
+
+	when.a_group_is_created("developers").
+		and().bitbucket_answers_the_next_request_with(502).
+		and().the_group_is_updated("developers", "developers", true)
+
+	then.the_group_is_answered_as("developers", "developers").
+		and().email_forwarding_is_disabled(true)
+}

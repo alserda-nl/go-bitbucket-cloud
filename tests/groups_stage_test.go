@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -66,6 +67,11 @@ func (s *groupsStage) a_group_is_created(name string) *groupsStage {
 
 func (s *groupsStage) the_group_is_read(slug string) *groupsStage {
 	s.group, s.err = s.client.Groups.Get(s.t.Context(), s.workspace.Slug, slug)
+	return s
+}
+
+func (s *groupsStage) bitbucket_answers_the_next_request_with(status int) *groupsStage {
+	s.fake.FailNext(status, 1)
 	return s
 }
 
@@ -243,6 +249,14 @@ func (s *groupsStage) it_is_not_found() *groupsStage {
 
 func (s *groupsStage) the_call_is_refused_with(status int) *groupsStage {
 	s.checkRefusedWith(s.err, status)
+	return s
+}
+
+func (s *groupsStage) the_update_was_sent_once_to(path string) *groupsStage {
+	updates := slices.DeleteFunc(requestsTo(s.fake, path), func(request fakebitbucket.Request) bool {
+		return request.Method != http.MethodPut
+	})
+	s.assert.Len(updates, 1)
 	return s
 }
 
