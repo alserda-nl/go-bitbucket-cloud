@@ -49,6 +49,8 @@ An API token needs the scope of each call it makes, as Atlassian's API reference
 
 `Pipelines.GetOIDCConfiguration`, `Pipelines.GetOIDCKeys` and `Webhooks.ListWebhookEvents` go without the credential, as Bitbucket refuses an API token on them.
 
+The `Groups` calls are Bitbucket's 1.0 group API, which Atlassian's API reference does not cover. Its writes work with a token that has `admin:workspace:bitbucket`, `read:permission:bitbucket`, `write:permission:bitbucket` and `delete:permission:bitbucket`; `admin:workspace:bitbucket` alone is not enough for a create or a delete. Their `workspace` takes the workspace's UUID in braces as well as its slug.
+
 In `Repositories.Get`, `Update`, `Delete`, `GetOverrideSettings` and `UpdateOverrideSettings`, and in `Pipelines.GetConfig` and `UpdateConfig`, `repoSlug` takes the repository's UUID in braces as well as its slug. Unlike the slug, the UUID stays the same when a rename moves the repository.
 
 ### Options
@@ -84,7 +86,7 @@ pages, err := apiClient.Workspaces.ListProjects(ctx, "my-workspace", client.With
 
 ### Errors
 
-Every answer of 400 or above comes back as a `*client.APIError`, whatever the shape Bitbucket answered in: its status, message, detail, the fields it refused, the key and arguments of the Pipelines services, on a 403 for a scope, the scopes the call needs and the ones the credential has, and on a 500 the error ID Atlassian's support asks for. Its text also says how often the call was sent when the retries ran out. `errors.Is(err, client.ErrNotFound)` is true for every 404. When an OAuth consumer gets no access token, the call fails with `client.ErrLogin` instead, which never matches `ErrNotFound`.
+Every answer of 400 or above comes back as a `*client.APIError`, whatever the shape Bitbucket answered in: its status, message, detail, the fields it refused, the key and arguments of the Pipelines services, on a 403 for a scope, the scopes the call needs and the ones the credential has, and on a 500 the error ID Atlassian's support asks for. Its text also says how often the call was sent when the retries ran out. `errors.Is(err, client.ErrNotFound)` is true for every 404, and for the 400 `Groups.Get` gets for a group that is not there. In a workspace administered at admin.atlassian.com, whose groups are managed in Atlassian Administration instead of the workspace's settings in Bitbucket, Bitbucket's 1.0 group API answers every write with 405, and the `Groups` writes then fail with `client.ErrGroupsReadOnly`, which says so. When an OAuth consumer gets no access token, the call fails with `client.ErrLogin` instead, which never matches `ErrNotFound`.
 
 ### Waiting for a write to show
 

@@ -93,8 +93,12 @@ type Server struct {
 	runners map[models.UUID][]models.PipelineRunner
 	// members holds the accounts SeedWorkspaceMember made members by the workspace's UUID, oldest first.
 	members map[models.UUID][]models.Account
-	// groups holds the groups SeedGroup stored by their workspace's UUID, oldest first.
+	// groups holds the groups SeedGroup stored and the 1.0 API made, by workspace UUID, oldest first.
 	groups map[models.UUID][]models.Group
+	// groupStates holds what the 1.0 API keeps of a group, by its workspace's UUID and its slug.
+	groupStates map[models.UUID]map[string]*groupState
+	// readOnlyGroups holds the workspaces whose groups AdministerAtAtlassian made read-only to the 1.0 API.
+	readOnlyGroups map[models.UUID]bool
 	// sshKeys holds the SSH keys of the account the fake's credentials belong to, oldest first.
 	sshKeys []models.SSHKey
 	// emails holds the addresses SeedEmail added to the account the fake's credentials belong to.
@@ -123,6 +127,8 @@ func New(t testing.TB) *Server {
 		runners:            map[models.UUID][]models.PipelineRunner{},
 		members:            map[models.UUID][]models.Account{},
 		groups:             map[models.UUID][]models.Group{},
+		groupStates:        map[models.UUID]map[string]*groupState{},
+		readOnlyGroups:     map[models.UUID]bool{},
 		tokens:             map[string]bool{},
 	}
 
@@ -211,6 +217,7 @@ func (s *Server) routeGroups() []map[string]http.HandlerFunc {
 		s.sshKeyRoutes(),
 		s.userRoutes(),
 		s.oidcRoutes(),
+		s.groupV1Routes(),
 	}
 }
 

@@ -1,0 +1,15 @@
+{
+  "body": {
+    "error": {
+      "fields": {
+        "group": [
+          "No group matches the given query"
+        ]
+      },
+      "message": "group: No group matches the given query"
+    },
+    "type": "error"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}

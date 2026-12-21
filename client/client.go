@@ -35,6 +35,8 @@ type Client struct {
 	Commits *CommitsArea
 	// Deployments holds the calls of the Deployments group.
 	Deployments *DeploymentsArea
+	// Groups holds the calls of Bitbucket's 1.0 group API: a workspace's groups and their members.
+	Groups *GroupsArea
 	// Pipelines holds the calls of the Pipelines group.
 	Pipelines *PipelinesArea
 	// Projects holds the calls of the Projects group.
@@ -175,6 +177,7 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 	client.BranchingModel = &BranchingModelArea{client: client}
 	client.Commits = &CommitsArea{client: client}
 	client.Deployments = &DeploymentsArea{client: client}
+	client.Groups = &GroupsArea{client: client}
 	client.Pipelines = &PipelinesArea{client: client}
 	client.Projects = &ProjectsArea{client: client}
 	client.PullRequests = &PullRequestsArea{client: client}

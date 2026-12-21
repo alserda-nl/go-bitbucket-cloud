@@ -81,6 +81,23 @@ func (c *Client) send(ctx context.Context, method string, address *url.URL, body
 	if err != nil {
 		return err
 	}
+
+	return decode(method, address, got, out)
+}
+
+// sendForm sends one request with form as its body, as a web form posts it, and decodes the answer
+// into out, as send does.
+func (c *Client) sendForm(ctx context.Context, method string, address *url.URL, form url.Values, out any) error {
+	got, err := c.exchange(ctx, method, address, []byte(form.Encode()), formMediaType, nil)
+	if err != nil {
+		return err
+	}
+
+	return decode(method, address, got, out)
+}
+
+// decode decodes the answer to a request for address into out, when out is not nil.
+func decode(method string, address *url.URL, got *answer, out any) error {
 	if out == nil {
 		return nil
 	}

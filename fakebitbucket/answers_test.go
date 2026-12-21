@@ -83,6 +83,9 @@ func TestAnswers(t *testing.T) {
 	outsider := fake.SeedWorkspaceMember(seededWorkspace(fake, "other"), fakebitbucket.NewAccount())
 	repositoryWebhook := fake.SeedRepositoryWebhook(repository, fakebitbucket.NewRepositoryWebhook())
 	group := fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(workspace), fakebitbucket.Group.WithName("Developers")))
+	managed := seededWorkspace(fake, "managed")
+	fake.AdministerAtAtlassian(managed)
+	managedGroup := fake.SeedGroup(fakebitbucket.NewGroup(fakebitbucket.Group.WithWorkspace(managed)))
 	knownHost := fake.SeedKnownHost(repository, fakebitbucket.NewKnownHost())
 	sshKey := fake.SeedSSHKey(fakebitbucket.NewSSHKey())
 	heldDeployKey := fake.SeedDeployKey(full, fakebitbucket.NewDeployKey())
@@ -145,6 +148,9 @@ func TestAnswers(t *testing.T) {
 	sshKeys := fmt.Sprintf("/2.0/users/%s/ssh-keys", self)
 	sshKeyPath := fmt.Sprintf("%s/%s", sshKeys, url.PathEscape(sshKey.UUID))
 	accountKey := fakebitbucket.NewEd25519Key()
+	groupsV1 := "/1.0/groups/acme"
+	newGroup := groupsV1 + "/tfacc-new"
+	managedGroupPath := "/1.0/groups/managed/" + managedGroup.Slug
 	requests := []answersRequest{
 		{method: http.MethodGet, path: "/2.0/workspaces/acme"},
 		{method: http.MethodGet, path: "/2.0/workspaces/%7B11111111-2222-4333-8444-555555555555%7D"},
@@ -896,6 +902,31 @@ func TestAnswers(t *testing.T) {
 		{method: http.MethodDelete, path: repositoryVariables + "/" + url.PathEscape(repositoryVariable.UUID)},
 		{method: http.MethodDelete, path: deploymentVariables + "/" + url.PathEscape(deploymentVariable.UUID)},
 		{method: http.MethodDelete, path: deploymentVariables + "/" + url.PathEscape(deploymentVariable.UUID)},
+		{method: http.MethodGet, path: groupsV1},
+		{method: http.MethodPost, path: groupsV1, body: "name=tfacc-new", header: form},
+		{method: http.MethodPost, path: groupsV1, body: "name=tfacc-new", header: form},
+		{method: http.MethodPost, path: groupsV1, body: `{"name": "tfacc-json"}`},
+		{method: http.MethodGet, path: groupsV1 + "/" + group.Slug},
+		{method: http.MethodGet, path: groupsV1 + "/" + noGroup},
+		{method: http.MethodPut, path: newGroup, body: `{"name": "tfacc-new", "email_forwarding_disabled": true}`},
+		{method: http.MethodPut, path: newGroup, body: `{"name": "tfacc-new", "permission": "read"}`},
+		{method: http.MethodPut, path: newGroup, body: `{"name": "tfacc-new", "auto_add": true}`},
+		{method: http.MethodPut, path: newGroup + "/", body: `{"name": "tfacc-new", "email_forwarding_disabled": false}`},
+		{method: http.MethodPut, path: groupsV1 + "/" + noGroup, body: `{"name": "tfacc-none"}`},
+		{method: http.MethodPut, path: newGroup + "/members/" + self},
+		{method: http.MethodPut, path: newGroup + "/members/" + self},
+		{method: http.MethodPut, path: newGroup + "/members/" + strings.Trim(fakebitbucket.User().UUID, "{}")},
+		{method: http.MethodGet, path: newGroup + "/members"},
+		{method: http.MethodGet, path: groupsV1 + "/" + noGroup + "/members"},
+		{method: http.MethodDelete, path: newGroup + "/members/" + self},
+		{method: http.MethodDelete, path: groupsV1 + "/" + noGroup + "/members/" + self},
+		{method: http.MethodDelete, path: newGroup},
+		{method: http.MethodDelete, path: newGroup},
+		{method: http.MethodPost, path: "/1.0/groups/managed", body: "name=tfacc-new", header: form},
+		{method: http.MethodPut, path: managedGroupPath, body: `{"name": "tfacc-new"}`},
+		{method: http.MethodPut, path: managedGroupPath + "/members/" + self},
+		{method: http.MethodDelete, path: managedGroupPath + "/members/" + self},
+		{method: http.MethodDelete, path: managedGroupPath},
 		{method: http.MethodDelete, path: environmentPath},
 		{method: http.MethodDelete, path: "/2.0/workspaces/acme/projects/ABC"},
 		{method: http.MethodDelete, path: "/2.0/workspaces/acme/projects/EMPTY"},

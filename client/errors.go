@@ -29,12 +29,17 @@ var (
 	// ErrInvalidOption is the error of a call, or of Verify, given an option out of range, such as
 	// WithLimit(0), or a path part it cannot send, such as an empty project key; no request is sent.
 	ErrInvalidOption = errors.New("bitbucket: invalid option")
-	// ErrNotFound matches every 404, whatever its shape. A "not found" that Bitbucket answers with
-	// 400, such as stopping a pipeline run that does not exist, does not match it.
+	// ErrNotFound matches every 404, whatever its shape, and the 400 Groups.Get gets for a group that is
+	// not there. Another "not found" that Bitbucket answers with 400, such as stopping a pipeline run
+	// that does not exist, does not match it.
 	ErrNotFound = errors.New("bitbucket: not found")
 	// ErrNotAvailableYet matches the 403 "Repository currently not available." that a new fork answers
 	// for a few seconds after its create; a later call reaches the fork.
 	ErrNotAvailableYet = errors.New("bitbucket: not available yet")
+	// ErrGroupsReadOnly matches a group write's 405: in a workspace administered at admin.atlassian.com,
+	// Bitbucket's 1.0 group API refuses every write.
+	ErrGroupsReadOnly = errors.New("bitbucket: the workspace's groups are managed in Atlassian Administration " +
+		"(admin.atlassian.com), and Bitbucket's 1.0 API takes no writes to them")
 	// ErrLogin is a call's error when its OAuth consumer gets no access token. It never matches
 	// ErrNotFound: a 404 from the token address says nothing about the object a call asked for.
 	ErrLogin = errors.New("logging in with the OAuth consumer failed")
@@ -159,7 +164,8 @@ func (e *APIError) MissingScopes() []string {
 //   - {"error", "error_description"}: the token address, in RFC 6749's shape (section 5.2), not
 //     one from Bitbucket's answers.
 //
-// An answer in text, such as a text/html 402, or without a body keeps its text instead.
+// The 1.0 group API's 400, {"name": [{"code", "message"}]}, a list per field it refuses, fills only
+// Fields. An answer in text, such as a text/html 402, or without a body keeps its text instead.
 type errorAnswer struct {
 	// Error is an object in the repository endpoints' and the Pipelines services' shapes, and text
 	// in an OAuth refusal (RFC 6749, section 5.2).
@@ -206,6 +212,11 @@ func newAPIError(method, path string, status int, contentType string, body []byt
 	var answer errorAnswer
 	mediaType, _, _ := mime.ParseMediaType(contentType)
 	if mediaType != jsonMediaType || json.Unmarshal(body, &answer) != nil || !answer.known() {
+		if fields := fieldRefusals(mediaType, body); fields != nil {
+			apiErr.Fields = fields
+			return apiErr
+		}
+
 		apiErr.Text = strings.TrimSpace(string(body))
 		return apiErr
 	}
@@ -257,6 +268,34 @@ func readErrorObject(apiErr *APIError, object errorObject) {
 
 		apiErr.Fields[field] = complaints
 	}
+}
+
+// fieldRefusals reads the 1.0 group API's 400, {"name": [{"code": "", "message": "..."}]}, into the
+// messages per field it refused; any other body gives nil.
+func fieldRefusals(mediaType string, body []byte) map[string][]string {
+	var refusals map[string][]struct {
+		Message string `json:"message"`
+	}
+	if mediaType != jsonMediaType || json.Unmarshal(body, &refusals) != nil || len(refusals) == 0 {
+		return nil
+	}
+
+	fields := make(map[string][]string, len(refusals))
+	for field, complaints := range refusals {
+		for _, complaint := range complaints {
+			if complaint.Message == "" {
+				return nil
+			}
+
+			fields[field] = append(fields[field], complaint.Message)
+		}
+
+		if len(fields[field]) == 0 {
+			return nil
+		}
+	}
+
+	return fields
 }
 
 // rawText returns a JSON string's text, any other JSON value as written, and "" for null or no value.

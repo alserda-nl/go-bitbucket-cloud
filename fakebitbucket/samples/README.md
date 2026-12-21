@@ -50,8 +50,12 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/fork-not-allowed.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
 | `errors/fork-public-in-private-project.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | nothing |
 | `errors/fork-slug-taken.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 1 name |
+| `errors/group-members-not-found.json` | `GET /1.0/groups/{workspace}/{group_slug}/members` | nothing |
 | `errors/group-not-found.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
+| `errors/group-read-not-found.json` | `GET /1.0/groups/{workspace}/{group_slug}` | nothing |
 | `errors/group-slug-not-a-uuid.json` | `PUT /2.0/repositories/{workspace}/{repo_slug}/permissions-config/groups/{group_slug}` | nothing |
+| `errors/group-write-not-allowed-text.json` | `POST /1.0/groups/{workspace}` | hand-written: Bitbucket answers a 1.0 group create, update and member add with 405 in text/plain in a workspace administered at admin.atlassian.com: the text here is made up, the status and the content type are Bitbucket's |
+| `errors/group-write-not-allowed.json` | `DELETE /1.0/groups/{workspace}/{group_slug}` | nothing |
 | `errors/hook-event-not-for-repositories.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-event-unknown.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
 | `errors/hook-events-none.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/hooks` | nothing |
@@ -130,6 +134,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/variable-secured-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `forked-repository.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 4 UUIDs, 5 names, 1 project name |
+| `group-members.json` | `GET /1.0/groups/{workspace}/{group_slug}/members` | 4 UUIDs, 4 names, 1 error ID, 2 avatars |
+| `groups.json` | `GET /1.0/groups/{workspace}` | 9 UUIDs, 6 names, 1 error ID, 4 avatars |
 | `hook-events-repository.json` | `GET /2.0/hook_events/{subject_type}` | 24 descriptions |
 | `hook-events-workspace.json` | `GET /2.0/hook_events/{subject_type}` | 29 descriptions |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
