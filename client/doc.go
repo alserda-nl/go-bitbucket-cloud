@@ -7,4 +7,10 @@
 //
 //	c, err := client.New(client.APIToken{Email: "someone@example.com", Token: token})
 //	project, err := c.Projects.Get(ctx, "acme", "ABC")
+//
+// A Client sends at most 8 requests a second, unless WithRateLimit says otherwise. Bitbucket answers
+// 429 to a burst of requests and once an hourly allowance is spent. The Client then sends nothing but
+// the refused request, after 1 second and doubling up to a minute, until Bitbucket answers it. After
+// 10 of these in a row were refused, about 5 minutes, it gives up: that call fails with the 429, and so
+// does each later one that gets a 429, until Bitbucket answers again. A call's context ends its wait.
 package client

@@ -39,6 +39,10 @@ func TestNew_RefusesAnIncompleteConfiguration(t *testing.T) {
 			options: []Option{WithRetryWait(-time.Second)},
 		},
 		{
+			name:    "a negative rate limit",
+			options: []Option{WithRateLimit(-1)},
+		},
+		{
 			name:    "an endpoint without a host",
 			options: []Option{WithEndpoint("https://")},
 		},

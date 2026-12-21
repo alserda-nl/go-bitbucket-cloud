@@ -22,12 +22,12 @@ func TestResilience_RateLimitIsTriedAgain(t *testing.T) {
 	given, when, then := newResilienceStage(t)
 
 	given.a_project("ABC").
-		and().bitbucket_answers_with_status_n_times(http.StatusTooManyRequests, 2)
+		and().bitbucket_answers_with_status_n_times(http.StatusTooManyRequests, 1)
 
 	when.the_project_is_read("ABC")
 
 	then.the_project_is_returned("ABC").
-		and().the_project_was_requested_n_times(3)
+		and().the_project_was_requested_n_times(2)
 }
 
 func TestResilience_ExhaustedRetriesReturnBitbucketsAnswer(t *testing.T) {

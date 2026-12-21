@@ -22,18 +22,18 @@ func apiEndpoint() *url.URL {
 	return endpoint
 }
 
-// newTestClient makes a client whose requests go to transport, without retry waits.
+// newTestClient makes a client whose requests go to transport, without a rate limit or retry waits.
 func newTestClient(t *testing.T, transport http.RoundTripper) *Client {
 	t.Helper()
 
-	client, err := New(nil, WithHTTPClient(&http.Client{Transport: transport}), WithRetryWait(0))
+	client, err := New(nil, WithHTTPClient(&http.Client{Transport: transport}), WithRateLimit(0), WithRetryWait(0))
 	require.NoError(t, err)
 
 	return client
 }
 
 // newOAuthTestClient makes a client that logs in with an OAuth consumer, sending its token
-// requests to tokens and every other request to api, without retry waits.
+// requests to tokens and every other request to api, without a rate limit or retry waits.
 func newOAuthTestClient(t *testing.T, tokens, api http.RoundTripper) *Client {
 	t.Helper()
 
@@ -45,17 +45,23 @@ func newOAuthTestClient(t *testing.T, tokens, api http.RoundTripper) *Client {
 		return api.RoundTrip(req)
 	})
 
-	client, err := New(OAuthConsumer{Key: "key", Secret: "secret"}, WithHTTPClient(&http.Client{Transport: route}), WithRetryWait(0))
+	client, err := New(
+		OAuthConsumer{Key: "key", Secret: "secret"},
+		WithHTTPClient(&http.Client{Transport: route}),
+		WithRateLimit(0),
+		WithRetryWait(0),
+	)
 	require.NoError(t, err)
 
 	return client
 }
 
-// newRetries returns the retries around next, waiting a millisecond before the second attempt and
-// without the jitter.
+// newRetries returns the retries around next, without a rate limit, waiting a millisecond after the
+// first 5xx and without the jitter.
 func newRetries(next http.RoundTripper, maxRetries int) *retryTransport {
 	return &retryTransport{
 		next:       next,
+		turns:      newTurns(0),
 		maxRetries: maxRetries,
 		firstWait:  time.Millisecond,
 		randFloat:  midpoint,

@@ -60,15 +60,20 @@ client.New(credential,
 	client.WithEndpoint("https://api.bitbucket.org"),                         // default shown
 	client.WithOAuthTokenURL("https://bitbucket.org/site/oauth2/access_token"), // default shown
 	client.WithHTTPClient(customHTTPClient),
+	client.WithRateLimit(8),                    // requests a second, default shown
 	client.WithMaxRetries(3),                   // default shown
 	client.WithRetryWait(200*time.Millisecond), // default shown
 	client.WithLogger(logger),                  // off by default
 )
 ```
 
-An answer of 429, 500, 502, 503 or 504 is tried again, waiting 200 milliseconds and doubling up to 5 seconds, plus or minus 20 percent; a `Retry-After` header of up to a minute wins when Bitbucket sends one, and a longer one returns that answer at once. A POST is tried again after a 429 only: after a 5xx Bitbucket may have done the work, and a second POST could, for example, start a pipeline twice. So is an update that moves its object, a project's new key or a repository's new name sent to its slug, which sent again would go to the address the object left; a repository addressed by its UUID in braces keeps its address. The OAuth consumer's token request is the exception and is tried again after a 5xx too, since a second request only gets another token.
+A client sends at most 8 requests a second, evenly spaced and shared by all its calls. That stays under Bitbucket's limit on bursts, about 600 requests a minute, which Atlassian does not document. `WithRateLimit` sets another rate, or 0 for none. Two clients with the same credential send twice as many.
 
-The logger gets one line per attempt, the token request's included: the method, the path, the status, the attempt's number and how long it took until the answer's headers. Never the query, a header or a body, which can hold a signed address, a variable's value or the credential. An attempt that got no answer, a 429 or a 5xx logs at warn level, except a 501, which says the address is wrong; every other attempt logs at debug level, so give the logger a handler that shows the level you want:
+Bitbucket answers 429 to a burst of requests, and once an hourly allowance is spent ([Atlassian's request limits](https://support.atlassian.com/bitbucket-cloud/docs/api-request-limits/)). The client then sends nothing but the refused request, a POST too, until Bitbucket answers it: after 1 second, doubling up to a minute, plus or minus 20 percent, or after a longer `Retry-After`. A program that asks for more than its allowance therefore slows down to the rate at which it refills. After 10 of these in a row were refused, about 5 minutes, the client gives up: that call fails with the 429, and so does each later one that gets a 429, until Bitbucket answers again. A call's context ends its wait.
+
+An answer of 500, 502, 503 or 504 is tried again at most 3 times, waiting 200 milliseconds and doubling up to 5 seconds, plus or minus 20 percent; a `Retry-After` header of up to a minute wins when Bitbucket sends one, and a longer one returns that answer at once, as it does after a 429. A POST is not tried again: after a 5xx Bitbucket may have done the work, and a second POST could, for example, start a pipeline twice. Neither is an update that moves its object, a project's new key or a repository's new name sent to its slug, which sent again would go to the address the object left; a repository addressed by its UUID in braces keeps its address. The OAuth consumer's token request is the exception and is tried again after a 5xx too, since a second request only gets another token.
+
+The logger gets one line per attempt, the token request's included: the method, the path, the status, the attempt's number and how long it took until the answer's headers. Each wait after a 429 is a line at warn level, with its length, how many times in a row Bitbucket refused and which limit answered, `burst` or `hourly`. Never the query, a header or a body, which can hold a signed address, a variable's value or the credential. An attempt that got no answer, a 429 or a 5xx logs at warn level, except a 501, which says the address is wrong; every other attempt logs at debug level, so give the logger a handler that shows the level you want:
 
 ```go
 logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelDebug}))
@@ -90,7 +95,7 @@ Every answer of 400 or above comes back as a `*client.APIError`, whatever the sh
 
 ### Waiting for a write to show
 
-Bitbucket does not always answer with what was just written: a new project can answer 404 for 38 seconds and more. `client.Verify` reads until a check says the object is there as expected, 3 seconds apart and at most 20 times by default, each read one request: the client's retries are off for its calls. A 404, a 429, a 5xx other than 501 or a read that got no answer reads again; any other refusal ends the reads at once, a 501 included, as it says the address is wrong. However the reads end, the error matches `client.ErrNotVerified`, as the object was written:
+Bitbucket does not always answer with what was just written: a new project can answer 404 for 38 seconds and more. `client.Verify` reads until a check says the object is there as expected, 3 seconds apart and at most 20 times by default. A read is not sent again after a 5xx, only after a 429. A 404, a 429, a 5xx other than 501 or a read that got no answer reads again; any other refusal ends the reads at once, a 501 included, as it says the address is wrong. However the reads end, the error matches `client.ErrNotVerified`, as the object was written:
 
 ```go
 err := client.Verify(ctx, func(ctx context.Context) (bool, error) {

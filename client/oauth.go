@@ -53,7 +53,8 @@ func (l *bearerLogin) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 
-	return l.next.RoundTrip(withBearer(again, fresh))
+	// Numbered as the refused attempt, so the retries count on from there.
+	return l.next.RoundTrip(withBearer(withAttempt(again, attemptOf(response.Request)), fresh))
 }
 
 // withBearer returns a copy of req that carries token as its Bearer token.
@@ -80,9 +81,8 @@ type tokenSource struct {
 	// now returns the current time; tests pin it.
 	now func() time.Time
 
-	// lock holds a value while a token is fetched, so requests that need one wait for the same
-	// fetch; a request whose context ends stops waiting.
-	lock chan struct{}
+	// lock is held while a token is fetched, so requests that need one wait for the same fetch.
+	lock lock
 	// token is the current access token, empty before the first fetch.
 	token string
 	// expiresAt is when token expires, from the answer's expires_in.
@@ -98,7 +98,7 @@ func newTokenSource(transport http.RoundTripper, tokenURL, key, secret string) *
 		key:       key,
 		secret:    secret,
 		now:       time.Now,
-		lock:      make(chan struct{}, 1),
+		lock:      newLock(),
 	}
 }
 
@@ -129,12 +129,10 @@ func (s *tokenSource) renew(ctx context.Context, stale string) (string, error) {
 // whileLocked returns what get returns with the lock held, or gives up when ctx ends before the
 // lock is free.
 func (s *tokenSource) whileLocked(ctx context.Context, get func() (string, error)) (string, error) {
-	select {
-	case s.lock <- struct{}{}:
-	case <-ctx.Done():
-		return "", fmt.Errorf("waiting for another request's access token: %w", context.Cause(ctx))
+	if err := s.lock.take(ctx); err != nil {
+		return "", fmt.Errorf("waiting for another request's access token: %w", err)
 	}
-	defer func() { <-s.lock }()
+	defer s.lock.release()
 
 	return get()
 }
