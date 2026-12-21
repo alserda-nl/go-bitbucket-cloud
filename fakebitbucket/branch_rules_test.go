@@ -592,6 +592,20 @@ func TestServer_RefusesARestrictionsGroupWithoutWriteAccessToTheRepository(t *te
 	}
 }
 
+func TestServer_RefusesARestrictionsGroupInARepositoryWithoutAStoredProject(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	workspace := fake.SeedWorkspace(fakebitbucket.NewWorkspace(fakebitbucket.Workspace.WithSlug("acme")))
+	repository := fake.SeedRepository(fakebitbucket.NewRepository(
+		fakebitbucket.Repository.WithWorkspace(workspace),
+		fakebitbucket.Repository.WithSlug("website"),
+	))
+	group := seededGroup(fake, repository)
+
+	refused := sendBody(t, fake, http.MethodPost, restrictions, fmt.Sprintf(`{"kind": "push", "pattern": "main", "groups": [{"slug": %q}]}`, group.Slug))
+
+	assert.Equal(t, http.StatusBadRequest, refused.status)
+}
+
 func TestServer_RefusesARestrictionsGroupThatDoesNotExist(t *testing.T) {
 	fake := fakebitbucket.New(t)
 	seededSource(t, fake)
