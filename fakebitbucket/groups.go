@@ -119,6 +119,9 @@ var (
 // is not recorded.
 var groupNameShape = regexp.MustCompile(`^[a-z0-9-]+$`)
 
+// unrecordedGroupName is the case of a name outside groupNameShape, which the fake has no answer for.
+const unrecordedGroupName = "a group name with characters other than lowercase letters, digits and dashes"
+
 // groupState is what the 1.0 group API keeps of a group besides its 2.0 form.
 type groupState struct {
 	// members are the group's members, the first added first.
@@ -233,7 +236,7 @@ func (s *Server) handleCreateGroup(w http.ResponseWriter, r *http.Request, works
 		writeJSON(w, http.StatusBadRequest, map[string][]groupComplaint{"name": complainAbout("required", "This field is required.")})
 		return
 	case !groupNameShape.MatchString(name):
-		handleNoRecordedAnswer(w, r, "a group name with characters other than lowercase letters, digits and dashes")
+		handleNoRecordedAnswer(w, r, unrecordedGroupName)
 		return
 	case slices.ContainsFunc(s.groups[workspace.UUID], func(group models.Group) bool { return group.Name == name }):
 		writeJSON(w, http.StatusBadRequest, map[string][]groupComplaint{"name": complainAbout("", "A group with that name already exists.")})
@@ -293,25 +296,36 @@ func (s *Server) handleUpdateGroup(w http.ResponseWriter, r *http.Request, works
 		handleNoRecordedAnswer(w, r, "a group's update without a name")
 		return
 	case body.Name != group.Name && !groupNameShape.MatchString(body.Name):
-		handleNoRecordedAnswer(w, r, "a group name with characters other than lowercase letters, digits and dashes")
+		handleNoRecordedAnswer(w, r, unrecordedGroupName)
 		return
 	case body.Name != group.Name && s.groupNamed(workspace.UUID, body.Name):
-		handleNoRecordedAnswer(w, r, "a group's new name that another group has as its name or slug")
+		handleNoRecordedAnswer(w, r, "a group's new name that a group of the workspace has as its name or slug")
 		return
 	}
 
-	states := s.statesOf(workspace.UUID)
-	state := s.stateOf(*group)
 	if body.Name != group.Name {
-		delete(states, group.Slug)
-		*group = NewGroup(Group.WithWorkspace(workspace), Group.WithName(body.Name), Group.WithSlug(body.Name))
-		states[group.Slug] = state
+		s.renameGroup(group, body.Name)
 	}
 
 	group.EmailForwardingDisabled = body.EmailForwardingDisabled
-	state.forwardingSet = true
+	s.stateOf(*group).forwardingSet = true
 
 	writeJSON(w, http.StatusOK, s.answerGroupV1(*group, groupWritten))
+}
+
+// renameGroup gives a group a new name, and the slug and addresses made from it; the group keeps
+// everything else, its 1.0 state too. The lock is held.
+func (s *Server) renameGroup(group *models.Group, name string) {
+	state := s.stateOf(*group)
+	renamed := NewGroup(Group.WithWorkspace(group.Workspace), Group.WithSlug(name))
+
+	states := s.statesOf(group.Workspace.UUID)
+	delete(states, group.Slug)
+	group.Name = name
+	group.Slug = renamed.Slug
+	group.FullSlug = renamed.FullSlug
+	group.Links = renamed.Links
+	states[group.Slug] = state
 }
 
 // groupV1Update is the body of a group's update.
@@ -339,7 +353,7 @@ func (u groupV1Update) refusals() map[string][]groupComplaint {
 // handleUpdateGroupWithSlash answers an update whose path ends in a slash, which Bitbucket takes too.
 func (s *Server) handleUpdateGroupWithSlash(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
 	// The route's pattern matches every longer path too, which has no route.
-	if path := r.URL.EscapedPath(); strings.Count(path, "/") != 5 || !strings.HasSuffix(path, "/") {
+	if r.URL.Path != fmt.Sprintf("/1.0/groups/%s/%s/", r.PathValue("workspace"), r.PathValue("group_slug")) {
 		handleNoRoute(w, r)
 		return
 	}
