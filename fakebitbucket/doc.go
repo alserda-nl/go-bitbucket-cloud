@@ -91,9 +91,11 @@
 //   - A runner stays UNREGISTERED, as no runner process registers with the fake.
 //   - A group the 1.0 API makes takes a name of lowercase letters, digits and dashes, which becomes its
 //     slug; any other name, and a new name that is another group's slug, answers 501.
-//   - The 2.0 permission calls take a group's slug only as a UUID, as Bitbucket does in a workspace
-//     administered at admin.atlassian.com, so they refuse a group the 1.0 API made.
-//   - A 1.0 group call's 404 or 409 in text/plain has the fake's own text.
+//   - The group permission calls of projects and repositories take a group's slug only as a UUID, as
+//     Bitbucket does in a workspace administered at admin.atlassian.com; they refuse a group the 1.0
+//     API made, whose slug is its name.
+//   - A 1.0 group call's 404 or 409 is text/plain in the fake's own words: compare its status, not
+//     its text.
 //   - A member add takes the account the fake's credentials belong to and the members
 //     SeedWorkspaceMember stored; another account answers 501.
 package fakebitbucket

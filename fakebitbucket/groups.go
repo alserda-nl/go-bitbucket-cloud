@@ -144,32 +144,49 @@ const (
 
 // groupV1Answer is a group as the 1.0 API answers it, Members nil where the answer leaves them out.
 type groupV1Answer struct {
-	AutoAdd                 bool                `json:"auto_add"`
-	EmailForwardingDisabled *bool               `json:"email_forwarding_disabled"`
-	Members                 *[]models.AccountV1 `json:"members,omitempty"`
-	Name                    string              `json:"name"`
-	Owner                   any                 `json:"owner"`
-	Permission              *string             `json:"permission"`
-	Slug                    string              `json:"slug"`
+	// AutoAdd is always false: Bitbucket no longer takes it as true.
+	AutoAdd bool `json:"auto_add"`
+	// EmailForwardingDisabled is the group's email setting, nil until a group the 1.0 create made is
+	// updated.
+	EmailForwardingDisabled *bool `json:"email_forwarding_disabled"`
+	// Members are the group's members, nil in a read, which leaves them out.
+	Members *[]models.AccountV1 `json:"members,omitempty"`
+	// Name is the group's name.
+	Name string `json:"name"`
+	// Owner is a groupV1Owner, or in a create's and an update's answer a writtenGroupV1Owner.
+	Owner any `json:"owner"`
+	// Permission is always nil: Bitbucket no longer takes one.
+	Permission *string `json:"permission"`
+	// Slug is the group's slug.
+	Slug string `json:"slug"`
 }
 
 // groupV1Owner is a group's owner, its workspace as a team, as the list and a read answer it.
 type groupV1Owner struct {
-	AccountID   *string `json:"account_id"`
-	Avatar      string  `json:"avatar"`
-	DisplayName string  `json:"display_name"`
-	IsTeam      bool    `json:"is_team"`
-	Nickname    string  `json:"nickname"`
-	ResourceURI string  `json:"resource_uri"`
-	UUID        string  `json:"uuid"`
+	// AccountID is always null: a team has no Atlassian account ID.
+	AccountID *string `json:"account_id"`
+	// Avatar is the address of the team's picture.
+	Avatar string `json:"avatar"`
+	// DisplayName is the team's name.
+	DisplayName string `json:"display_name"`
+	// IsTeam is always true.
+	IsTeam bool `json:"is_team"`
+	// Nickname is the team's name as an account.
+	Nickname string `json:"nickname"`
+	// ResourceURI is the team's path in the 1.0 API, ownerResourcePath or accountResourcePath.
+	ResourceURI string `json:"resource_uri"`
+	// UUID is the team's UUID in braces.
+	UUID string `json:"uuid"`
 }
 
 // writtenGroupV1Owner is the owner as a create's and an update's answer give it.
 type writtenGroupV1Owner struct {
 	groupV1Owner
 
+	// IsActive is always true.
 	IsActive bool `json:"is_active"`
-	IsStaff  bool `json:"is_staff"`
+	// IsStaff is always false.
+	IsStaff bool `json:"is_staff"`
 }
 
 // AdministerAtAtlassian makes a workspace one administered at admin.atlassian.com, where Bitbucket's 1.0
@@ -330,14 +347,18 @@ func (s *Server) renameGroup(group *models.Group, name string) {
 
 // groupV1Update is the body of a group's update.
 type groupV1Update struct {
-	Name                    string  `json:"name"`
-	Permission              *string `json:"permission"`
-	AutoAdd                 bool    `json:"auto_add"`
-	EmailForwardingDisabled bool    `json:"email_forwarding_disabled"`
+	// Name is the group's name, new or as it is.
+	Name string `json:"name"`
+	// Permission is a permission the body sends, which Bitbucket refuses; nil when it sends none.
+	Permission *string `json:"permission"`
+	// AutoAdd is the body's auto_add, which Bitbucket refuses as true.
+	AutoAdd bool `json:"auto_add"`
+	// EmailForwardingDisabled is the body's email setting; one the body leaves out is false.
+	EmailForwardingDisabled bool `json:"email_forwarding_disabled"`
 }
 
-// refusals returns Bitbucket's complaints about the settings it no longer takes, by field: a permission
-// and auto_add true, both in one answer.
+// refusals returns Bitbucket's complaints about the settings it no longer takes, a permission and
+// auto_add true, under the field names its 400 gives them: privilege and __all__, both in one answer.
 func (u groupV1Update) refusals() map[string][]groupComplaint {
 	refusals := map[string][]groupComplaint{}
 	if u.Permission != nil {
@@ -473,8 +494,9 @@ func (s *Server) statesOf(workspaceUUID models.UUID) map[string]*groupState {
 	return s.groupStates[workspaceUUID]
 }
 
-// stateOf returns a group's 1.0 state. A group SeedGroup stored gets one on first use, with its email
-// forwarding setting set, as Bitbucket answers a group it made itself. The lock is held.
+// stateOf returns a group's 1.0 state. A group SeedGroup stored gets one on first use with its email
+// forwarding setting set, true or false as a workspace's existing groups answer it; only a group the
+// 1.0 create made answers null until its first update. The lock is held.
 func (s *Server) stateOf(group models.Group) *groupState {
 	states := s.statesOf(group.Workspace.UUID)
 	if states[group.Slug] == nil {
@@ -558,7 +580,9 @@ const (
 // groupComplaint is how the 1.0 group API refuses a field in a 400:
 // {"name": [{"code": "", "message": "..."}]}.
 type groupComplaint struct {
-	Code    string `json:"code"`
+	// Code is the complaint's code, such as "required", or empty.
+	Code string `json:"code"`
+	// Message is the complaint in Bitbucket's words.
 	Message string `json:"message"`
 }
 

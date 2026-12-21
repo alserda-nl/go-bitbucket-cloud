@@ -50,7 +50,7 @@ func (s *groupsStage) a_member() *groupsStage {
 	return s
 }
 
-// a_group stores a group whose slug is its name, as Bitbucket gives a group it made.
+// a_group stores a group whose slug is its name, as the 1.0 create makes it.
 func (s *groupsStage) a_group(name string) *groupsStage {
 	s.fake.SeedGroup(fakebitbucket.NewGroup(
 		fakebitbucket.Group.WithWorkspace(s.workspace),

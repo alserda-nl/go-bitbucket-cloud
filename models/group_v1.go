@@ -14,8 +14,8 @@ type GroupV1 struct {
 	Name string `json:"name"`
 	// Owner is the group's workspace, as a team.
 	Owner AccountV1 `json:"owner"`
-	// Permission is the group's permission on the workspace's repositories, "read", "write" or "admin",
-	// or nil; Bitbucket no longer takes one.
+	// Permission is the group's permission on the workspace's repositories, nil when it has none;
+	// Bitbucket no longer takes one.
 	Permission *string `json:"permission"`
 	// Slug names the group in its calls. A new name gives the group a new slug.
 	Slug string `json:"slug"`
@@ -41,11 +41,12 @@ type AccountV1 struct {
 	// IsActive is the account's is_active flag; a group's owner has it only in a create's and an update's
 	// answer.
 	IsActive bool `json:"is_active"`
-	// IsStaff is the account's is_staff flag, which the owner has as is_active does.
+	// IsStaff is the account's is_staff flag; a group's owner has it only in a create's and an update's
+	// answer.
 	IsStaff bool `json:"is_staff"`
 	// IsTeam is true for a team, such as a group's owner.
 	IsTeam bool `json:"is_team"`
-	// Nickname is the name a user chose; a team's need not be its workspace's slug.
+	// Nickname is the name a user chose, or a team's name, which can differ from its workspace's slug.
 	Nickname string `json:"nickname"`
 	// ResourceURI is the account's path in the 1.0 API, its UUID escaped; some answers start it with /api.
 	ResourceURI string `json:"resource_uri"`
