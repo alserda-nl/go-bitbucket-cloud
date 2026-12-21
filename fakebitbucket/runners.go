@@ -27,7 +27,14 @@ var (
 	runnerPlatformLabelsSample []byte
 	//go:embed samples/errors/runner-custom-labels.json
 	runnerCustomLabelsSample []byte
+	//go:embed samples/errors/repository-runner-name-missing.json
+	repositoryRunnerNameMissingSample []byte
 )
+
+// repositoryRunnersNotFoundSample is Bitbucket's own 404 to a runner path of a repository that is not there.
+//
+//go:embed samples/errors/repository-runners-not-found.json
+var repositoryRunnersNotFoundSample []byte
 
 // A runner's limits, the name's counted in UTF-16 units, and the labels Bitbucket adds.
 const (
@@ -45,34 +52,66 @@ type runnerRequest struct {
 	Labels []string `json:"labels"`
 }
 
-// runnerRoutes returns the routes of a workspace's runners.
+// runnerRoutes returns the routes of a workspace's runners and of a repository's.
 func (s *Server) runnerRoutes() map[string]http.HandlerFunc {
 	const (
-		runners = "/2.0/workspaces/{workspace}/pipelines-config/runners"
-		runner  = runners + "/{runner_uuid}"
+		runners           = "/2.0/workspaces/{workspace}/pipelines-config/runners"
+		runner            = runners + "/{runner_uuid}"
+		repositoryRunners = "/2.0/repositories/{workspace}/{repo_slug}/pipelines-config/runners"
+		repositoryRunner  = repositoryRunners + "/{runner_uuid}"
 	)
 
 	return map[string]http.HandlerFunc{
-		"GET " + runners:   s.workspaceRoute(s.handleListRunners),
-		"POST " + runners:  s.workspaceRoute(s.handleCreateRunner),
-		"GET " + runner:    s.workspaceRoute(s.handleRunner),
-		"PUT " + runner:    s.workspaceRoute(s.handleRunner),
-		"DELETE " + runner: s.workspaceRoute(s.handleRunner),
+		"GET " + runners:             s.workspaceRoute(s.handleListRunners),
+		"POST " + runners:            s.workspaceRoute(s.handleCreateRunner),
+		"GET " + runner:              s.workspaceRoute(s.handleRunner),
+		"PUT " + runner:              s.workspaceRoute(s.handleRunner),
+		"DELETE " + runner:           s.workspaceRoute(s.handleRunner),
+		"GET " + repositoryRunners:   s.repositoryRoute(repositoryRunnersNotFoundSample, handleListRepositoryRunners),
+		"POST " + repositoryRunners:  s.repositoryRoute(repositoryRunnersNotFoundSample, handleCreateRepositoryRunner),
+		"GET " + repositoryRunner:    s.repositoryRoute(repositoryRunnersNotFoundSample, handleRepositoryRunner),
+		"PUT " + repositoryRunner:    s.repositoryRoute(repositoryRunnersNotFoundSample, handleRepositoryRunner),
+		"DELETE " + repositoryRunner: s.repositoryRoute(repositoryRunnersNotFoundSample, handleRepositoryRunner),
 	}
 }
 
-// handleCreateRunner stores a runner with the body's name and labels and answers it with its OAuth
-// client's secret, which no other answer holds.
+// handleCreateRunner creates a runner in the workspace.
 func (s *Server) handleCreateRunner(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	s.runners[workspace.UUID] = createRunner(w, r, s.runners[workspace.UUID], runnerNameMissingSample)
+}
+
+// handleRunner serves a read, an update and a delete of a workspace's runner.
+func (s *Server) handleRunner(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+	s.runners[workspace.UUID] = serveRunner(w, r, s.runners[workspace.UUID], runnerNameMissingSample)
+}
+
+// handleCreateRepositoryRunner creates a runner in the repository, whose delete takes it along.
+func handleCreateRepositoryRunner(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	repository.runners = createRunner(w, r, repository.runners, repositoryRunnerNameMissingSample)
+}
+
+// handleRepositoryRunner serves a read, an update and a delete of a repository's runner.
+func handleRepositoryRunner(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	repository.runners = serveRunner(w, r, repository.runners, repositoryRunnerNameMissingSample)
+}
+
+// handleListRepositoryRunners lists a repository's runners, which the workspace's list leaves out.
+func handleListRepositoryRunners(w http.ResponseWriter, r *http.Request, repository *storedRepository) {
+	listRunners(w, r, repository.runners)
+}
+
+// createRunner adds a runner with the body's name and labels to runners and answers it with its OAuth
+// client's secret, which no other answer holds; a body without a name answers nameMissing.
+func createRunner(w http.ResponseWriter, r *http.Request, runners []models.PipelineRunner, nameMissing []byte) []models.PipelineRunner {
 	request, ok := decodeBody[runnerRequest](w, r, "runner")
 	if !ok {
-		return
+		return runners
 	}
 
-	labels, refusal := checkRunner(request)
+	labels, refusal := checkRunner(request, nameMissing)
 	if refusal != nil {
 		writeSample(w, refusal)
-		return
+		return runners
 	}
 
 	runner := NewRunner()
@@ -82,46 +121,49 @@ func (s *Server) handleCreateRunner(w http.ResponseWriter, r *http.Request, work
 	runner.Labels = labels
 	runner.OAuthClient.ID = fmt.Sprintf("client-id-%d", id)
 	runner.CreatedOn, runner.UpdatedOn, runner.State.UpdatedOn = now, now, now
-	s.runners[workspace.UUID] = append(s.runners[workspace.UUID], runner)
 
 	answer := runner
 	answer.OAuthClient.Secret = fmt.Sprintf("fake-runner-secret-%d", id)
 	writeJSON(w, http.StatusOK, answer)
+
+	return append(runners, runner)
 }
 
-// handleRunner serves a runner's read, update and delete.
-func (s *Server) handleRunner(w http.ResponseWriter, r *http.Request, workspace models.Workspace) {
+// serveRunner serves a read, an update and a delete of the runner the path names among runners, and
+// returns runners as they are after it; an update without a name answers nameMissing.
+func serveRunner(w http.ResponseWriter, r *http.Request, runners []models.PipelineRunner, nameMissing []byte) []models.PipelineRunner {
 	uuid := r.PathValue("runner_uuid")
-	runners := s.runners[workspace.UUID]
 	index := slices.IndexFunc(runners, func(runner models.PipelineRunner) bool { return runner.UUID == uuid })
 	if index < 0 {
 		writeChangedSample(w, runnerNotFoundSample, func(body map[string]any) {
 			body["message"] = fmt.Sprintf("Runner with the uuid %s not found.", uuid)
 		})
 
-		return
+		return runners
 	}
 
 	switch r.Method {
 	case http.MethodGet:
 		writeJSON(w, http.StatusOK, runners[index])
 	case http.MethodPut:
-		updateRunner(w, r, &runners[index])
+		updateRunner(w, r, &runners[index], nameMissing)
 	default:
-		s.runners[workspace.UUID] = slices.Delete(runners, index, index+1)
+		runners = slices.Delete(runners, index, index+1)
 		w.WriteHeader(http.StatusNoContent)
 	}
+
+	return runners
 }
 
 // updateRunner stores the body's name and labels in runner and answers the runner as it was, without
 // its version, as Bitbucket often does. A body's state is ignored, as Bitbucket ignores it.
-func updateRunner(w http.ResponseWriter, r *http.Request, runner *models.PipelineRunner) {
+func updateRunner(w http.ResponseWriter, r *http.Request, runner *models.PipelineRunner, nameMissing []byte) {
 	request, ok := decodeBody[runnerRequest](w, r, "runner")
 	if !ok {
 		return
 	}
 
-	labels, refusal := checkRunner(request)
+	labels, refusal := checkRunner(request, nameMissing)
 	if refusal != nil {
 		writeSample(w, refusal)
 		return
@@ -136,11 +178,12 @@ func updateRunner(w http.ResponseWriter, r *http.Request, runner *models.Pipelin
 }
 
 // checkRunner returns the labels Bitbucket stores for a runner's request, without repeats, with
-// self.hosted added when missing and linux when no platform is named, or the sample refusing it.
-func checkRunner(request runnerRequest) ([]string, []byte) {
+// self.hosted added when missing and linux when no platform is named, or the sample refusing it:
+// nameMissing for a request without a name.
+func checkRunner(request runnerRequest, nameMissing []byte) ([]string, []byte) {
 	switch {
 	case request.Name == nil:
-		return nil, runnerNameMissingSample
+		return nil, nameMissing
 	case *request.Name == "":
 		return nil, runnerNameEmptySample
 	case len(utf16.Encode([]rune(*request.Name))) > runnerNameLength:

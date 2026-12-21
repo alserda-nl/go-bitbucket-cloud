@@ -92,6 +92,8 @@ type storedRepository struct {
 	// deploymentVariables are its deployment environments' variables by the environment's UUID in
 	// lowercase, which Bitbucket does not check: a deleted environment's variables are still listed.
 	deploymentVariables map[string]*variables
+	// runners are its self-hosted runners, oldest first, which its delete takes along.
+	runners []models.PipelineRunner
 	// environments are its deployment environments, oldest first.
 	environments []models.DeploymentEnvironment
 	// hiddenEnvironmentLists counts, by the environment's UUID in lowercase, the list requests that still
@@ -445,7 +447,8 @@ func (s *Server) nameTaken(workspace models.Workspace, name string) bool {
 	return false
 }
 
-// handleDeleteRepository deletes the repository the path names, with its variables and environments.
+// handleDeleteRepository deletes the repository the path names, with its variables, environments and
+// runners.
 func (s *Server) handleDeleteRepository(w http.ResponseWriter, _ *http.Request, repository *storedRepository) {
 	delete(s.repositories[repository.repository.Workspace.UUID], repository.repository.Slug)
 	w.WriteHeader(http.StatusNoContent)

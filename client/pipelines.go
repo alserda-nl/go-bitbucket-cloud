@@ -160,6 +160,40 @@ func (a *PipelinesArea) DeleteWorkspaceRunner(ctx context.Context, workspace, ru
 	return a.client.call(ctx, http.MethodDelete, append(workspaceRunners(workspace), runnerUUID), nil, nil, nil)
 }
 
+// ListRepositoryRunners returns a repository's self-hosted runners, newest first as Bitbucket orders
+// them: all of them unless a ListOption says otherwise. The workspace's runners are not among them. An
+// API token needs the scope read:runner:bitbucket.
+func (a *PipelinesArea) ListRepositoryRunners(ctx context.Context, workspace, repoSlug string, opts ...ListOption) ([]models.PipelineRunner, error) {
+	return list[models.PipelineRunner](ctx, a.client, repositoryRunners(workspace, repoSlug), runnersLargestPage, opts)
+}
+
+// CreateRepositoryRunner creates a self-hosted runner in a repository; deleting the repository deletes
+// it. Only this answer holds the runner's OAuth client secret, which a runner process needs to register.
+// An API token needs the scopes read:runner:bitbucket and write:runner:bitbucket.
+func (a *PipelinesArea) CreateRepositoryRunner(ctx context.Context, workspace, repoSlug string, runner models.PipelineRunnerRequest) (*models.PipelineRunner, error) {
+	return callFor[models.PipelineRunner](ctx, a.client, http.MethodPost, repositoryRunners(workspace, repoSlug), runner)
+}
+
+// GetRepositoryRunner reads a repository's runner by its UUID in braces, without its OAuth client
+// secret. One that is not there, or is another repository's or the workspace's, fails with an error
+// matching ErrNotFound. An API token needs the scope read:runner:bitbucket.
+func (a *PipelinesArea) GetRepositoryRunner(ctx context.Context, workspace, repoSlug, runnerUUID string) (*models.PipelineRunner, error) {
+	return callFor[models.PipelineRunner](ctx, a.client, http.MethodGet, append(repositoryRunners(workspace, repoSlug), runnerUUID), nil)
+}
+
+// UpdateRepositoryRunner replaces a repository runner's name and labels. Bitbucket can answer with the
+// runner as it was before the change, so read it again for the new one. An API token needs the scopes
+// read:runner:bitbucket and write:runner:bitbucket.
+func (a *PipelinesArea) UpdateRepositoryRunner(ctx context.Context, workspace, repoSlug, runnerUUID string, runner models.PipelineRunnerRequest) (*models.PipelineRunner, error) {
+	return callFor[models.PipelineRunner](ctx, a.client, http.MethodPut, append(repositoryRunners(workspace, repoSlug), runnerUUID), runner)
+}
+
+// DeleteRepositoryRunner deletes a repository's runner. One that is not there fails with an error
+// matching ErrNotFound. An API token needs the scope write:runner:bitbucket.
+func (a *PipelinesArea) DeleteRepositoryRunner(ctx context.Context, workspace, repoSlug, runnerUUID string) error {
+	return a.client.call(ctx, http.MethodDelete, append(repositoryRunners(workspace, repoSlug), runnerUUID), nil, nil, nil)
+}
+
 // CreateSchedule creates a schedule in a repository. Bitbucket makes the same schedule twice and refuses
 // a repository's 101st with 403. An API token needs the scopes read:pipeline:bitbucket and
 // write:pipeline:bitbucket.
@@ -272,6 +306,11 @@ func deploymentVariables(workspace, repoSlug, environmentUUID string) []string {
 // workspaceRunners is the path of a workspace's runners.
 func workspaceRunners(workspace string) []string {
 	return apiPath("workspaces", workspace, "pipelines-config", "runners")
+}
+
+// repositoryRunners is the path of a repository's runners.
+func repositoryRunners(workspace, repoSlug string) []string {
+	return apiPath("repositories", workspace, repoSlug, "pipelines-config", "runners")
 }
 
 // schedules is the path of a repository's schedules.

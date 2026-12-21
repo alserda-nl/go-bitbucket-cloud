@@ -1,0 +1,9 @@
+{
+  "body": {
+    "arguments": {},
+    "key": "agent-service.request.bad-request",
+    "message": "Cannot build RepositoryRunner, some of required attributes are not set [name]"
+  },
+  "content_type": "application/json; charset=utf-8",
+  "status": 400
+}
