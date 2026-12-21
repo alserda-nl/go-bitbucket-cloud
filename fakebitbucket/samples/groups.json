@@ -1,0 +1,117 @@
+[
+  {
+    "auto_add": false,
+    "email_forwarding_disabled": false,
+    "members": [
+      {
+        "account_id": "557058:00000000-0000-4000-8000-000000000001",
+        "avatar": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png",
+        "display_name": "name-2",
+        "is_active": true,
+        "is_staff": false,
+        "is_team": false,
+        "nickname": "name-2",
+        "resource_uri": "/api/1.0/users/%7B00000000-0000-4000-8000-000000000002%7D",
+        "uuid": "{00000000-0000-4000-8000-000000000002}"
+      },
+      {
+        "account_id": "557058:00000000-0000-4000-8000-000000000003",
+        "avatar": "https://avatar-management--avatars.us-west-2.prod.public.atl-paas.net/initials/xx-4.png",
+        "display_name": "name-2",
+        "is_active": true,
+        "is_staff": false,
+        "is_team": false,
+        "nickname": "name-2",
+        "resource_uri": "/api/1.0/users/%7B00000000-0000-4000-8000-000000000004%7D",
+        "uuid": "{00000000-0000-4000-8000-000000000004}"
+      }
+    ],
+    "name": "bitbucket-users-name-5",
+    "owner": {
+      "account_id": null,
+      "avatar": "https://bitbucket.org/account/name-6/avatar/?ts=1791660538",
+      "display_name": "name-5",
+      "is_team": true,
+      "nickname": "name-6",
+      "resource_uri": "/1.0/users/%7B00000000-0000-4000-8000-000000000005%7D",
+      "uuid": "{00000000-0000-4000-8000-000000000005}"
+    },
+    "permission": null,
+    "slug": "00000000-0000-4000-8000-000000000006"
+  },
+  {
+    "auto_add": false,
+    "email_forwarding_disabled": false,
+    "members": [],
+    "name": "bitbucket-user-access-admins-name-5",
+    "owner": {
+      "account_id": null,
+      "avatar": "https://bitbucket.org/account/name-6/avatar/?ts=1791660538",
+      "display_name": "name-5",
+      "is_team": true,
+      "nickname": "name-6",
+      "resource_uri": "/1.0/users/%7B00000000-0000-4000-8000-000000000005%7D",
+      "uuid": "{00000000-0000-4000-8000-000000000005}"
+    },
+    "permission": null,
+    "slug": "00000000-0000-4000-8000-000000000007"
+  },
+  {
+    "auto_add": false,
+    "email_forwarding_disabled": false,
+    "members": [
+      {
+        "account_id": "557058:00000000-0000-4000-8000-000000000001",
+        "avatar": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png",
+        "display_name": "name-2",
+        "is_active": true,
+        "is_staff": false,
+        "is_team": false,
+        "nickname": "name-2",
+        "resource_uri": "/api/1.0/users/%7B00000000-0000-4000-8000-000000000002%7D",
+        "uuid": "{00000000-0000-4000-8000-000000000002}"
+      }
+    ],
+    "name": "bitbucket-admins-name-5",
+    "owner": {
+      "account_id": null,
+      "avatar": "https://bitbucket.org/account/name-6/avatar/?ts=1791660538",
+      "display_name": "name-5",
+      "is_team": true,
+      "nickname": "name-6",
+      "resource_uri": "/1.0/users/%7B00000000-0000-4000-8000-000000000005%7D",
+      "uuid": "{00000000-0000-4000-8000-000000000005}"
+    },
+    "permission": null,
+    "slug": "00000000-0000-4000-8000-000000000008"
+  },
+  {
+    "auto_add": false,
+    "email_forwarding_disabled": false,
+    "members": [
+      {
+        "account_id": "557058:00000000-0000-4000-8000-000000000001",
+        "avatar": "https://secure.gravatar.com/avatar/00000000000000000000000000000000?d=https%3A%2F%2Favatar-management--avatars.us-west-2.prod.public.atl-paas.net%2Finitials%2Fxx-0.png",
+        "display_name": "name-2",
+        "is_active": true,
+        "is_staff": false,
+        "is_team": false,
+        "nickname": "name-2",
+        "resource_uri": "/api/1.0/users/%7B00000000-0000-4000-8000-000000000002%7D",
+        "uuid": "{00000000-0000-4000-8000-000000000002}"
+      }
+    ],
+    "name": "org-admins",
+    "owner": {
+      "account_id": null,
+      "avatar": "https://bitbucket.org/account/name-6/avatar/?ts=1791660538",
+      "display_name": "name-5",
+      "is_team": true,
+      "nickname": "name-6",
+      "resource_uri": "/1.0/users/%7B00000000-0000-4000-8000-000000000005%7D",
+      "uuid": "{00000000-0000-4000-8000-000000000005}"
+    },
+    "permission": null,
+    "slug": "00000000-0000-4000-8000-000000000009"
+  }
+]

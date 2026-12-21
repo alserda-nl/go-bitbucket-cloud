@@ -126,6 +126,8 @@ Each file here is an answer Bitbucket Cloud gave in the maintainers' test worksp
 | `errors/variable-secured-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `errors/variable-value-required.json` | `POST /2.0/workspaces/{workspace}/pipelines-config/variables` | nothing |
 | `forked-repository.json` | `POST /2.0/repositories/{workspace}/{repo_slug}/forks` | 4 UUIDs, 5 names, 1 project name |
+| `group-members.json` | `GET /1.0/groups/{workspace}/{group_slug}/members` | 4 UUIDs, 4 names, 1 error ID, 2 avatars |
+| `groups.json` | `GET /1.0/groups/{workspace}` | 9 UUIDs, 6 names, 1 error ID, 4 avatars |
 | `hook-events-repository.json` | `GET /2.0/hook_events/{subject_type}` | 24 descriptions |
 | `hook-events-workspace.json` | `GET /2.0/hook_events/{subject_type}` | 29 descriptions |
 | `oauth-token.json` | `POST https://bitbucket.org/site/oauth2/access_token` | hand-written: Atlassian's OAuth 2.0 documentation and changelog: one hour, no refresh token for the client credentials grant and `scope` instead of `scopes` since 2026-05-04 |
