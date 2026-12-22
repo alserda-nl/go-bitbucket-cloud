@@ -47,7 +47,7 @@ func withUnrepeatable(ctx context.Context) context.Context {
 }
 
 // retryTransport sends each request in its turn, and again when the answer allows it. A 429 is tried
-// again until Bitbucket answers otherwise, while no other request goes, and a 500, 502, 503 or 504 at
+// again until Bitbucket answers otherwise, while other requests wait, and a 500, 502, 503 or 504 at
 // most maxRetries times. A connection error is not tried again.
 type retryTransport struct {
 	// next sends each attempt.
@@ -75,6 +75,16 @@ type sending struct {
 	sent int
 	// status is its last answer's status, 0 before the first.
 	status int
+}
+
+// failed adds the attempt's number and the last answer's status to err, unless nothing was answered yet.
+func (s *sending) failed(attempt int, err error) error {
+	if s.status == 0 {
+		return err
+	}
+
+	// Without its *url.Error, which would make a later withoutURL drop this text with it.
+	return fmt.Errorf("attempt %d, after a %d: %w", attempt, s.status, withoutURL(err))
 }
 
 // RoundTrip sends the request, again while the answer allows it, and returns the last answer; a
@@ -115,13 +125,13 @@ func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 }
 
-// sendInTurn sends s when its turn comes and returns the answer. After a 429 it keeps the turn, so
-// nothing else goes, and tries again until Bitbucket answers otherwise or the client gives up.
+// sendInTurn sends s when its turn comes and returns the answer. After a 429 it takes the turn and
+// keeps it, and tries again until Bitbucket answers otherwise or the client gives up.
 func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	ctx := s.req.Context()
 	if err := r.turns.wait(ctx); err != nil {
 		closeBody(s.req)
-		return nil, err
+		return nil, s.failed(s.sent+1, err)
 	}
 
 	response, err := r.send(s)
@@ -133,6 +143,9 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 		return nil, fmt.Errorf("waiting to send it again after a 429: %w", err)
 	}
 	defer r.turns.turn.release()
+
+	r.turns.kept.Store(true)
+	defer r.turns.kept.Store(false)
 
 	for r.waitsOut(response) && r.turns.refusals.Load() < mostRefusals {
 		// A body that cannot be sent again makes this answer the last.
@@ -166,12 +179,7 @@ func (r *retryTransport) send(s *sending) (*http.Response, error) {
 	s.sent++
 	response, err := r.next.RoundTrip(withAttempt(s.req, s.sent))
 	if err != nil {
-		if s.status != 0 {
-			// Without its *url.Error, which would make a later withoutURL drop this text with it.
-			err = fmt.Errorf("attempt %d, after a %d: %w", s.sent, s.status, withoutURL(err))
-		}
-
-		return nil, err
+		return nil, s.failed(s.sent, err)
 	}
 
 	s.status = response.StatusCode
@@ -232,16 +240,19 @@ func (r *retryTransport) waitFor(retry int, response *http.Response) time.Durati
 }
 
 // refusalWait returns the wait before a refused request is tried again: firstRefusalWait, doubled for
-// each try in a row that was refused and capped at longestRefusalWait, or a longer Retry-After.
+// each try in a row that was refused and capped at longestRefusalWait, or a longer Retry-After, and
+// never less than the rate asks for.
 func (r *retryTransport) refusalWait(response *http.Response) time.Duration {
 	asked, _ := retryAfter(response.Header.Get("Retry-After"))
 
-	return max(asked, r.jitter(min(firstRefusalWait<<r.turns.refusals.Load(), longestRefusalWait)))
+	doubled := r.jitter(min(firstRefusalWait<<r.turns.refusals.Load(), longestRefusalWait))
+
+	return max(asked, doubled, time.Until(r.turns.next))
 }
 
-// jitter returns wait plus or minus 20 percent.
+// jitter returns wait plus or minus 20 percent, in whole milliseconds, as errors and the log show it.
 func (r *retryTransport) jitter(wait time.Duration) time.Duration {
-	return time.Duration(float64(wait) * (0.8 + 0.4*r.randFloat()))
+	return time.Duration(float64(wait) * (0.8 + 0.4*r.randFloat())).Round(time.Millisecond)
 }
 
 // logWait says why nothing goes for wait. Only the 429 of Bitbucket's limit on bursts has the header

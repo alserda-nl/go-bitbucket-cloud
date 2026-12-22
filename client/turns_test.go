@@ -92,6 +92,20 @@ func TestRateLimit_ARefusedRequestIsTriedAgainAlone(t *testing.T) {
 	})
 }
 
+func TestRateLimit_ATryAfterA429KeepsToTheRate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(refuses("/2.0/a", 1))
+		client := newClockedClient(t, bitbucket, WithRateLimit(1))
+		// The shortest wait, 800 milliseconds, ends before the next second does.
+		client.httpClient.Transport.(*retryTransport).randFloat = func() float64 { return 0 }
+
+		callAll(t, client, "a", "b")
+
+		assert.Equal(t, []string{"/2.0/a", "/2.0/b", "/2.0/a"}, bitbucket.paths)
+		assert.Equal(t, []time.Duration{0, time.Second, 2 * time.Second}, bitbucket.times)
+	})
+}
+
 func TestRateLimit_RefusedRequestsGoBeforeTheOnesNotSentYet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		bitbucket := newClockedBitbucket(func(path string, nth int) *http.Response {
@@ -211,13 +225,13 @@ func TestRateLimit_AContextEndsEveryWait(t *testing.T) {
 			expected: "bitbucket: GET /2.0/b: waiting to send it again after a 429: context deadline exceeded",
 		},
 		{
-			name:     "first in line while Bitbucket refuses another request",
+			name:     "first in line, before the refused request is tried again",
 			path:     "d",
-			timeout:  2 * time.Second,
+			timeout:  500 * time.Millisecond,
 			expected: "bitbucket: GET /2.0/d: waiting for its turn while Bitbucket answers 429: context deadline exceeded",
 		},
 		{
-			name:     "further back in line",
+			name:     "further back in line, after it was refused again",
 			path:     "e",
 			timeout:  2 * time.Second,
 			expected: "bitbucket: GET /2.0/e: waiting for its turn while Bitbucket answers 429: context deadline exceeded",
@@ -275,7 +289,8 @@ func TestRateLimit_AContextEndsEveryWait(t *testing.T) {
 
 func TestRateLimit_AContextEndsTheWaitForTheNextSend(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		client := newClockedClient(t, newClockedBitbucket(alwaysOK), WithRateLimit(1))
+		// The 429 that a got is over once a is answered, so b's error does not name it.
+		client := newClockedClient(t, newClockedBitbucket(refuses("/2.0/a", 1)), WithRateLimit(1))
 		require.NoError(t, callOne(t.Context(), client, "a"))
 		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 		defer cancel()
@@ -283,6 +298,26 @@ func TestRateLimit_AContextEndsTheWaitForTheNextSend(t *testing.T) {
 		err := callOne(ctx, client, "b")
 
 		assert.EqualError(t, err, "bitbucket: GET /2.0/b: waiting for its turn: context deadline exceeded")
+	})
+}
+
+func TestRateLimit_AContextThatEndsTheWaitForATurnAfterA5xxNamesIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(path string, _ int) *http.Response {
+			if path == "/2.0/a" {
+				return stubResponse(http.StatusServiceUnavailable, nil, "")
+			}
+
+			return refusal()
+		})
+		client := newClockedClient(t, bitbucket)
+		go func() { _ = callOne(t.Context(), client, "b") }()
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+		defer cancel()
+
+		err := callOne(ctx, client, "a")
+
+		assert.EqualError(t, err, "bitbucket: GET /2.0/a: attempt 2, after a 503: waiting for its turn while Bitbucket answers 429: context deadline exceeded")
 	})
 }
 
@@ -327,6 +362,24 @@ func TestRateLimit_WaitsForALongerRetryAfter(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestRateLimit_ALongRetryAfterEndsTheTries(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(_ string, nth int) *http.Response {
+			if nth == 1 {
+				return refusal()
+			}
+
+			return stubResponse(http.StatusTooManyRequests, http.Header{"Retry-After": {"61"}}, "")
+		})
+		client := newClockedClient(t, bitbucket)
+
+		err := callOne(t.Context(), client, "a")
+
+		assert.EqualError(t, err, "bitbucket: GET /2.0/a: 429 Too Many Requests (after 2 attempts)")
+		assert.Len(t, bitbucket.paths, 2)
+	})
 }
 
 func TestRateLimit_ClosesARefusedAnswerBeforeItWaits(t *testing.T) {

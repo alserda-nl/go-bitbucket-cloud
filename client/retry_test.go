@@ -450,7 +450,7 @@ func TestRetryTransport_WaitsWithinTwentyPercent(t *testing.T) {
 			longest := testCase.wait()
 
 			assert.Equal(t, 800*time.Millisecond, shortest, "the shortest first wait %s", testCase.name)
-			assert.InDelta(t, float64(1200*time.Millisecond), float64(longest), float64(time.Millisecond), "the longest first wait %s", testCase.name)
+			assert.Equal(t, 1200*time.Millisecond, longest, "the longest first wait %s, in whole milliseconds", testCase.name)
 		})
 	}
 }

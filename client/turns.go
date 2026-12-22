@@ -8,7 +8,7 @@ import (
 )
 
 // turns lets the requests of a Client go one at a time and evenly spaced. A request that got a 429
-// takes the turn and keeps it, so nothing else goes until Bitbucket answers it.
+// takes the turn and keeps it until Bitbucket answers it; only the first in line can go before it.
 type turns struct {
 	// line is held by the first request in line, so only that one can still go before a refused one.
 	line lock
@@ -18,6 +18,8 @@ type turns struct {
 	spacing time.Duration
 	// next is when the next request may go; only the holder of turn uses it.
 	next time.Time
+	// kept says a request that got a 429 has the turn.
+	kept atomic.Bool
 	// refusals counts the tries in a row that got another 429; any other answer starts it again.
 	refusals atomic.Int32
 }
@@ -60,7 +62,7 @@ func (t *turns) spaceNext() {
 
 // ended is the error of a request whose context ended with cause before its turn came.
 func (t *turns) ended(cause error) error {
-	if t.refusals.Load() > 0 {
+	if t.kept.Load() {
 		return fmt.Errorf("waiting for its turn while Bitbucket answers 429: %w", cause)
 	}
 
