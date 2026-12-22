@@ -22,6 +22,8 @@ type turns struct {
 	kept atomic.Bool
 	// refusals counts the tries in a row that got another 429; any other answer starts it again.
 	refusals atomic.Int32
+	// waited is how long those tries waited together, once there are any; only the holder of turn uses it.
+	waited time.Duration
 }
 
 // newTurns returns the turns of a Client that sends perSecond requests a second at most, or without a
@@ -58,6 +60,15 @@ func (t *turns) wait(ctx context.Context) error {
 // spaceNext makes the next request wait its spacing from now; the caller holds the turn.
 func (t *turns) spaceNext() {
 	t.next = time.Now().Add(t.spacing)
+}
+
+// refused counts a try that got another 429 after wait; the caller holds the turn.
+func (t *turns) refused(wait time.Duration) {
+	if t.refusals.Add(1) == 1 {
+		t.waited = 0
+	}
+
+	t.waited += wait
 }
 
 // ended is the error of a request whose context ended with cause before its turn came.

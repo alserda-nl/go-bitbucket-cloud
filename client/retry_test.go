@@ -258,44 +258,61 @@ func TestRetryTransport_WaitsWhatTheAnswerAsksFor(t *testing.T) {
 	assert.Len(t, next.requests, 2)
 }
 
-func TestRetryTransport_ReturnsTheAnswerAtOnceAfterARetryAfterAboveAMinute(t *testing.T) {
+func TestRetryTransport_ReturnsTheAnswerAtOnceAfterALongRetryAfter(t *testing.T) {
 	cases := []struct {
 		name       string
+		status     int
 		retryAfter string
 	}{
 		{
-			name:       "61 seconds",
+			name:       "a 503 with 61 seconds",
+			status:     http.StatusServiceUnavailable,
 			retryAfter: "61",
 		},
 		{
-			name:       "more seconds than a time.Duration holds",
+			name:       "a 503 with more seconds than a time.Duration holds",
+			status:     http.StatusServiceUnavailable,
 			retryAfter: "9223372037",
 		},
 		{
-			name:       "a date two minutes away",
+			name:       "a 503 with a date two minutes away",
+			status:     http.StatusServiceUnavailable,
 			retryAfter: time.Now().Add(2 * time.Minute).UTC().Format(http.TimeFormat),
+		},
+		{
+			name:       "a 429 with a second more than the rate limit timeout",
+			status:     http.StatusTooManyRequests,
+			retryAfter: "301",
+		},
+		{
+			name:       "a 429 with more seconds than a time.Duration holds",
+			status:     http.StatusTooManyRequests,
+			retryAfter: "9223372037",
+		},
+		{
+			name:       "a 429 with a date six minutes away",
+			status:     http.StatusTooManyRequests,
+			retryAfter: time.Now().Add(6 * time.Minute).UTC().Format(http.TimeFormat),
 		},
 	}
 
 	for _, testCase := range cases {
-		for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
-			t.Run(fmt.Sprintf("a %d with %s", status, testCase.name), func(t *testing.T) {
-				next := &recordingTransport{responses: []*http.Response{
-					stubResponse(status, http.Header{"Retry-After": {testCase.retryAfter}}, ""),
-					stubResponse(http.StatusOK, nil, ""),
-				}}
-				ctx, cancel := context.WithTimeout(t.Context(), time.Second)
-				defer cancel()
-				request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.bitbucket.org/2.0/thing", nil)
-				require.NoError(t, err)
+		t.Run(testCase.name, func(t *testing.T) {
+			next := &recordingTransport{responses: []*http.Response{
+				stubResponse(testCase.status, http.Header{"Retry-After": {testCase.retryAfter}}, ""),
+				stubResponse(http.StatusOK, nil, ""),
+			}}
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.bitbucket.org/2.0/thing", nil)
+			require.NoError(t, err)
 
-				response, err := newRetries(next, 3).RoundTrip(request)
-				require.NoError(t, err)
+			response, err := newRetries(next, 3).RoundTrip(request)
+			require.NoError(t, err)
 
-				assert.Equal(t, status, response.StatusCode, "RoundTrip should return the %d at once after a Retry-After of %s", status, testCase.name)
-				assert.Len(t, next.requests, 1, "RoundTrip should send one attempt after a Retry-After of %s", testCase.name)
-			})
-		}
+			assert.Equal(t, testCase.status, response.StatusCode, "RoundTrip should return %s at once", testCase.name)
+			assert.Len(t, next.requests, 1, "RoundTrip should send one attempt after %s", testCase.name)
+		})
 	}
 }
 
@@ -437,7 +454,9 @@ func TestRetryTransport_WaitsWithinTwentyPercent(t *testing.T) {
 		{
 			name: "after a 429",
 			wait: func() time.Duration {
-				return retries.refusalWait(stubResponse(http.StatusTooManyRequests, nil, ""))
+				wait, _ := retries.refusalWait(time.Time{})
+
+				return wait
 			},
 		},
 	}

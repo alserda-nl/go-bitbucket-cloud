@@ -16,12 +16,11 @@ import (
 // longestWait caps the doubling wait after a 5xx.
 const longestWait = 5 * time.Second
 
-// How the client rides out a 429: the wait before the refused request is tried again, what that
-// doubles up to while its tries are refused too, and how many of those in a row make it give up.
+// How the client rides out a 429: the wait before the refused request is tried again, and what that
+// doubles up to while its tries are refused too.
 const (
 	firstRefusalWait   = time.Second
 	longestRefusalWait = time.Minute
-	mostRefusals       = 10
 )
 
 // attemptKey carries an attempt's number in its request's context, for the log and for
@@ -58,6 +57,8 @@ type retryTransport struct {
 	maxRetries int
 	// firstWait is the wait after the first 5xx, doubled for each one after it.
 	firstWait time.Duration
+	// rateLimitTimeout is how long refused requests wait together before a 429 is returned.
+	rateLimitTimeout time.Duration
 	// repeatable says every request through it can be sent twice without harm, as the OAuth token
 	// request can: a POST is then tried again after a 5xx too.
 	repeatable bool
@@ -75,6 +76,8 @@ type sending struct {
 	sent int
 	// status is its last answer's status, 0 before the first.
 	status int
+	// notBefore is when the Retry-After of its last 429 ends.
+	notBefore time.Time
 }
 
 // failed adds the attempt's number and the last answer's status to err, unless nothing was answered yet.
@@ -88,8 +91,8 @@ func (s *sending) failed(attempt int, err error) error {
 }
 
 // RoundTrip sends the request, again while the answer allows it, and returns the last answer; a
-// context that ends during a wait fails it. An answer whose Retry-After asks for more than
-// longestRetryAfter is returned at once.
+// context that ends during a wait fails it. A Retry-After above longestRetryAfter after a 5xx, or above
+// what rateLimitTimeout leaves after a 429, returns that answer at once.
 func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	maxRetries := r.maxRetries
 	if req.Context().Value(oneAttemptKey{}) != nil {
@@ -135,7 +138,7 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	}
 
 	response, err := r.send(s)
-	if err != nil || !r.waitsOut(response) {
+	if err != nil || !r.waitsOut(s) {
 		return response, err
 	}
 
@@ -147,14 +150,18 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	r.turns.kept.Store(true)
 	defer r.turns.kept.Store(false)
 
-	for r.waitsOut(response) && r.turns.refusals.Load() < mostRefusals {
+	for r.waitsOut(s) {
+		wait, inTime := r.refusalWait(s.notBefore)
+		if !inTime {
+			return response, nil
+		}
+
 		// A body that cannot be sent again makes this answer the last.
 		again, err := rewindRequest(s.req)
 		if err != nil {
 			return response, nil
 		}
 
-		wait := r.refusalWait(response)
 		r.logWait(s.req, response, wait)
 		if err := sleepBefore(again, wait, response.StatusCode); err != nil {
 			return nil, err
@@ -166,7 +173,7 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 			return nil, err
 		}
 		if response.StatusCode == http.StatusTooManyRequests {
-			r.turns.refusals.Add(1)
+			r.turns.refused(wait)
 		}
 	}
 
@@ -184,6 +191,8 @@ func (r *retryTransport) send(s *sending) (*http.Response, error) {
 
 	s.status = response.StatusCode
 	if response.StatusCode == http.StatusTooManyRequests {
+		asked, _ := retryAfter(response.Header.Get("Retry-After"))
+		s.notBefore = time.Now().Add(asked)
 		keepBody(response)
 	} else {
 		r.turns.refusals.Store(0)
@@ -197,12 +206,14 @@ func withAttempt(req *http.Request, attempt int) *http.Request {
 	return req.WithContext(context.WithValue(req.Context(), attemptKey{}, attempt))
 }
 
-// waitsOut reports whether response is a 429 to try again: not when the client never tries again, nor
-// when its Retry-After asks for more than longestRetryAfter.
-func (r *retryTransport) waitsOut(response *http.Response) bool {
-	asked, _ := retryAfter(response.Header.Get("Retry-After"))
+// waitsOut reports whether s got a 429 to try again: not when the client never tries again, nor when the
+// Retry-After asks for more than rateLimitTimeout.
+func (r *retryTransport) waitsOut(s *sending) bool {
+	if s.status != http.StatusTooManyRequests || r.maxRetries == 0 || r.rateLimitTimeout == 0 {
+		return false
+	}
 
-	return response.StatusCode == http.StatusTooManyRequests && r.maxRetries > 0 && asked <= longestRetryAfter
+	return time.Until(s.notBefore) <= r.rateLimitTimeout
 }
 
 // retryable reports whether status is a 5xx worth another attempt. A POST, and a request
@@ -231,23 +242,38 @@ func (r *retryTransport) waitFor(retry int, response *http.Response) time.Durati
 		return wait
 	}
 
-	wait := min(r.firstWait, longestWait)
-	for range retry - 1 {
-		wait = min(2*wait, longestWait)
-	}
-
-	return r.jitter(wait)
+	return r.jitter(doubled(r.firstWait, longestWait, retry-1))
 }
 
-// refusalWait returns the wait before a refused request is tried again: firstRefusalWait, doubled for
-// each try in a row that was refused and capped at longestRefusalWait, or a longer Retry-After, and
-// never less than the rate asks for.
-func (r *retryTransport) refusalWait(response *http.Response) time.Duration {
-	asked, _ := retryAfter(response.Header.Get("Retry-After"))
+// refusalWait returns the wait before a refused request is tried again, cut to what rateLimitTimeout
+// leaves of it, or until notBefore when that is longer, and never less than the rate asks for. It
+// reports false when no time is left, or not enough until notBefore. The caller holds the turn.
+func (r *retryTransport) refusalWait(notBefore time.Time) (time.Duration, bool) {
+	refusals := int(r.turns.refusals.Load())
+	left := r.rateLimitTimeout
+	if refusals > 0 {
+		left -= r.turns.waited
+	}
 
-	doubled := r.jitter(min(firstRefusalWait<<r.turns.refusals.Load(), longestRefusalWait))
+	// Bitbucket asked for it before the request queued for the turn, which may have taken most of it.
+	asked := time.Until(notBefore).Round(time.Millisecond)
+	if left <= 0 || asked > left {
+		return 0, false
+	}
 
-	return max(asked, doubled, time.Until(r.turns.next))
+	wait := min(r.jitter(doubled(firstRefusalWait, longestRefusalWait, refusals)), left)
+
+	return max(asked, wait, time.Until(r.turns.next)), true
+}
+
+// doubled returns first doubled as many times as times says, longest at most.
+func doubled(first, longest time.Duration, times int) time.Duration {
+	wait := min(first, longest)
+	for range times {
+		wait = min(2*wait, longest)
+	}
+
+	return wait
 }
 
 // jitter returns wait plus or minus 20 percent, in whole milliseconds, as errors and the log show it.
@@ -279,8 +305,8 @@ func (r *retryTransport) logWait(req *http.Request, response *http.Response, wai
 	)
 }
 
-// longestRetryAfter is the longest Retry-After the retries wait for. After a longer one the answer
-// is returned at once: the wait would hold the call, and sending sooner goes against what
+// longestRetryAfter is the longest Retry-After the retries after a 5xx wait for. After a longer one the
+// answer is returned at once: the wait would hold the call, and sending sooner goes against what
 // Bitbucket asked.
 const longestRetryAfter = time.Minute
 

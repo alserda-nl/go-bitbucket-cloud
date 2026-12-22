@@ -17,6 +17,8 @@ const (
 	defaultOAuthTokenURL = "https://bitbucket.org/site/oauth2/access_token" //nolint:gosec // an address, not a credential
 	defaultMaxRetries    = 3
 	defaultRetryWait     = 200 * time.Millisecond
+	// defaultRateLimitTimeout is a chosen number, not one of Bitbucket's.
+	defaultRateLimitTimeout = 5 * time.Minute
 	// defaultRateLimit stays under Bitbucket's limit on bursts, which Atlassian does not document:
 	// about 600 requests a minute.
 	defaultRateLimit = 8
@@ -84,6 +86,8 @@ type config struct {
 	retryWait time.Duration
 	// rateLimit is how many requests go a second at most, set by WithRateLimit; 0 is no limit.
 	rateLimit int
+	// rateLimitTimeout is how long refused requests are tried again, set by WithRateLimitTimeout.
+	rateLimitTimeout time.Duration
 	// logger gets one line per attempt and per wait after a 429, set by WithLogger; nil logs nothing.
 	logger *slog.Logger
 }
@@ -98,6 +102,9 @@ func (c *config) check() error {
 	}
 	if c.rateLimit < 0 {
 		return fmt.Errorf("%w: a rate limit of %d requests a second cannot be negative", ErrInvalidConfig, c.rateLimit)
+	}
+	if c.rateLimitTimeout < 0 {
+		return fmt.Errorf("%w: a rate limit timeout of %s cannot be negative", ErrInvalidConfig, c.rateLimitTimeout)
 	}
 
 	return nil
@@ -144,6 +151,13 @@ func WithRateLimit(perSecond int) Option {
 	return func(c *config) { c.rateLimit = perSecond }
 }
 
+// WithRateLimitTimeout sets how long the Client waits in all while Bitbucket answers nothing but 429,
+// 5 minutes by default, before it returns the 429. 0 returns the first one at once, and a Retry-After
+// that asks for more than is left returns its 429 at once too.
+func WithRateLimitTimeout(timeout time.Duration) Option {
+	return func(c *config) { c.rateLimitTimeout = timeout }
+}
+
 // WithLogger turns logging on, off by default: one line per attempt, the token requests included,
 // at Warn for no answer, a 429 or a 5xx other than 501 and at Debug for any other, and one at Warn
 // per wait after a 429. A line never holds the query, a header or a body, and its duration ends at
@@ -161,12 +175,13 @@ func WithLogger(logger *slog.Logger) Option {
 // Client refuses a redirect that would send a request's body to another scheme or host.
 func New(credential Credential, opts ...Option) (*Client, error) {
 	cfg := config{
-		endpoint:      defaultEndpoint,
-		oauthTokenURL: defaultOAuthTokenURL,
-		httpClient:    &http.Client{},
-		maxRetries:    defaultMaxRetries,
-		retryWait:     defaultRetryWait,
-		rateLimit:     defaultRateLimit,
+		endpoint:         defaultEndpoint,
+		oauthTokenURL:    defaultOAuthTokenURL,
+		httpClient:       &http.Client{},
+		maxRetries:       defaultMaxRetries,
+		retryWait:        defaultRetryWait,
+		rateLimit:        defaultRateLimit,
+		rateLimitTimeout: defaultRateLimitTimeout,
 	}
 	for _, opt := range opts {
 		opt(&cfg)
@@ -280,12 +295,13 @@ func redirectCheck(endpoint *url.URL, callerCheck func(*http.Request, []*http.Re
 // second and what cfg sets.
 func newRetryTransport(next http.RoundTripper, perSecond int, cfg config) *retryTransport {
 	return &retryTransport{
-		next:       next,
-		turns:      newTurns(perSecond),
-		maxRetries: cfg.maxRetries,
-		firstWait:  cfg.retryWait,
-		logger:     cfg.logger,
-		randFloat:  rand.Float64,
+		next:             next,
+		turns:            newTurns(perSecond),
+		maxRetries:       cfg.maxRetries,
+		firstWait:        cfg.retryWait,
+		rateLimitTimeout: cfg.rateLimitTimeout,
+		logger:           cfg.logger,
+		randFloat:        rand.Float64,
 	}
 }
 
