@@ -66,11 +66,11 @@ func TestLogin_TheLogShowsTheTokenRequestsAndTheReadSentAgain(t *testing.T) {
 
 	then.the_project_is_returned("ABC").
 		and().the_log_has_a_line_per_attempt(
-		"method=POST path=/site/oauth2/access_token",
-		"method=GET path=/2.0/workspaces/acme/projects/ABC",
-		"method=GET path=/2.0/workspaces/acme/projects/ABC",
-		"method=POST path=/site/oauth2/access_token",
-		"method=GET path=/2.0/workspaces/acme/projects/ABC",
+		"method=POST path=/site/oauth2/access_token attempt=1",
+		"method=GET path=/2.0/workspaces/acme/projects/ABC attempt=1",
+		"method=GET path=/2.0/workspaces/acme/projects/ABC attempt=1",
+		"method=POST path=/site/oauth2/access_token attempt=1",
+		"method=GET path=/2.0/workspaces/acme/projects/ABC attempt=2",
 	)
 }
 

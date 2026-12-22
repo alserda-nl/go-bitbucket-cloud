@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -48,9 +49,9 @@ func TestVerify_GivesUpAfterMaxAttempts(t *testing.T) {
 	assert.Equal(t, 4, reads)
 }
 
-func TestVerify_SendsEachReadOnce(t *testing.T) {
+func TestVerify_SendsEachReadOnceAfterA5xx(t *testing.T) {
 	// Verify's interval does the waiting, not the client's retries.
-	transport := &recordingTransport{responses: []*http.Response{stubResponse(http.StatusTooManyRequests, nil, "")}}
+	transport := &recordingTransport{responses: []*http.Response{stubResponse(http.StatusServiceUnavailable, nil, "")}}
 	client := newTestClient(t, transport)
 
 	err := Verify(t.Context(), func(ctx context.Context) (bool, error) {
@@ -59,7 +60,21 @@ func TestVerify_SendsEachReadOnce(t *testing.T) {
 	}, WithInterval(0), WithMaxAttempts(3))
 
 	assert.ErrorIs(t, err, ErrNotVerified)
-	assert.Len(t, transport.requests, 3, "Verify's 3 reads of an endless 429 should send 3 requests")
+	assert.Len(t, transport.requests, 3, "Verify's 3 reads of an endless 503 should send 3 requests")
+}
+
+func TestVerify_ARefusedReadIsTriedAgainAsTheSameRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := newClockedClient(t, newClockedBitbucket(refuses("/2.0/a", 3)))
+
+		err := Verify(t.Context(), func(ctx context.Context) (bool, error) {
+			err := callOne(ctx, client, "a")
+
+			return err == nil, err
+		}, WithMaxAttempts(1))
+
+		assert.NoError(t, err)
+	})
 }
 
 func TestVerify_ReadsAgainAfterWhatALaterReadCanChange(t *testing.T) {

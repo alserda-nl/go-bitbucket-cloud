@@ -209,7 +209,7 @@ func TestSend_NamesTheCauseOfAContextThatEndedOverHTTP2(t *testing.T) {
 	server.StartTLS()
 	t.Cleanup(server.Close)
 
-	client, err := New(nil, WithEndpoint(server.URL), WithHTTPClient(server.Client()))
+	client, err := New(nil, WithEndpoint(server.URL), WithHTTPClient(server.Client()), WithRateLimit(0))
 	require.NoError(t, err)
 
 	// A first request opens the connection, so the deadline can only end inside the HTTP/2 round trip.

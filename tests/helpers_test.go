@@ -39,14 +39,15 @@ func noCredential() client.Credential {
 	return nil
 }
 
-// newClient makes a client for the fake that logs in with credential and tries again without
-// waiting.
+// newClient makes a client for the fake that logs in with credential, sends without a limit and tries
+// again after a 5xx without waiting.
 func newClient(t *testing.T, fake *fakebitbucket.Server, credential client.Credential, opts ...client.Option) *client.Client {
 	t.Helper()
 
 	options := append([]client.Option{
 		client.WithEndpoint(fake.URL),
 		client.WithOAuthTokenURL(fmt.Sprintf("%s%s", fake.URL, fakebitbucket.TokenPath)),
+		client.WithRateLimit(0),
 		client.WithRetryWait(0),
 	}, opts...)
 

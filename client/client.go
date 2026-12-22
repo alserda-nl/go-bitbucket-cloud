@@ -17,6 +17,9 @@ const (
 	defaultOAuthTokenURL = "https://bitbucket.org/site/oauth2/access_token" //nolint:gosec // an address, not a credential
 	defaultMaxRetries    = 3
 	defaultRetryWait     = 200 * time.Millisecond
+	// defaultRateLimit stays under Bitbucket's limit on bursts, which Atlassian does not document:
+	// about 600 requests a minute.
+	defaultRateLimit = 8
 	// headerTimeout is how long one attempt waits for the answer's headers: a chosen number, not a
 	// measured one. A whole request has no limit, since a step log can be large; the caller's context
 	// sets the deadline.
@@ -25,7 +28,7 @@ const (
 
 // Client calls Bitbucket Cloud's REST API, with its calls grouped per area as Atlassian's API
 // reference groups them: c.Projects.Get, c.Workspaces.ListProjects. A Client is safe for
-// concurrent use.
+// concurrent use, and all its calls share its rate limit.
 type Client struct {
 	// BranchRestrictions holds the calls of the Branch restrictions group.
 	BranchRestrictions *BranchRestrictionsArea
@@ -58,7 +61,7 @@ type Client struct {
 	// Workspaces holds the calls of the Workspaces group.
 	Workspaces *WorkspacesArea
 
-	// httpClient sends every request through the retries, the login and the log.
+	// httpClient sends every request through the login, the retries and the log.
 	httpClient *http.Client
 	// endpoint is the API's address, without a trailing slash.
 	endpoint *url.URL
@@ -75,12 +78,29 @@ type config struct {
 	oauthTokenURL string
 	// httpClient is the client whose transport the Client wraps, set by WithHTTPClient.
 	httpClient *http.Client
-	// maxRetries is how often an answer that allows it is tried again, set by WithMaxRetries.
+	// maxRetries is how often a 5xx that allows it is tried again, set by WithMaxRetries.
 	maxRetries int
-	// retryWait is the first wait before trying again, set by WithRetryWait.
+	// retryWait is the wait after the first 5xx, set by WithRetryWait.
 	retryWait time.Duration
-	// logger gets one line per attempt, set by WithLogger; nil logs nothing.
+	// rateLimit is how many requests go a second at most, set by WithRateLimit; 0 is no limit.
+	rateLimit int
+	// logger gets one line per attempt and per wait after a 429, set by WithLogger; nil logs nothing.
 	logger *slog.Logger
+}
+
+// check refuses the settings New cannot use, but for the addresses, which New reads itself.
+func (c *config) check() error {
+	if c.httpClient == nil {
+		return fmt.Errorf("%w: the HTTP client cannot be nil", ErrInvalidConfig)
+	}
+	if c.maxRetries < 0 || c.retryWait < 0 {
+		return fmt.Errorf("%w: retries %d and retry wait %s cannot be negative", ErrInvalidConfig, c.maxRetries, c.retryWait)
+	}
+	if c.rateLimit < 0 {
+		return fmt.Errorf("%w: a rate limit of %d requests a second cannot be negative", ErrInvalidConfig, c.rateLimit)
+	}
+
+	return nil
 }
 
 // WithEndpoint sets the API's address, without "/2.0": https://api.bitbucket.org by default. Tests
@@ -98,31 +118,39 @@ func WithOAuthTokenURL(tokenURL string) Option {
 // WithHTTPClient makes the Client send through a copy of httpClient, which stays as it is, every
 // attempt through its transport, if it has one, and every redirect New does not refuse through
 // its CheckRedirect. That transport keeps its own timeouts instead of the 60 seconds an attempt
-// otherwise gets to receive the answer's headers.
+// otherwise gets to receive the answer's headers. A Timeout of httpClient includes the waits for a
+// request's turn and after a 429, which can take minutes.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *config) { c.httpClient = httpClient }
 }
 
-// WithMaxRetries sets how often a call is tried again after a 429, 500, 502, 503 or 504, 3 by
-// default and 0 for never. A POST is tried again after a 429 only, as a 5xx can come after
-// Bitbucket did the work.
+// WithMaxRetries sets how often a call is tried again after a 500, 502, 503 or 504, 3 by default. A
+// POST is not, as a 5xx can come after Bitbucket did the work. 0 is for never, after a 429 too.
 func WithMaxRetries(maxRetries int) Option {
 	return func(c *config) { c.maxRetries = maxRetries }
 }
 
-// WithRetryWait sets the first wait before trying again, 200 milliseconds by default, unless the
+// WithRetryWait sets the wait after a call's first 5xx, 200 milliseconds by default, unless the
 // answer's Retry-After says otherwise: up to a minute, as a longer one returns the answer at once.
-// It doubles per attempt up to 5 seconds, give or take 20 percent, so the defaults wait about 200,
+// It doubles per retry up to 5 seconds, give or take 20 percent, so the defaults wait about 200,
 // 400 and 800 milliseconds; 0 tries again at once.
 func WithRetryWait(wait time.Duration) Option {
 	return func(c *config) { c.retryWait = wait }
 }
 
+// WithRateLimit sets how many requests the Client sends a second at most, evenly spaced, 8 by default
+// and 0 for no limit. The limit is the Client's own: two with the same credential send twice as many.
+func WithRateLimit(perSecond int) Option {
+	return func(c *config) { c.rateLimit = perSecond }
+}
+
 // WithLogger turns logging on, off by default: one line per attempt, the token requests included,
-// at Warn for no answer, a 429 or a 5xx other than 501 and at Debug for any other. A line never
-// holds the query, a header or a body, and its duration ends at the answer's headers:
+// at Warn for no answer, a 429 or a 5xx other than 501 and at Debug for any other, and one at Warn
+// per wait after a 429. A line never holds the query, a header or a body, and its duration ends at
+// the answer's headers:
 //
 //	level=DEBUG msg="bitbucket request" method=GET path=/2.0/workspaces/acme attempt=1 duration=84ms status=200
+//	level=WARN msg="bitbucket answered 429, waiting" method=GET path=/2.0/workspaces/acme limit=burst refused=1 wait=1.1s
 func WithLogger(logger *slog.Logger) Option {
 	return func(c *config) { c.logger = logger }
 }
@@ -138,6 +166,7 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 		httpClient:    &http.Client{},
 		maxRetries:    defaultMaxRetries,
 		retryWait:     defaultRetryWait,
+		rateLimit:     defaultRateLimit,
 	}
 	for _, opt := range opts {
 		opt(&cfg)
@@ -150,11 +179,8 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 	if _, err := parseAddress("OAuth token address", cfg.oauthTokenURL); err != nil {
 		return nil, err
 	}
-	if cfg.httpClient == nil {
-		return nil, fmt.Errorf("%w: the HTTP client cannot be nil", ErrInvalidConfig)
-	}
-	if cfg.maxRetries < 0 || cfg.retryWait < 0 {
-		return nil, fmt.Errorf("%w: retries %d and retry wait %s cannot be negative", ErrInvalidConfig, cfg.maxRetries, cfg.retryWait)
+	if err := cfg.check(); err != nil {
+		return nil, err
 	}
 	if credential != nil {
 		if nilPointer(credential) {
@@ -192,9 +218,9 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 	return client, nil
 }
 
-// transports builds the chain every request goes through: the retries, the login, the log, then
-// the transport that sends it. The log sits below the login, so the token request and a request
-// sent again after a 401 each get a line of their own.
+// transports builds the chain every request goes through: the login, the retries, the log, then the
+// transport that sends it. The login comes first, so no turn is spent waiting for an access token,
+// and a request sent again after a 401 takes a turn and a log line of its own.
 func transports(credential Credential, cfg config, endpoint *url.URL) http.RoundTripper {
 	base := cfg.httpClient.Transport
 	if base == nil {
@@ -209,22 +235,22 @@ func transports(credential Credential, cfg config, endpoint *url.URL) http.Round
 		}
 	}
 
-	login := logged
-	if credential != nil {
-		// A second client credentials grant only issues another token, so the token request is
-		// tried again after a 5xx too, though it is a POST.
-		tokenRetries := newRetryTransport(logged, cfg)
-		tokenRetries.repeatable = true
-
-		login = credential.newLogin(loginSettings{
-			next:           logged,
-			endpoint:       endpoint,
-			tokenURL:       cfg.oauthTokenURL,
-			tokenTransport: tokenRetries,
-		})
+	retries := newRetryTransport(logged, cfg.rateLimit, cfg)
+	if credential == nil {
+		return retries
 	}
 
-	return newRetryTransport(login, cfg)
+	// The token request goes to another host, so it has turns of its own. A second client credentials
+	// grant only issues another token, so it is tried again after a 5xx too, though it is a POST.
+	tokenRetries := newRetryTransport(logged, 0, cfg)
+	tokenRetries.repeatable = true
+
+	return credential.newLogin(loginSettings{
+		next:           retries,
+		endpoint:       endpoint,
+		tokenURL:       cfg.oauthTokenURL,
+		tokenTransport: tokenRetries,
+	})
 }
 
 // maxRedirects is how many redirects a request follows when the caller's http.Client has no
@@ -250,12 +276,15 @@ func redirectCheck(endpoint *url.URL, callerCheck func(*http.Request, []*http.Re
 	}
 }
 
-// newRetryTransport returns the retries around next, with the retries and the wait cfg sets.
-func newRetryTransport(next http.RoundTripper, cfg config) *retryTransport {
+// newRetryTransport returns the retries around next, with turns of their own at perSecond requests a
+// second and what cfg sets.
+func newRetryTransport(next http.RoundTripper, perSecond int, cfg config) *retryTransport {
 	return &retryTransport{
 		next:       next,
+		turns:      newTurns(perSecond),
 		maxRetries: cfg.maxRetries,
 		firstWait:  cfg.retryWait,
+		logger:     cfg.logger,
 		randFloat:  rand.Float64,
 	}
 }

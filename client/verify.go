@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Verify's defaults wait about a minute, in at most 20 reads, one request each: a new project can
-// answer 404 for 38 seconds and more after its create.
+// Verify's defaults wait about a minute, in at most 20 reads: a new project can answer 404 for 38
+// seconds and more after its create.
 const (
 	defaultVerifyInterval    = 3 * time.Second
 	defaultVerifyMaxAttempts = 20
@@ -44,7 +44,7 @@ func WithMaxAttempts(maxAttempts int) VerifyOption {
 
 // Verify calls check until it reports a match, since Bitbucket can show an old state for a while
 // after a write: at once, then every 3 seconds, at most 20 times unless an option says otherwise.
-// A call made with the context check gets is sent once, without the client's retries.
+// A call made with the context check gets is not sent again after a 5xx, only after a 429.
 // A false or an error from check reads again, but an error a later read cannot change, such as a
 // missing scope or a refused login, ends the reads. Without a match the error matches ErrNotVerified and
 // holds the last error as text only, so a final 404 does not read as a missing object:
