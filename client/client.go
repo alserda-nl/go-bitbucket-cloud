@@ -17,7 +17,7 @@ const (
 	defaultOAuthTokenURL = "https://bitbucket.org/site/oauth2/access_token" //nolint:gosec // an address, not a credential
 	defaultMaxRetries    = 3
 	defaultRetryWait     = 200 * time.Millisecond
-	// defaultRateLimitTimeout is as long as a refused request is worth waiting for: a chosen number too.
+	// defaultRateLimitTimeout is a chosen number, not one of Bitbucket's.
 	defaultRateLimitTimeout = 5 * time.Minute
 	// defaultRateLimit stays under Bitbucket's limit on bursts, which Atlassian does not document:
 	// about 600 requests a minute.
@@ -152,8 +152,8 @@ func WithRateLimit(perSecond int) Option {
 }
 
 // WithRateLimitTimeout sets how long the Client waits in all while Bitbucket answers nothing but 429,
-// 5 minutes by default, before it returns the 429. 0 returns the first one at once, as does a
-// Retry-After that asks for more.
+// 5 minutes by default, before it returns the 429. 0 returns the first one at once, and a Retry-After
+// that asks for more than is left returns its 429 at once too.
 func WithRateLimitTimeout(timeout time.Duration) Option {
 	return func(c *config) { c.rateLimitTimeout = timeout }
 }

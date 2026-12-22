@@ -76,6 +76,8 @@ type sending struct {
 	sent int
 	// status is its last answer's status, 0 before the first.
 	status int
+	// notBefore is when the Retry-After of its last 429 ends.
+	notBefore time.Time
 }
 
 // failed adds the attempt's number and the last answer's status to err, unless nothing was answered yet.
@@ -136,7 +138,7 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	}
 
 	response, err := r.send(s)
-	if err != nil || !r.waitsOut(response) {
+	if err != nil || !r.waitsOut(s) {
 		return response, err
 	}
 
@@ -148,8 +150,8 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	r.turns.kept.Store(true)
 	defer r.turns.kept.Store(false)
 
-	for r.waitsOut(response) {
-		wait, inTime := r.refusalWait(response)
+	for r.waitsOut(s) {
+		wait, inTime := r.refusalWait(s.notBefore)
 		if !inTime {
 			return response, nil
 		}
@@ -166,13 +168,12 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 		}
 
 		s.req = again
-		r.turns.waited += wait
 		r.turns.spaceNext()
 		if response, err = r.send(s); err != nil {
 			return nil, err
 		}
 		if response.StatusCode == http.StatusTooManyRequests {
-			r.turns.refusals.Add(1)
+			r.turns.refused(wait)
 		}
 	}
 
@@ -190,6 +191,8 @@ func (r *retryTransport) send(s *sending) (*http.Response, error) {
 
 	s.status = response.StatusCode
 	if response.StatusCode == http.StatusTooManyRequests {
+		asked, _ := retryAfter(response.Header.Get("Retry-After"))
+		s.notBefore = time.Now().Add(asked)
 		keepBody(response)
 	} else {
 		r.turns.refusals.Store(0)
@@ -203,12 +206,14 @@ func withAttempt(req *http.Request, attempt int) *http.Request {
 	return req.WithContext(context.WithValue(req.Context(), attemptKey{}, attempt))
 }
 
-// waitsOut reports whether response is a 429 to try again: not when the client never tries again, nor
-// when its Retry-After asks for more than rateLimitTimeout.
-func (r *retryTransport) waitsOut(response *http.Response) bool {
-	asked, _ := retryAfter(response.Header.Get("Retry-After"))
+// waitsOut reports whether s got a 429 to try again: not when the client never tries again, nor when the
+// Retry-After asks for more than rateLimitTimeout.
+func (r *retryTransport) waitsOut(s *sending) bool {
+	if s.status != http.StatusTooManyRequests || r.maxRetries == 0 || r.rateLimitTimeout == 0 {
+		return false
+	}
 
-	return response.StatusCode == http.StatusTooManyRequests && r.maxRetries > 0 && asked <= r.rateLimitTimeout
+	return time.Until(s.notBefore) <= r.rateLimitTimeout
 }
 
 // retryable reports whether status is a 5xx worth another attempt. A POST, and a request
@@ -241,16 +246,17 @@ func (r *retryTransport) waitFor(retry int, response *http.Response) time.Durati
 }
 
 // refusalWait returns the wait before a refused request is tried again, cut to what rateLimitTimeout
-// leaves of it, or a longer Retry-After, and never less than the rate asks for. It reports false when
-// no time is left, or less than Retry-After asks. The caller holds the turn.
-func (r *retryTransport) refusalWait(response *http.Response) (time.Duration, bool) {
+// leaves of it, or until notBefore when that is longer, and never less than the rate asks for. It
+// reports false when no time is left, or not enough until notBefore. The caller holds the turn.
+func (r *retryTransport) refusalWait(notBefore time.Time) (time.Duration, bool) {
 	refusals := int(r.turns.refusals.Load())
-	if refusals == 0 {
-		r.turns.waited = 0
+	left := r.rateLimitTimeout
+	if refusals > 0 {
+		left -= r.turns.waited
 	}
 
-	left := r.rateLimitTimeout - r.turns.waited
-	asked, _ := retryAfter(response.Header.Get("Retry-After"))
+	// Bitbucket asked for it before the request queued for the turn, which may have taken most of it.
+	asked := time.Until(notBefore).Round(time.Millisecond)
 	if left <= 0 || asked > left {
 		return 0, false
 	}

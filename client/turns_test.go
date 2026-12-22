@@ -248,6 +248,30 @@ func TestWithRateLimitTimeout_CountsTheWaitsOfRequestsRefusedInARow(t *testing.T
 	})
 }
 
+func TestWithRateLimitTimeout_AnAnswerDuringAWaitStartsItAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(path string, _ int) *http.Response {
+			if path == "/2.0/slow" {
+				time.Sleep(10 * time.Second)
+				return stubResponse(http.StatusOK, nil, "{}")
+			}
+
+			return refusal()
+		})
+		client := newClockedClient(t, bitbucket, WithRateLimitTimeout(20*time.Second))
+
+		var slow sync.WaitGroup
+		slow.Go(func() { assert.NoError(t, callOne(t.Context(), client, "slow")) })
+		synctest.Wait()
+		require.Error(t, callOne(t.Context(), client, "a"))
+		slow.Wait()
+
+		require.Len(t, bitbucket.times, 9)
+		assert.Equal(t, 15*time.Second+125*time.Millisecond+4*answerTime, bitbucket.times[5], "slow should be answered during a's wait of 8 seconds")
+		assert.Equal(t, bitbucket.times[5]+12*time.Second+3*answerTime, bitbucket.times[8], "of the 20 seconds only those 8 should count")
+	})
+}
+
 func TestWithRateLimitTimeout_ARetryAfterBeyondItEndsTheTries(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		bitbucket := newClockedBitbucket(func(string, int) *http.Response {
@@ -452,6 +476,29 @@ func TestRateLimit_WaitsForALongerRetryAfter(t *testing.T) {
 	}
 }
 
+func TestRateLimit_ARetryAfterCountsFromItsAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(_ string, nth int) *http.Response {
+			if nth == 1 {
+				return stubResponse(http.StatusTooManyRequests, http.Header{"Retry-After": {"30"}}, "")
+			}
+
+			return stubResponse(http.StatusOK, nil, "{}")
+		})
+		client := newClockedClient(t, bitbucket, WithRateLimit(0))
+
+		callAll(t, client, "a", "b", "c")
+
+		// b and c were refused with a, so their 30 seconds pass while a has the turn.
+		assert.Equal(t, []string{"/2.0/a", "/2.0/b", "/2.0/c", "/2.0/a", "/2.0/b", "/2.0/c"}, bitbucket.paths)
+		assert.Equal(t, []time.Duration{
+			30*time.Second + answerTime,
+			31*time.Second + 2*answerTime,
+			32*time.Second + 3*answerTime,
+		}, bitbucket.times[3:])
+	})
+}
+
 func TestRateLimit_ClosesARefusedAnswerBeforeItWaits(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		body := &closableBody{Reader: strings.NewReader("too many")}
@@ -509,6 +556,24 @@ func TestRateLimit_LogsEachWaitWithTheLimitThatAnswered(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestWithRateLimitTimeout_ZeroReturnsA429WithoutATurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(string, int) *http.Response { return refusal() })
+		client := newClockedClient(t, bitbucket, WithRateLimitTimeout(0), WithRateLimit(1))
+
+		// b has the turn for the rest of the second when a is refused.
+		var next sync.WaitGroup
+		next.Go(func() {
+			time.Sleep(time.Millisecond)
+			assert.Error(t, callOne(t.Context(), client, "b"))
+		})
+		require.Error(t, callOne(t.Context(), client, "a"))
+
+		assert.Equal(t, answerTime, time.Since(bitbucket.start))
+		next.Wait()
+	})
 }
 
 func TestWithMaxRetries_ZeroReturnsA429AtOnce(t *testing.T) {
