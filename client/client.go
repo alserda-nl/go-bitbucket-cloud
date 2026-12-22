@@ -152,7 +152,8 @@ func WithRateLimit(perSecond int) Option {
 }
 
 // WithRateLimitTimeout sets how long the Client waits in all while Bitbucket answers nothing but 429,
-// 5 minutes by default, before it returns the 429. 0 returns the first one at once.
+// 5 minutes by default, before it returns the 429. 0 returns the first one at once, as does a
+// Retry-After that asks for more.
 func WithRateLimitTimeout(timeout time.Duration) Option {
 	return func(c *config) { c.rateLimitTimeout = timeout }
 }

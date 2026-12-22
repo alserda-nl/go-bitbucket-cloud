@@ -416,9 +416,14 @@ func TestRateLimit_WaitsForALongerRetryAfter(t *testing.T) {
 			expected:   30 * time.Second,
 		},
 		{
-			name:       "a minute, the longest it waits",
-			retryAfter: "60",
-			expected:   time.Minute,
+			name:       "longer than any wait of its own",
+			retryAfter: "120",
+			expected:   2 * time.Minute,
+		},
+		{
+			name:       "as long as the rate limit timeout",
+			retryAfter: "300",
+			expected:   5 * time.Minute,
 		},
 		{
 			name:       "shorter than the wait",
@@ -445,24 +450,6 @@ func TestRateLimit_WaitsForALongerRetryAfter(t *testing.T) {
 			})
 		})
 	}
-}
-
-func TestRateLimit_ALongRetryAfterEndsTheTries(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		bitbucket := newClockedBitbucket(func(_ string, nth int) *http.Response {
-			if nth == 1 {
-				return refusal()
-			}
-
-			return stubResponse(http.StatusTooManyRequests, http.Header{"Retry-After": {"61"}}, "")
-		})
-		client := newClockedClient(t, bitbucket)
-
-		err := callOne(t.Context(), client, "a")
-
-		assert.EqualError(t, err, "bitbucket: GET /2.0/a: 429 Too Many Requests (after 2 attempts)")
-		assert.Len(t, bitbucket.paths, 2)
-	})
 }
 
 func TestRateLimit_ClosesARefusedAnswerBeforeItWaits(t *testing.T) {

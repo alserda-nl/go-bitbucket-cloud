@@ -89,8 +89,8 @@ func (s *sending) failed(attempt int, err error) error {
 }
 
 // RoundTrip sends the request, again while the answer allows it, and returns the last answer; a
-// context that ends during a wait fails it. An answer whose Retry-After asks for more than
-// longestRetryAfter is returned at once.
+// context that ends during a wait fails it. A Retry-After above longestRetryAfter after a 5xx, or above
+// what rateLimitTimeout leaves after a 429, returns that answer at once.
 func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	maxRetries := r.maxRetries
 	if req.Context().Value(oneAttemptKey{}) != nil {
@@ -204,11 +204,11 @@ func withAttempt(req *http.Request, attempt int) *http.Request {
 }
 
 // waitsOut reports whether response is a 429 to try again: not when the client never tries again, nor
-// when its Retry-After asks for more than longestRetryAfter.
+// when its Retry-After asks for more than rateLimitTimeout.
 func (r *retryTransport) waitsOut(response *http.Response) bool {
 	asked, _ := retryAfter(response.Header.Get("Retry-After"))
 
-	return response.StatusCode == http.StatusTooManyRequests && r.maxRetries > 0 && asked <= longestRetryAfter
+	return response.StatusCode == http.StatusTooManyRequests && r.maxRetries > 0 && asked <= r.rateLimitTimeout
 }
 
 // retryable reports whether status is a 5xx worth another attempt. A POST, and a request
@@ -299,8 +299,8 @@ func (r *retryTransport) logWait(req *http.Request, response *http.Response, wai
 	)
 }
 
-// longestRetryAfter is the longest Retry-After the retries wait for. After a longer one the answer
-// is returned at once: the wait would hold the call, and sending sooner goes against what
+// longestRetryAfter is the longest Retry-After the retries after a 5xx wait for. After a longer one the
+// answer is returned at once: the wait would hold the call, and sending sooner goes against what
 // Bitbucket asked.
 const longestRetryAfter = time.Minute
 
