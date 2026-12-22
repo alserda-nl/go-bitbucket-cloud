@@ -39,6 +39,17 @@ func (s *forkStage) a_repository_with_the_description(slug, description string) 
 	return s
 }
 
+func (s *forkStage) the_repository_has_the_website_language_and_fork_policy(website, language, forkPolicy string) *forkStage {
+	_, err := s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, s.parent.Slug, models.RepositoryUpdate{
+		Website:    &website,
+		Language:   &language,
+		ForkPolicy: &forkPolicy,
+	})
+	s.require.NoError(err)
+
+	return s
+}
+
 func (s *forkStage) the_repository_forbids_forks() *forkStage {
 	_, err := s.client.Repositories.Update(s.t.Context(), s.workspace.Slug, s.parent.Slug, models.RepositoryUpdate{ForkPolicy: new(models.ForkPolicyNoForks)})
 	s.require.NoError(err)
@@ -135,6 +146,19 @@ func (s *forkStage) the_fork_names_its_parent() *forkStage {
 func (s *forkStage) the_fork_has_the_description(description string) *forkStage {
 	s.require.NoError(s.err)
 	s.assert.Equal(description, s.fork.Description)
+	return s
+}
+
+func (s *forkStage) the_fork_has_the_language_and_fork_policy(language, forkPolicy string) *forkStage {
+	s.require.NoError(s.err)
+	s.assert.Equal(language, s.fork.Language)
+	s.assert.Equal(forkPolicy, s.fork.ForkPolicy)
+	return s
+}
+
+func (s *forkStage) the_fork_has_no_website() *forkStage {
+	s.require.NoError(s.err)
+	s.assert.Empty(s.fork.Website)
 	return s
 }
 
