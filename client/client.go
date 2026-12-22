@@ -328,7 +328,8 @@ func defaultTransport() http.RoundTripper {
 func parseAddress(name, address string) (*url.URL, error) {
 	parsed, err := url.Parse(address)
 	if err != nil {
-		return nil, fmt.Errorf("%w: the %s is not an address: %w", ErrInvalidConfig, name, withoutURL(err))
+		// url.Parse's own error can quote a piece of a password, which it takes for a port.
+		return nil, fmt.Errorf("%w: the %s is not an address", ErrInvalidConfig, name)
 	}
 
 	shown := schemeHostAndPath(parsed)

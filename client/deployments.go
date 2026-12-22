@@ -44,7 +44,7 @@ func (a *DeploymentsArea) DeleteEnvironment(ctx context.Context, workspace, repo
 
 // ListEnvironments returns a repository's deployment environments, the hidden ones included, by rank and
 // then UUID as Bitbucket orders them: all of them unless a ListOption says otherwise. A repository holds
-// at most ten.
+// at most ten on the Free plan.
 func (a *DeploymentsArea) ListEnvironments(ctx context.Context, workspace, repoSlug string, opts ...ListOption) ([]models.DeploymentEnvironment, error) {
 	return list[models.DeploymentEnvironment](ctx, a.client, apiPath("repositories", workspace, repoSlug, "environments"), environmentsLargestPage, opts)
 }

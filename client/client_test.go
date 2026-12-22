@@ -198,7 +198,13 @@ func TestNew_NamesARefusedAddressWithoutItsUserPasswordOrQuery(t *testing.T) {
 			name:     "a password with a space, which does not parse",
 			address:  "https://user:pass word@example.com",
 			secret:   "pass word",
-			expected: "bitbucket: invalid client configuration: the endpoint is not an address: net/url: invalid userinfo",
+			expected: "bitbucket: invalid client configuration: the endpoint is not an address",
+		},
+		{
+			name:     "a password with a slash, which makes its start a port",
+			address:  "https://user:s3cret/rest@example.com",
+			secret:   "s3cret",
+			expected: "bitbucket: invalid client configuration: the endpoint is not an address",
 		},
 		{
 			name:     "a query with a token",

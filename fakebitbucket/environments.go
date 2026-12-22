@@ -34,7 +34,7 @@ var (
 
 // The number of environments a repository holds, and the page sizes of their list.
 const (
-	// environmentsLimit is how many environments a repository holds at most, the hidden ones included.
+	// environmentsLimit is how many environments the Free plan gives a repository, hidden ones included.
 	environmentsLimit = 10
 	// environmentsDefaultPage is the list's page size when none is asked, which holds them all.
 	environmentsDefaultPage = environmentsLimit
