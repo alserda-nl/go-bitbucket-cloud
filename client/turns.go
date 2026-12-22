@@ -22,6 +22,8 @@ type turns struct {
 	kept atomic.Bool
 	// refusals counts the tries in a row that got another 429; any other answer starts it again.
 	refusals atomic.Int32
+	// waited is how long those tries waited together; only the holder of turn uses it.
+	waited time.Duration
 }
 
 // newTurns returns the turns of a Client that sends perSecond requests a second at most, or without a

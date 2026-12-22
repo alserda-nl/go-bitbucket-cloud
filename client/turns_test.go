@@ -142,7 +142,7 @@ func TestRateLimit_AServerErrorKeepsNoOtherRequestBack(t *testing.T) {
 	})
 }
 
-func TestRateLimit_GivesUpAfterTenTriesInARow(t *testing.T) {
+func TestRateLimit_GivesUpAfterFiveMinutesOfRefusals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var refusing atomic.Bool
 		refusing.Store(true)
@@ -158,8 +158,8 @@ func TestRateLimit_GivesUpAfterTenTriesInARow(t *testing.T) {
 		err := callOne(t.Context(), client, "a")
 
 		assert.EqualError(t, err, "bitbucket: GET /2.0/a: 429 Too Many Requests: Rate limit for this resource has been exceeded (after 11 attempts)")
-		assert.Len(t, bitbucket.paths, 11)
-		assert.Equal(t, 303*time.Second+10*answerTime, bitbucket.times[10], "the waits should be 1, 2, 4, 8, 16, 32 and four times 60 seconds")
+		require.Len(t, bitbucket.paths, 11)
+		assert.Equal(t, 5*time.Minute+10*answerTime, bitbucket.times[10], "the waits should be 1, 2, 4, 8, 16, 32, three times 60 and 57 seconds")
 
 		// Bitbucket still refuses, so the next request is sent once.
 		bitbucket.restart()
@@ -169,13 +169,96 @@ func TestRateLimit_GivesUpAfterTenTriesInARow(t *testing.T) {
 		assert.EqualError(t, err, "bitbucket: GET /2.0/b: 429 Too Many Requests: Rate limit for this resource has been exceeded")
 		assert.Len(t, bitbucket.paths, 1)
 
-		// An answer other than a 429 starts the count again.
+		// An answer other than a 429 starts the five minutes again.
 		refusing.Store(false)
 		require.NoError(t, callOne(t.Context(), client, "c"))
 		refusing.Store(true)
 		time.AfterFunc(3*time.Second, func() { refusing.Store(false) })
 
 		assert.NoError(t, callOne(t.Context(), client, "d"))
+	})
+}
+
+func TestWithRateLimitTimeout_SetsHowLongARefusedRequestIsTriedAgain(t *testing.T) {
+	cases := []struct {
+		name             string
+		timeout          time.Duration
+		expectedAttempts int
+	}{
+		{
+			name:             "none, the first 429 comes back",
+			timeout:          0,
+			expectedAttempts: 1,
+		},
+		{
+			name:             "less than the first wait",
+			timeout:          300 * time.Millisecond,
+			expectedAttempts: 2,
+		},
+		{
+			name:             "waits of 1, 2 and 4 seconds, and the last cut from 8 to 3",
+			timeout:          10 * time.Second,
+			expectedAttempts: 5,
+		},
+		{
+			name:             "waits that add up to it",
+			timeout:          7 * time.Second,
+			expectedAttempts: 4,
+		},
+		{
+			name:             "longer than the default, a minute at a time",
+			timeout:          2 * time.Hour,
+			expectedAttempts: 126,
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				bitbucket := newClockedBitbucket(func(string, int) *http.Response { return refusal() })
+				client := newClockedClient(t, bitbucket, WithRateLimitTimeout(testCase.timeout))
+
+				err := callOne(t.Context(), client, "a")
+
+				var apiErr *APIError
+				require.ErrorAs(t, err, &apiErr)
+				assert.Equal(t, http.StatusTooManyRequests, apiErr.StatusCode)
+				require.Len(t, bitbucket.times, testCase.expectedAttempts, "WithRateLimitTimeout(%s)", testCase.timeout)
+				retries := testCase.expectedAttempts - 1
+				assert.Equal(t, testCase.timeout+time.Duration(retries)*answerTime, bitbucket.times[retries], "the last try should come when the time is up")
+			})
+		})
+	}
+}
+
+func TestWithRateLimitTimeout_CountsTheWaitsOfRequestsRefusedInARow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(string, int) *http.Response { return refusal() })
+		client := newClockedClient(t, bitbucket, WithRateLimitTimeout(10*time.Second))
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+
+		// a waits 1 and 2 seconds, and its context ends in the wait after those.
+		require.ErrorIs(t, callOne(ctx, client, "a"), context.DeadlineExceeded)
+		bitbucket.restart()
+
+		require.Error(t, callOne(t.Context(), client, "b"))
+
+		assert.Equal(t, []time.Duration{0, 4*time.Second + answerTime, 7*time.Second + 2*answerTime}, bitbucket.times, "b should get the 7 seconds a left")
+	})
+}
+
+func TestWithRateLimitTimeout_ARetryAfterBeyondItEndsTheTries(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bitbucket := newClockedBitbucket(func(string, int) *http.Response {
+			return stubResponse(http.StatusTooManyRequests, http.Header{"Retry-After": {"30"}}, "")
+		})
+		client := newClockedClient(t, bitbucket, WithRateLimitTimeout(45*time.Second))
+
+		err := callOne(t.Context(), client, "a")
+
+		assert.EqualError(t, err, "bitbucket: GET /2.0/a: 429 Too Many Requests (after 2 attempts)")
+		assert.Equal(t, []time.Duration{0, 30*time.Second + answerTime}, bitbucket.times)
 	})
 }
 

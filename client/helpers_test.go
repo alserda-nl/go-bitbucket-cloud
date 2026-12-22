@@ -60,11 +60,12 @@ func newOAuthTestClient(t *testing.T, tokens, api http.RoundTripper) *Client {
 // first 5xx and without the jitter.
 func newRetries(next http.RoundTripper, maxRetries int) *retryTransport {
 	return &retryTransport{
-		next:       next,
-		turns:      newTurns(0),
-		maxRetries: maxRetries,
-		firstWait:  time.Millisecond,
-		randFloat:  midpoint,
+		next:             next,
+		turns:            newTurns(0),
+		maxRetries:       maxRetries,
+		firstWait:        time.Millisecond,
+		rateLimitTimeout: defaultRateLimitTimeout,
+		randFloat:        midpoint,
 	}
 }
 

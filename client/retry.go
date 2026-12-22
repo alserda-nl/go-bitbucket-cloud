@@ -16,12 +16,11 @@ import (
 // longestWait caps the doubling wait after a 5xx.
 const longestWait = 5 * time.Second
 
-// How the client rides out a 429: the wait before the refused request is tried again, what that
-// doubles up to while its tries are refused too, and how many of those in a row make it give up.
+// How the client rides out a 429: the wait before the refused request is tried again, and what that
+// doubles up to while its tries are refused too.
 const (
 	firstRefusalWait   = time.Second
 	longestRefusalWait = time.Minute
-	mostRefusals       = 10
 )
 
 // attemptKey carries an attempt's number in its request's context, for the log and for
@@ -58,6 +57,8 @@ type retryTransport struct {
 	maxRetries int
 	// firstWait is the wait after the first 5xx, doubled for each one after it.
 	firstWait time.Duration
+	// rateLimitTimeout is how long refused requests wait together before a 429 is returned.
+	rateLimitTimeout time.Duration
 	// repeatable says every request through it can be sent twice without harm, as the OAuth token
 	// request can: a POST is then tried again after a 5xx too.
 	repeatable bool
@@ -147,20 +148,25 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	r.turns.kept.Store(true)
 	defer r.turns.kept.Store(false)
 
-	for r.waitsOut(response) && r.turns.refusals.Load() < mostRefusals {
+	for r.waitsOut(response) {
+		wait, inTime := r.refusalWait(response)
+		if !inTime {
+			return response, nil
+		}
+
 		// A body that cannot be sent again makes this answer the last.
 		again, err := rewindRequest(s.req)
 		if err != nil {
 			return response, nil
 		}
 
-		wait := r.refusalWait(response)
 		r.logWait(s.req, response, wait)
 		if err := sleepBefore(again, wait, response.StatusCode); err != nil {
 			return nil, err
 		}
 
 		s.req = again
+		r.turns.waited += wait
 		r.turns.spaceNext()
 		if response, err = r.send(s); err != nil {
 			return nil, err
@@ -231,23 +237,37 @@ func (r *retryTransport) waitFor(retry int, response *http.Response) time.Durati
 		return wait
 	}
 
-	wait := min(r.firstWait, longestWait)
-	for range retry - 1 {
-		wait = min(2*wait, longestWait)
-	}
-
-	return r.jitter(wait)
+	return r.jitter(doubled(r.firstWait, longestWait, retry-1))
 }
 
-// refusalWait returns the wait before a refused request is tried again: firstRefusalWait, doubled for
-// each try in a row that was refused and capped at longestRefusalWait, or a longer Retry-After, and
-// never less than the rate asks for.
-func (r *retryTransport) refusalWait(response *http.Response) time.Duration {
+// refusalWait returns the wait before a refused request is tried again, cut to what rateLimitTimeout
+// leaves of it, or a longer Retry-After, and never less than the rate asks for. It reports false when
+// no time is left, or less than Retry-After asks. The caller holds the turn.
+func (r *retryTransport) refusalWait(response *http.Response) (time.Duration, bool) {
+	refusals := int(r.turns.refusals.Load())
+	if refusals == 0 {
+		r.turns.waited = 0
+	}
+
+	left := r.rateLimitTimeout - r.turns.waited
 	asked, _ := retryAfter(response.Header.Get("Retry-After"))
+	if left <= 0 || asked > left {
+		return 0, false
+	}
 
-	doubled := r.jitter(min(firstRefusalWait<<r.turns.refusals.Load(), longestRefusalWait))
+	wait := min(r.jitter(doubled(firstRefusalWait, longestRefusalWait, refusals)), left)
 
-	return max(asked, doubled, time.Until(r.turns.next))
+	return max(asked, wait, time.Until(r.turns.next)), true
+}
+
+// doubled returns first doubled as many times as times says, longest at most.
+func doubled(first, longest time.Duration, times int) time.Duration {
+	wait := min(first, longest)
+	for range times {
+		wait = min(2*wait, longest)
+	}
+
+	return wait
 }
 
 // jitter returns wait plus or minus 20 percent, in whole milliseconds, as errors and the log show it.

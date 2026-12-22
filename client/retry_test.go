@@ -437,7 +437,9 @@ func TestRetryTransport_WaitsWithinTwentyPercent(t *testing.T) {
 		{
 			name: "after a 429",
 			wait: func() time.Duration {
-				return retries.refusalWait(stubResponse(http.StatusTooManyRequests, nil, ""))
+				wait, _ := retries.refusalWait(stubResponse(http.StatusTooManyRequests, nil, ""))
+
+				return wait
 			},
 		},
 	}
