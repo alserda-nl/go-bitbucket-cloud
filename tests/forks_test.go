@@ -3,6 +3,8 @@ package e2e
 import (
 	"net/http"
 	"testing"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 func TestForks_AForkTakesItsParentsPropertiesAndTheNameItIsGiven(t *testing.T) {
@@ -21,6 +23,18 @@ func TestForks_AForkTakesItsParentsPropertiesAndTheNameItIsGiven(t *testing.T) {
 
 	then.the_fork_is_at("website-fork").
 		and().the_fork_names_its_parent()
+}
+
+func TestForks_AForkTakesItsParentsForkPolicyAndLanguageButNotItsWebsite(t *testing.T) {
+	given, when, then := newForkStage(t)
+
+	given.a_repository_with_the_description("website", "The site").
+		and().the_repository_has_the_website_language_and_fork_policy("https://example.com", "go", models.ForkPolicyNoPublicForks)
+
+	when.the_repository_is_forked_as("Website Fork")
+
+	then.the_fork_has_the_language_and_fork_policy("go", models.ForkPolicyNoPublicForks).
+		and().the_fork_has_no_website()
 }
 
 func TestForks_ANewForkIsNotAvailableAtFirstAndVerifyReadsThroughIt(t *testing.T) {

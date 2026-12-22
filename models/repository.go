@@ -143,8 +143,8 @@ type RepositoryRequest struct {
 }
 
 // ForkRequest is what a fork's create sends: Fork(ctx, "acme", "website", ForkRequest{IsPrivate: true,
-// Name: "website fork"}). The fork takes the parent's other properties, such as its description and
-// fork policy, which a RepositoryUpdate then changes.
+// Name: "website fork"}). The fork takes the parent's description, language and fork policy, but not
+// its website; a RepositoryUpdate then changes them.
 type ForkRequest struct {
 	// IsPrivate is always sent; Bitbucket refuses a public fork in a private project with 400.
 	IsPrivate bool `json:"is_private"`

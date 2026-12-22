@@ -100,8 +100,8 @@ func (s *Server) forkTarget(w http.ResponseWriter, r *http.Request, parent *stor
 	return workspace, project, true
 }
 
-// forkOf returns the fork a create makes of parent: its properties but for its name, workspace, project
-// and privacy, following neither of its project's settings.
+// forkOf returns the fork a create makes of parent: its description, language, fork policy and main
+// branch, but not its website, following neither of its project's settings.
 func forkOf(parent models.Repository, workspace models.Workspace, project models.Project, name string, isPrivate bool) models.Repository {
 	fork := NewRepository(
 		Repository.WithSlug(models.RepositorySlug(name)),
@@ -110,7 +110,6 @@ func forkOf(parent models.Repository, workspace models.Workspace, project models
 	)
 	fork.Name = name
 	fork.Description = parent.Description
-	fork.Website = parent.Website
 	fork.Language = parent.Language
 	fork.ForkPolicy = parent.ForkPolicy
 	fork.MainBranch = parent.MainBranch
