@@ -3,6 +3,8 @@ package e2e
 import (
 	"net/http"
 	"testing"
+
+	"github.com/alserda-nl/go-bitbucket-cloud/models"
 )
 
 func TestGroups_AGroupIsCreatedReadUpdatedRenamedAndDeleted(t *testing.T) {
@@ -40,6 +42,22 @@ func TestGroups_AGroupIsCreatedReadUpdatedRenamedAndDeleted(t *testing.T) {
 	when.the_group_is_deleted("maintainers")
 
 	then.it_is_not_found()
+}
+
+func TestGroups_AGroupsDefaultPermissionIsItsPermission(t *testing.T) {
+	given, when, then := newGroupsStage(t)
+
+	given.a_workspace().
+		and().a_group("developers").
+		and().a_group_with_the_default_permission("maintainers", models.PermissionWrite)
+
+	when.the_group_is_read("maintainers")
+
+	then.the_group_reaches_new_repositories_with(models.PermissionWrite)
+
+	when.the_group_is_read("developers")
+
+	then.the_group_reaches_no_new_repository()
 }
 
 func TestGroups_AMemberIsAddedListedAndRemoved(t *testing.T) {

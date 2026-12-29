@@ -4,7 +4,8 @@ package models
 type Group struct {
 	// AccountPrivilege is the group's privilege in the workspace, "member" or "admin", or empty.
 	AccountPrivilege string `json:"account_privilege"`
-	// DefaultPermission is the group's default repository permission, such as "write", or empty.
+	// DefaultPermission is the permission Bitbucket gives the group on each new repository, such as
+	// "write", or empty.
 	DefaultPermission string `json:"default_permission"`
 	// EmailForwardingDisabled is true when the group's setting turns email forwarding to its members off.
 	EmailForwardingDisabled bool `json:"email_forwarding_disabled"`

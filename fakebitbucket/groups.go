@@ -67,6 +67,11 @@ func (GroupOptionSet) WithSlug(slug string) GroupOption {
 	return func(g *models.Group) { g.Slug = slug }
 }
 
+// WithDefaultPermission sets the permission Bitbucket gives the group on each repository made after it.
+func (GroupOptionSet) WithDefaultPermission(permission string) GroupOption {
+	return func(g *models.Group) { g.DefaultPermission = permission }
+}
+
 // SeedGroup stores a group in its workspace, as if it existed in Bitbucket, and returns it. It panics
 // when SeedWorkspace did not store that workspace first.
 func (s *Server) SeedGroup(group models.Group) models.Group {
@@ -144,7 +149,7 @@ const (
 
 // groupV1Answer is a group as the 1.0 API answers it, Members nil where the answer leaves them out.
 type groupV1Answer struct {
-	// AutoAdd is always false: Bitbucket no longer takes it as true.
+	// AutoAdd is true for a group with a default permission.
 	AutoAdd bool `json:"auto_add"`
 	// EmailForwardingDisabled is the group's email setting, nil until a group the 1.0 create made is
 	// updated.
@@ -155,7 +160,7 @@ type groupV1Answer struct {
 	Name string `json:"name"`
 	// Owner is a groupV1Owner, or in a create's and an update's answer a writtenGroupV1Owner.
 	Owner any `json:"owner"`
-	// Permission is always nil: Bitbucket no longer takes one.
+	// Permission is the group's default repository permission, nil for none.
 	Permission *string `json:"permission"`
 	// Slug is the group's slug.
 	Slug string `json:"slug"`
@@ -518,8 +523,10 @@ func (s *Server) workspaceMember(workspace models.Workspace, identifier string) 
 func (s *Server) answerGroupV1(group models.Group, form groupForm) groupV1Answer {
 	state := s.stateOf(group)
 	answer := groupV1Answer{
-		Name: group.Name,
-		Slug: group.Slug,
+		AutoAdd:    group.DefaultPermission != "",
+		Name:       group.Name,
+		Permission: defaultPermissionOf(group),
+		Slug:       group.Slug,
 	}
 	if state.forwardingSet {
 		answer.EmailForwardingDisabled = &group.EmailForwardingDisabled
@@ -545,6 +552,16 @@ func (s *Server) answerGroupV1(group models.Group, form groupForm) groupV1Answer
 	}
 
 	return answer
+}
+
+// defaultPermissionOf returns the group's default repository permission as Bitbucket answers it, nil for
+// none.
+func defaultPermissionOf(group models.Group) *string {
+	if group.DefaultPermission == "" {
+		return nil
+	}
+
+	return &group.DefaultPermission
 }
 
 // membersV1 returns accounts as the 1.0 API answers a group's members: a list, empty for none.
