@@ -71,6 +71,15 @@ func (s *permissionsStage) a_group() *permissionsStage {
 	return s
 }
 
+func (s *permissionsStage) a_group_with_the_default_permission(permission string) *permissionsStage {
+	s.group = s.fake.SeedGroup(fakebitbucket.NewGroup(
+		fakebitbucket.Group.WithWorkspace(s.workspace),
+		fakebitbucket.Group.WithName("Developers"),
+		fakebitbucket.Group.WithDefaultPermission(permission),
+	))
+	return s
+}
+
 func (s *permissionsStage) a_project_is_created() *permissionsStage {
 	request := models.ProjectRequest{
 		Key:       "WEB",
@@ -266,6 +275,11 @@ func (s *permissionsStage) the_group_holds(permission string) *permissionsStage 
 	s.assert.Equal(permission, s.groupPermission.Permission)
 	s.assert.Equal(s.group.Slug, s.groupPermission.Group.Slug)
 	s.assert.Equal(s.group.Name, s.groupPermission.Group.Name)
+	return s
+}
+
+func (s *permissionsStage) the_groups_default_permission_is(permission string) *permissionsStage {
+	s.assert.Equal(permission, s.groupPermission.Group.DefaultPermission)
 	return s
 }
 

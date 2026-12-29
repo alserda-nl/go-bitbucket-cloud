@@ -278,7 +278,7 @@ type groupPermissionAnswer struct {
 type groupAnswer struct {
 	// AccountPrivilege is the group's privilege in the workspace.
 	AccountPrivilege string `json:"account_privilege"`
-	// DefaultPermission is null: the fake's groups have no default repository permission.
+	// DefaultPermission is the group's default repository permission, nil for none.
 	DefaultPermission *string `json:"default_permission"`
 	// EmailForwardingDisabled is the group's email setting.
 	EmailForwardingDisabled bool `json:"email_forwarding_disabled"`
@@ -302,6 +302,7 @@ type groupAnswer struct {
 func groupAnswerTo(group models.Group) groupAnswer {
 	return groupAnswer{
 		AccountPrivilege:        group.AccountPrivilege,
+		DefaultPermission:       defaultPermissionOf(group),
 		EmailForwardingDisabled: group.EmailForwardingDisabled,
 		FullSlug:                group.FullSlug,
 		Links:                   group.Links,

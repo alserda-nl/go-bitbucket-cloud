@@ -61,6 +61,16 @@ func (s *groupsStage) a_group(name string) *groupsStage {
 	return s
 }
 
+func (s *groupsStage) a_group_with_the_default_permission(name, permission string) *groupsStage {
+	s.fake.SeedGroup(fakebitbucket.NewGroup(
+		fakebitbucket.Group.WithWorkspace(s.workspace),
+		fakebitbucket.Group.WithName(name),
+		fakebitbucket.Group.WithSlug(name),
+		fakebitbucket.Group.WithDefaultPermission(permission),
+	))
+	return s
+}
+
 func (s *groupsStage) a_group_is_created(name string) *groupsStage {
 	s.group, s.err = s.client.Groups.Create(s.t.Context(), s.workspace.Slug, name)
 	return s
@@ -187,6 +197,21 @@ func (s *groupsStage) email_forwarding_is_disabled(disabled bool) *groupsStage {
 	s.require.NoError(s.err)
 	s.require.NotNil(s.group.EmailForwardingDisabled)
 	s.assert.Equal(disabled, *s.group.EmailForwardingDisabled)
+	return s
+}
+
+func (s *groupsStage) the_group_reaches_new_repositories_with(permission string) *groupsStage {
+	s.require.NoError(s.err)
+	s.require.NotNil(s.group.Permission)
+	s.assert.Equal(permission, *s.group.Permission)
+	s.assert.True(s.group.AutoAdd)
+	return s
+}
+
+func (s *groupsStage) the_group_reaches_no_new_repository() *groupsStage {
+	s.require.NoError(s.err)
+	s.assert.Nil(s.group.Permission)
+	s.assert.False(s.group.AutoAdd)
 	return s
 }
 

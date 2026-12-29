@@ -177,6 +177,50 @@ func TestPermissions_AProjectsCreatorHoldsAdmin(t *testing.T) {
 	then.the_permission_is(models.PermissionNone)
 }
 
+func TestPermissions_ANewRepositoryHasAGroupsDefaultPermission(t *testing.T) {
+	given, when, then := newPermissionsStage(t)
+
+	given.a_project().
+		and().a_group_with_the_default_permission(models.PermissionWrite)
+
+	when.a_repository_is_created().
+		and().the_groups_repository_permission_is_read()
+
+	then.the_group_holds(models.PermissionWrite).
+		and().the_groups_default_permission_is(models.PermissionWrite)
+
+	// The repository's permission changes without the group's default.
+	when.the_group_is_granted_on_the_repository(models.PermissionRead)
+
+	then.the_group_holds(models.PermissionRead).
+		and().the_groups_default_permission_is(models.PermissionWrite)
+}
+
+func TestPermissions_AGroupsDefaultPermissionReachesNoExistingRepository(t *testing.T) {
+	given, when, then := newPermissionsStage(t)
+
+	given.a_repository().
+		and().a_group_with_the_default_permission(models.PermissionWrite)
+
+	when.the_groups_repository_permission_is_read()
+
+	then.the_group_holds(models.PermissionNone).
+		and().the_groups_default_permission_is(models.PermissionWrite)
+}
+
+func TestPermissions_AGroupsDefaultPermissionReachesNoProject(t *testing.T) {
+	given, when, then := newPermissionsStage(t)
+
+	given.a_workspace().
+		and().a_group_with_the_default_permission(models.PermissionWrite)
+
+	when.a_project_is_created().
+		and().the_groups_project_permission_is_read()
+
+	then.the_group_holds(models.PermissionNone).
+		and().the_groups_default_permission_is(models.PermissionWrite)
+}
+
 func TestPermissions_AUserPermissionOnAProjectTakesCreateRepo(t *testing.T) {
 	given, when, then := newPermissionsStage(t)
 

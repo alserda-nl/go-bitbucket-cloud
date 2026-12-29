@@ -14,7 +14,7 @@ type GroupV1 struct {
 	Name string `json:"name"`
 	// Owner is the group's workspace, as a team.
 	Owner AccountV1 `json:"owner"`
-	// Permission is the group's permission on the workspace's repositories, nil when it has none;
+	// Permission is the permission Bitbucket gives the group on each new repository, nil for none;
 	// Bitbucket no longer takes one.
 	Permission *string `json:"permission"`
 	// Slug names the group in its calls. A new name gives the group a new slug.

@@ -309,9 +309,14 @@ func (s *Server) handleCreateRepository(w http.ResponseWriter, r *http.Request, 
 	repository.UpdatedOn = repository.CreatedOn
 	s.storeRepository(repository)
 
-	// Bitbucket gives a repository's creator an explicit admin permission on it.
+	// Bitbucket gives a new repository's creator an explicit admin permission, and a group its default one.
 	stored := s.repositories[workspace.UUID][slug]
 	stored.permissions.grantUser(User().UUID, models.PermissionAdmin)
+	for _, group := range s.groups[workspace.UUID] {
+		if group.DefaultPermission != "" {
+			stored.permissions.grantGroup(group.Slug, group.DefaultPermission)
+		}
+	}
 
 	writeJSON(w, http.StatusOK, repositoryAnswer(stored, workspace))
 }
