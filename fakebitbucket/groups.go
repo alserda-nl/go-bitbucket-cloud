@@ -67,7 +67,7 @@ func (GroupOptionSet) WithSlug(slug string) GroupOption {
 	return func(g *models.Group) { g.Slug = slug }
 }
 
-// WithDefaultPermission sets the permission Bitbucket gives the group on each repository made after it.
+// WithDefaultPermission sets the permission the group gets on each repository a create makes after it.
 func (GroupOptionSet) WithDefaultPermission(permission string) GroupOption {
 	return func(g *models.Group) { g.DefaultPermission = permission }
 }
