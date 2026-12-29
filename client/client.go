@@ -26,6 +26,9 @@ const (
 	// measured one. A whole request has no limit, since a step log can be large; the caller's context
 	// sets the deadline.
 	headerTimeout = 60 * time.Second
+	// pingAfter is how long an HTTP/2 connection may bring nothing before a ping checks it. Without an
+	// answer in Go's 15 seconds it is closed, so the next attempt goes over another connection.
+	pingAfter = 15 * time.Second
 )
 
 // Client calls Bitbucket Cloud's REST API, with its calls grouped per area as Atlassian's API
@@ -124,9 +127,9 @@ func WithOAuthTokenURL(tokenURL string) Option {
 
 // WithHTTPClient makes the Client send through a copy of httpClient, which stays as it is, every
 // attempt through its transport, if it has one, and every redirect New does not refuse through
-// its CheckRedirect. That transport keeps its own timeouts instead of the 60 seconds an attempt
-// otherwise gets to receive the answer's headers. A Timeout of httpClient includes the waits for a
-// request's turn and after a 429, which can take minutes.
+// its CheckRedirect. That transport keeps its own settings, without the 60 seconds an attempt otherwise
+// gets to receive the answer's headers or the ping that finds out a dead connection. A Timeout of
+// httpClient includes the waits for a request's turn and after a 429, which can take minutes.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *config) { c.httpClient = httpClient }
 }
@@ -307,8 +310,8 @@ func newRetryTransport(next http.RoundTripper, perSecond int, cfg config) *retry
 }
 
 // defaultTransport returns a copy of http.DefaultTransport whose attempts wait at most
-// headerTimeout for the answer's headers, or http.DefaultTransport itself when a program replaced
-// it with a transport of another kind.
+// headerTimeout for the answer's headers and whose silent connections are checked after pingAfter, or
+// http.DefaultTransport itself when a program replaced it with a transport of another kind.
 func defaultTransport() http.RoundTripper {
 	transport, ok := http.DefaultTransport.(*http.Transport)
 	if !ok {
@@ -317,6 +320,10 @@ func defaultTransport() http.RoundTripper {
 
 	transport = transport.Clone()
 	transport.ResponseHeaderTimeout = headerTimeout
+	if transport.HTTP2 == nil {
+		transport.HTTP2 = &http.HTTP2Config{}
+	}
+	transport.HTTP2.SendPingTimeout = pingAfter
 
 	return transport
 }

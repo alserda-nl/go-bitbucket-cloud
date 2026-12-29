@@ -3,6 +3,7 @@ package client
 import (
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -135,6 +136,27 @@ func TestNew_GivesEachAttemptSixtySecondsForTheHeaders(t *testing.T) {
 	require.True(t, ok)
 
 	assert.Equal(t, 60*time.Second, base.ResponseHeaderTimeout)
+}
+
+// TestNew_LeavesAConnectionThatWentSilent loses what the client writes on its first connection, as a
+// firewall that forgot the connection does. Go sends every later request over it as long as it is open.
+func TestNew_LeavesAConnectionThatWentSilent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client, err := New(nil, WithEndpoint("http://localhost"), WithRateLimit(0))
+		require.NoError(t, err)
+
+		network := newMemoryNetwork(t, client.httpClient.Transport.(*retryTransport).next.(*http.Transport))
+		_, err = client.Workspaces.Get(t.Context(), "opened")
+		require.NoError(t, err)
+
+		network.dialed[0].silent.Store(true)
+		start := time.Now()
+		_, err = client.Workspaces.Get(t.Context(), "acme")
+
+		require.NoError(t, err)
+		assert.Len(t, network.dialed, 2)
+		assert.Less(t, time.Since(start), headerTimeout, "the connection should be given up before the attempt is")
+	})
 }
 
 func TestNew_SaysWhichPartOfACredentialIsEmpty(t *testing.T) {

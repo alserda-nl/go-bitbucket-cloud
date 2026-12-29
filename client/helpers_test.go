@@ -1,11 +1,14 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,4 +155,82 @@ func (failingBody) Read([]byte) (int, error) {
 
 func (failingBody) Close() error {
 	return nil
+}
+
+// memoryNetwork joins a transport with an HTTP/2 server that answers every request with an empty
+// object, over connections in memory, which a synctest bubble can wait for.
+type memoryNetwork struct {
+	// dialed are the transport's ends of the connections, in the order they were made.
+	dialed []*silenceableConn
+	// accepted hands the server's ends to Accept.
+	accepted chan net.Conn
+}
+
+// newMemoryNetwork puts transport on a network of its own until the test ends.
+func newMemoryNetwork(t *testing.T, transport *http.Transport) *memoryNetwork {
+	t.Helper()
+
+	network := &memoryNetwork{accepted: make(chan net.Conn, 10)}
+	unencrypted := new(http.Protocols)
+	unencrypted.SetUnencryptedHTTP2(true)
+
+	server := &http.Server{
+		Protocols:         unencrypted,
+		ReadHeaderTimeout: headerTimeout,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("{}"))
+		}),
+	}
+	go func() { _ = server.Serve(network) }()
+
+	transport.Protocols = unencrypted
+	transport.DialContext = network.dial
+	t.Cleanup(func() {
+		transport.CloseIdleConnections()
+		_ = server.Close()
+	})
+
+	return network
+}
+
+func (n *memoryNetwork) dial(context.Context, string, string) (net.Conn, error) {
+	near, far := net.Pipe()
+	connection := &silenceableConn{Conn: near}
+	n.dialed = append(n.dialed, connection)
+	n.accepted <- far
+
+	return connection, nil
+}
+
+func (n *memoryNetwork) Accept() (net.Conn, error) {
+	connection, open := <-n.accepted
+	if !open {
+		return nil, net.ErrClosed
+	}
+
+	return connection, nil
+}
+
+func (n *memoryNetwork) Close() error {
+	close(n.accepted)
+	return nil
+}
+
+func (n *memoryNetwork) Addr() net.Addr {
+	return &net.TCPAddr{}
+}
+
+// silenceableConn is a connection whose writes get lost once it is silent, so nothing comes back on it.
+type silenceableConn struct {
+	net.Conn
+	silent atomic.Bool
+}
+
+func (c *silenceableConn) Write(p []byte) (int, error) {
+	if c.silent.Load() {
+		return len(p), nil
+	}
+
+	return c.Conn.Write(p)
 }
