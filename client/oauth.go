@@ -46,7 +46,6 @@ func (l *bearerLogin) RoundTrip(req *http.Request) (*http.Response, error) {
 		return response, nil
 	}
 
-	drainAndClose(response.Body)
 	fresh, err := l.tokens.renew(req.Context(), token)
 	if err != nil {
 		closeBody(again)

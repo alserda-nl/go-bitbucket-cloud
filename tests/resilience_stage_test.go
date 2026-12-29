@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"syscall"
 	"testing"
 
 	"github.com/alserda-nl/go-bitbucket-cloud/client"
@@ -10,7 +11,8 @@ import (
 )
 
 // resilienceStage sets the client's retries and logging in GIVEN steps and builds the client in the
-// WHEN step, so each scenario drives its own configuration against a fake primed with FailNext.
+// WHEN step, so each scenario drives its own configuration against a fake primed with FailNext or
+// DropNext.
 type resilienceStage struct {
 	stage
 
@@ -100,6 +102,11 @@ func (s *resilienceStage) bitbucket_answers_with_status_n_times(status, times in
 	return s
 }
 
+func (s *resilienceStage) the_connection_breaks_n_times(times int) *resilienceStage {
+	s.fake.DropNext(times)
+	return s
+}
+
 func (s *resilienceStage) the_project_is_read(key string) *resilienceStage {
 	apiClient := newClient(s.t, s.fake, apiToken(), append(s.options, client.WithLogger(s.logger()))...)
 
@@ -125,6 +132,11 @@ func (s *resilienceStage) bitbucket_answer_is_returned(status int) *resilienceSt
 	var apiErr *client.APIError
 	s.require.ErrorAs(s.err, &apiErr)
 	s.assert.Equal(status, apiErr.StatusCode)
+	return s
+}
+
+func (s *resilienceStage) the_broken_connection_is_returned() *resilienceStage {
+	s.assert.ErrorIs(s.err, syscall.ECONNRESET)
 	return s
 }
 

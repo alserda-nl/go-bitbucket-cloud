@@ -1,11 +1,14 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -81,10 +84,13 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
+// errConnectionReset is what a request gets instead of an answer when its connection breaks.
+var errConnectionReset = errors.New("connection reset by peer")
+
 // recordingTransport answers with its responses in turn, the last one again once they run out,
 // and keeps every request and request body it got.
 type recordingTransport struct {
-	// responses are the answers it gives, in turn.
+	// responses are the answers it gives, in turn; at a nil one the connection breaks.
 	responses []*http.Response
 	// requests are the requests it got, in the order they came.
 	requests []*http.Request
@@ -100,6 +106,10 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	r.requests = append(r.requests, req)
 
 	response := r.responses[min(len(r.requests), len(r.responses))-1]
+	if response == nil {
+		return nil, errConnectionReset
+	}
+
 	response.Request = req
 
 	return response, nil
@@ -140,9 +150,110 @@ func (zeros) Read(p []byte) (int, error) {
 type failingBody struct{}
 
 func (failingBody) Read([]byte) (int, error) {
-	return 0, errors.New("connection reset by peer")
+	return 0, errConnectionReset
 }
 
 func (failingBody) Close() error {
 	return nil
+}
+
+// brokenResponse is an answer with status that breaks off once its headers are in.
+func brokenResponse(status int) *http.Response {
+	return &http.Response{
+		StatusCode: status,
+		Header:     http.Header{},
+		Body:       failingBody{},
+	}
+}
+
+// baseTransport returns the transport that opens the connections of a client without a credential.
+func baseTransport(t *testing.T, client *Client) *http.Transport {
+	t.Helper()
+
+	retries, ok := client.httpClient.Transport.(*retryTransport)
+	require.True(t, ok)
+	reading, ok := retries.next.(*readingTransport)
+	require.True(t, ok)
+	base, ok := reading.next.(*http.Transport)
+	require.True(t, ok)
+
+	return base
+}
+
+// memoryNetwork joins a transport with an HTTP/2 server that answers every request with an empty
+// object, over connections in memory, which a synctest bubble can wait for.
+type memoryNetwork struct {
+	// dialed are the transport's ends of the connections, in the order they were made.
+	dialed []*silenceableConn
+	// accepted hands the server's ends to Accept.
+	accepted chan net.Conn
+}
+
+// newMemoryNetwork puts transport on a network of its own until the test ends.
+func newMemoryNetwork(t *testing.T, transport *http.Transport) *memoryNetwork {
+	t.Helper()
+
+	network := &memoryNetwork{accepted: make(chan net.Conn, 10)}
+	unencrypted := new(http.Protocols)
+	unencrypted.SetUnencryptedHTTP2(true)
+
+	server := &http.Server{
+		Protocols:         unencrypted,
+		ReadHeaderTimeout: headerTimeout,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("{}"))
+		}),
+	}
+	go func() { _ = server.Serve(network) }()
+
+	transport.Protocols = unencrypted
+	transport.DialContext = network.dial
+	t.Cleanup(func() {
+		transport.CloseIdleConnections()
+		_ = server.Close()
+	})
+
+	return network
+}
+
+func (n *memoryNetwork) dial(context.Context, string, string) (net.Conn, error) {
+	near, far := net.Pipe()
+	connection := &silenceableConn{Conn: near}
+	n.dialed = append(n.dialed, connection)
+	n.accepted <- far
+
+	return connection, nil
+}
+
+func (n *memoryNetwork) Accept() (net.Conn, error) {
+	connection, open := <-n.accepted
+	if !open {
+		return nil, net.ErrClosed
+	}
+
+	return connection, nil
+}
+
+func (n *memoryNetwork) Close() error {
+	close(n.accepted)
+	return nil
+}
+
+func (n *memoryNetwork) Addr() net.Addr {
+	return &net.TCPAddr{}
+}
+
+// silenceableConn is a connection whose writes get lost once it is silent, so nothing comes back on it.
+type silenceableConn struct {
+	net.Conn
+	silent atomic.Bool
+}
+
+func (c *silenceableConn) Write(p []byte) (int, error) {
+	if c.silent.Load() {
+		return len(p), nil
+	}
+
+	return c.Conn.Write(p)
 }

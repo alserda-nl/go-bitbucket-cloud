@@ -72,6 +72,11 @@ func (s *loginStage) bitbucket_answers_the_next_request_with(status int) *loginS
 	return s
 }
 
+func (s *loginStage) the_next_requests_connection_breaks() *loginStage {
+	s.fake.DropNext(1)
+	return s
+}
+
 func (s *loginStage) the_access_token_has_expired() *loginStage {
 	s.fake.ExpireTokens()
 	return s

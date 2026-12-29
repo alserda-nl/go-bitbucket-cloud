@@ -2,12 +2,16 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -76,19 +80,19 @@ func TestSend_Fails(t *testing.T) {
 			transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 				return nil, errors.New("connection refused")
 			}),
-			expected: "bitbucket: GET /2.0/thing: connection refused",
+			expected: "bitbucket: GET /2.0/thing: attempt 4: connection refused",
 		},
 		{
-			name:   "an answer that breaks off",
-			method: http.MethodGet,
-			transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-				return &http.Response{
-					StatusCode: http.StatusOK,
-					Header:     http.Header{},
-					Body:       failingBody{},
-				}, nil
-			}),
-			expected: "bitbucket: GET /2.0/thing: reading the 200 answer: connection reset by peer",
+			name:      "an answer that breaks off each time",
+			method:    http.MethodGet,
+			transport: &recordingTransport{responses: []*http.Response{brokenResponse(http.StatusOK)}},
+			expected:  "bitbucket: GET /2.0/thing: attempt 4: reading the 200 answer: connection reset by peer",
+		},
+		{
+			name:      "an answer to a POST that breaks off",
+			method:    http.MethodPost,
+			transport: &recordingTransport{responses: []*http.Response{brokenResponse(http.StatusCreated)}},
+			expected:  "bitbucket: POST /2.0/thing: reading the 201 answer: connection reset by peer",
 		},
 		{
 			name:      "an answer that is not JSON",
@@ -225,4 +229,69 @@ func TestSend_NamesTheCauseOfAContextThatEndedOverHTTP2(t *testing.T) {
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.ErrorIs(t, err, cause)
 	assert.Equal(t, "bitbucket: GET /2.0/workspaces/acme: context deadline exceeded: timeouts.create of 50ms ran out", err.Error())
+}
+
+// TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks runs over HTTP/2, as Bitbucket's API answers: when
+// a connection it used before breaks, Go sends a GET again by itself over HTTP/1.1, but not over HTTP/2.
+func TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks(t *testing.T) {
+	cases := []struct {
+		name string
+		// breakOff ends the connection under the second request; headersCame tells of each answer's start.
+		breakOff func(w http.ResponseWriter, connection *net.TCPConn, headersCame <-chan struct{})
+	}{
+		{
+			name: "before its answer",
+			breakOff: func(_ http.ResponseWriter, connection *net.TCPConn, _ <-chan struct{}) {
+				// Closed with a linger of 0, the connection is reset.
+				_ = connection.SetLinger(0)
+				_ = connection.Close()
+			},
+		},
+		{
+			name: "halfway through its answer",
+			breakOff: func(w http.ResponseWriter, connection *net.TCPConn, headersCame <-chan struct{}) {
+				_, _ = w.Write([]byte(`{"slug":`))
+				_ = http.NewResponseController(w).Flush()
+				<-headersCame
+				_ = connection.Close()
+			},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			type connectionKey struct{}
+			headersCame := make(chan struct{}, 4)
+			var requests atomic.Int32
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "HTTP/2.0", r.Proto)
+				if requests.Add(1) == 2 {
+					testCase.breakOff(w, r.Context().Value(connectionKey{}).(*tls.Conn).NetConn().(*net.TCPConn), headersCame)
+					return
+				}
+
+				_, _ = w.Write([]byte("{}"))
+			}))
+			server.Config.ConnContext = func(ctx context.Context, connection net.Conn) context.Context {
+				return context.WithValue(ctx, connectionKey{}, connection)
+			}
+			server.EnableHTTP2 = true
+			server.StartTLS()
+			t.Cleanup(server.Close)
+
+			client, err := New(nil, WithEndpoint(server.URL), WithHTTPClient(server.Client()), WithRateLimit(0), WithRetryWait(0))
+			require.NoError(t, err)
+
+			// A first request opens the connection that breaks under the second.
+			_, err = client.Workspaces.Get(t.Context(), "opened")
+			require.NoError(t, err)
+
+			_, err = client.Workspaces.Get(httptrace.WithClientTrace(t.Context(), &httptrace.ClientTrace{
+				GotFirstResponseByte: func() { headersCame <- struct{}{} },
+			}), "acme")
+
+			require.NoError(t, err, "a GET whose connection breaks %s should be sent again", testCase.name)
+			assert.EqualValues(t, 3, requests.Load())
+		})
+	}
 }

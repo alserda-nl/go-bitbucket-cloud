@@ -428,6 +428,18 @@ func TestRateLimit_AContextThatEndsTheWaitForATurnAfterA5xxNamesIt(t *testing.T)
 	})
 }
 
+func TestRateLimit_AContextThatEndsTheWaitForATurnAfterNoAnswerNamesTheBreak(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := newClockedClient(t, &recordingTransport{responses: []*http.Response{nil}}, WithRateLimit(1))
+		ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+		defer cancel()
+
+		err := callOne(ctx, client, "a")
+
+		assert.EqualError(t, err, "bitbucket: GET /2.0/a: attempt 2, after connection reset by peer: waiting for its turn: context deadline exceeded")
+	})
+}
+
 func TestRateLimit_WaitsForALongerRetryAfter(t *testing.T) {
 	cases := []struct {
 		name       string

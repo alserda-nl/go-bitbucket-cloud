@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -107,8 +108,8 @@ type Server struct {
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
 	issued int
-	// failures are the statuses FailNext asked for, for the next requests.
-	failures []int
+	// failures handle the next requests instead of the routes, as FailNext and DropNext asked.
+	failures []http.HandlerFunc
 	// requests are the requests the fake received, the first first.
 	requests []Request
 }
@@ -139,6 +140,9 @@ func New(t testing.TB) *Server {
 	routes.HandleFunc("/", handleNoRoute)
 
 	server.Server = httptest.NewServer(server.intercept(routes))
+	// Go sends a GET again by itself when a connection it used before breaks, which would hide one of
+	// DropNext's drops, so each request gets a connection of its own.
+	server.Config.SetKeepAlivesEnabled(false)
 	t.Cleanup(server.Close)
 
 	return server
@@ -366,10 +370,23 @@ func (s *Server) webhookRoutes() map[string]http.HandlerFunc {
 // FailNext answers the next requests with status, as many as times, before it checks their
 // credential, for testing retries: FailNext(503, 2) fails the next two requests with a 503.
 func (s *Server) FailNext(status, times int) {
+	s.failNext(times, func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, status, "induced failure")
+	})
+}
+
+// DropNext breaks the connection of the next requests, as many as times, without an answer: their
+// client reads "connection reset by peer".
+func (s *Server) DropNext(times int) {
+	s.failNext(times, breakConnection)
+}
+
+// failNext lets failure handle the next requests, as many as times.
+func (s *Server) failNext(times int, failure http.HandlerFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.failures = append(s.failures, slices.Repeat([]int{status}, times)...)
+	s.failures = append(s.failures, slices.Repeat([]http.HandlerFunc{failure}, times)...)
 }
 
 // Requests returns every request the fake received, in the order they came.
@@ -380,7 +397,7 @@ func (s *Server) Requests() []Request {
 	return slices.Clone(s.requests)
 }
 
-// intercept records every request, answers the failures FailNext asked for and refuses a
+// intercept records every request, gives the failures FailNext and DropNext asked for and refuses a
 // credential the fake does not take, before the routes see the request.
 func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -388,8 +405,8 @@ func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 		_, route := routes.Handler(r)
 		s.record(r, credential, route)
 
-		if status, failing := s.nextFailure(); failing {
-			writeError(w, status, "induced failure")
+		if failure := s.nextFailure(); failure != nil {
+			failure(w, r)
 			return
 		}
 
@@ -401,6 +418,14 @@ func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 
 		routes.ServeHTTP(w, r)
 	})
+}
+
+// breakConnection ends the request's connection without an answer. Closed with a linger of 0 it is
+// reset, as a broken connection is, where a plain close would end it in order.
+func breakConnection(w http.ResponseWriter, _ *http.Request) {
+	connection, _, _ := w.(http.Hijacker).Hijack()
+	_ = connection.(*net.TCPConn).SetLinger(0)
+	_ = connection.Close()
 }
 
 // record keeps a request for Requests.
@@ -425,20 +450,20 @@ func (s *Server) record(r *http.Request, credential, route string) {
 	})
 }
 
-// nextFailure takes the next status FailNext asked for, in the order they were asked, and reports
-// false when none is left.
-func (s *Server) nextFailure() (int, bool) {
+// nextFailure takes the next failure FailNext or DropNext asked for, in the order they were asked, or
+// returns nil when none is left.
+func (s *Server) nextFailure() http.HandlerFunc {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if len(s.failures) == 0 {
-		return 0, false
+		return nil
 	}
 
-	status := s.failures[0]
+	failure := s.failures[0]
 	s.failures = s.failures[1:]
 
-	return status, true
+	return failure
 }
 
 // accepts reports whether a request's credential is the fake's API token or a token it issued.

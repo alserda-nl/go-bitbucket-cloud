@@ -129,6 +129,19 @@ func TestLogin_ATokenRequestAnswered503IsTriedAgain(t *testing.T) {
 		and().the_token_address_was_asked_n_times(2)
 }
 
+func TestLogin_ATokenRequestWhoseConnectionBreaksIsTriedAgain(t *testing.T) {
+	given, when, then := newLoginStage(t)
+
+	given.a_private_project("ABC").
+		and().the_client_logs_in_with(oauthConsumer()).
+		and().the_next_requests_connection_breaks()
+
+	when.the_project_is_read("ABC")
+
+	then.the_project_is_returned("ABC").
+		and().the_token_address_was_asked_n_times(2)
+}
+
 func TestLogin_AWrongTokenAddressFailsTheLoginNotTheRead(t *testing.T) {
 	// Whatever a wrong token address answers, here the fake's 401 for a credential it takes only at
 	// the token address, the login fails, never the read: a provider drops a resource from state on

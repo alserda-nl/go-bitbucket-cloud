@@ -163,7 +163,7 @@ func (c *Client) exchange(ctx context.Context, method string, address *url.URL, 
 	got := &answer{status: response.StatusCode, header: response.Header}
 	got.body, err = readAnswer(response.Body)
 	if err != nil {
-		return nil, fmt.Errorf("bitbucket: %s %s: reading %s: %w", method, path, got.describe(), withCause(ctx, err))
+		return nil, fmt.Errorf("bitbucket: %s %s: reading %s: %w", method, path, got.describe(), err)
 	}
 	if response.StatusCode >= http.StatusBadRequest {
 		apiErr := newAPIError(method, path, response.StatusCode, response.Header.Get("Content-Type"), got.body)
