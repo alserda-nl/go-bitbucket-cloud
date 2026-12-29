@@ -377,8 +377,8 @@ func (s *Server) FailNext(status, times int) {
 const noAnswer = 0
 
 // DropNext breaks the connection of the next requests, as many as times, without an answer: their
-// client reads "connection reset by peer". Go's http.Client sends a GET again by itself when it had
-// used the connection before.
+// client reads "connection reset by peer". Over HTTP/1.1, as here, Go sends a GET again by itself when
+// it had used the connection before.
 func (s *Server) DropNext(times int) {
 	s.FailNext(noAnswer, times)
 }

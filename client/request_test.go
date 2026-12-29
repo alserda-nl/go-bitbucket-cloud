@@ -2,12 +2,15 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -225,4 +228,42 @@ func TestSend_NamesTheCauseOfAContextThatEndedOverHTTP2(t *testing.T) {
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.ErrorIs(t, err, cause)
 	assert.Equal(t, "bitbucket: GET /2.0/workspaces/acme: context deadline exceeded: timeouts.create of 50ms ran out", err.Error())
+}
+
+// TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks runs over HTTP/2, as Bitbucket's API answers: Go
+// sends a GET again by itself over HTTP/1.1, on a connection it used before, but never over HTTP/2.
+func TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks(t *testing.T) {
+	type connectionKey struct{}
+	var requests atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "HTTP/2.0", r.Proto)
+		if requests.Add(1) == 2 {
+			// Closed with a linger of 0, the connection is reset.
+			connection := r.Context().Value(connectionKey{}).(*tls.Conn).NetConn().(*net.TCPConn)
+			_ = connection.SetLinger(0)
+			_ = connection.Close()
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("{}"))
+	}))
+	server.Config.ConnContext = func(ctx context.Context, connection net.Conn) context.Context {
+		return context.WithValue(ctx, connectionKey{}, connection)
+	}
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	client, err := New(nil, WithEndpoint(server.URL), WithHTTPClient(server.Client()), WithRateLimit(0), WithRetryWait(0))
+	require.NoError(t, err)
+
+	// A first request opens the connection that breaks under the second.
+	_, err = client.Workspaces.Get(t.Context(), "opened")
+	require.NoError(t, err)
+
+	_, err = client.Workspaces.Get(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.EqualValues(t, 3, requests.Load())
 }
