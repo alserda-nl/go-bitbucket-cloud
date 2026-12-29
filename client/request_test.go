@@ -230,8 +230,8 @@ func TestSend_NamesTheCauseOfAContextThatEndedOverHTTP2(t *testing.T) {
 	assert.Equal(t, "bitbucket: GET /2.0/workspaces/acme: context deadline exceeded: timeouts.create of 50ms ran out", err.Error())
 }
 
-// TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks runs over HTTP/2, as Bitbucket's API answers: Go
-// sends a GET again by itself over HTTP/1.1, on a connection it used before, but never over HTTP/2.
+// TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks runs over HTTP/2, as Bitbucket's API answers: when
+// a connection it used before breaks, Go sends a GET again by itself over HTTP/1.1, but not over HTTP/2.
 func TestSend_TriesAGETAgainWhenItsHTTP2ConnectionBreaks(t *testing.T) {
 	type connectionKey struct{}
 	var requests atomic.Int32
