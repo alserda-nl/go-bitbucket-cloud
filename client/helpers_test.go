@@ -81,10 +81,13 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
+// errConnectionReset is what a request gets instead of an answer when its connection breaks.
+var errConnectionReset = errors.New("connection reset by peer")
+
 // recordingTransport answers with its responses in turn, the last one again once they run out,
 // and keeps every request and request body it got.
 type recordingTransport struct {
-	// responses are the answers it gives, in turn.
+	// responses are the answers it gives, in turn; at a nil one the connection breaks.
 	responses []*http.Response
 	// requests are the requests it got, in the order they came.
 	requests []*http.Request
@@ -100,6 +103,9 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	r.requests = append(r.requests, req)
 
 	response := r.responses[min(len(r.requests), len(r.responses))-1]
+	if response == nil {
+		return nil, errConnectionReset
+	}
 	response.Request = req
 
 	return response, nil
@@ -140,7 +146,7 @@ func (zeros) Read(p []byte) (int, error) {
 type failingBody struct{}
 
 func (failingBody) Read([]byte) (int, error) {
-	return 0, errors.New("connection reset by peer")
+	return 0, errConnectionReset
 }
 
 func (failingBody) Close() error {

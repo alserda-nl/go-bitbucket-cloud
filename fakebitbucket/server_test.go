@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -452,6 +453,25 @@ func TestServer_AnswersTheFailuresInTheOrderAsked(t *testing.T) {
 	}
 
 	assert.Equal(t, []int{http.StatusTooManyRequests, http.StatusServiceUnavailable, http.StatusOK}, statuses, "FailNext(429, 1), then FailNext(503, 1)")
+}
+
+func TestServer_DropsTheNextConnectionsAndRecordsTheirRequests(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededWorkspace(fake, "acme")
+	fake.DropNext(2)
+	fake.FailNext(http.StatusServiceUnavailable, 1)
+
+	for range 2 {
+		_, err := fake.Client().Do(newRequest(t, fake, http.MethodGet, "/2.0/workspaces/acme"))
+		assert.ErrorIs(t, err, syscall.ECONNRESET)
+	}
+	statuses := []int{
+		send(t, fake, http.MethodGet, "/2.0/workspaces/acme").status,
+		send(t, fake, http.MethodGet, "/2.0/workspaces/acme").status,
+	}
+
+	assert.Equal(t, []int{http.StatusServiceUnavailable, http.StatusOK}, statuses, "DropNext(2), then FailNext(503, 1)")
+	assert.Len(t, fake.Requests(), 4)
 }
 
 func TestServer_AnswersAPathWithoutARouteWith501(t *testing.T) {

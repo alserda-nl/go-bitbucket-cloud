@@ -238,7 +238,7 @@ func TestBearerLogin_AFailedTokenRequestMatchesErrLoginThroughACall(t *testing.T
 	_, err := client.Workspaces.Get(t.Context(), "acme")
 
 	assert.ErrorIs(t, err, ErrLogin)
-	assert.EqualError(t, err, "bitbucket: GET /2.0/workspaces/acme: logging in with the OAuth consumer failed: asking https://bitbucket.org/site/oauth2/access_token for an access token: connection refused")
+	assert.EqualError(t, err, "bitbucket: GET /2.0/workspaces/acme: logging in with the OAuth consumer failed: asking https://bitbucket.org/site/oauth2/access_token for an access token: attempt 4: connection refused")
 }
 
 func TestTokenSource_ATokenAddressThatAnswers404IsNoObjectNotFound(t *testing.T) {

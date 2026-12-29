@@ -76,7 +76,7 @@ func TestSend_Fails(t *testing.T) {
 			transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 				return nil, errors.New("connection refused")
 			}),
-			expected: "bitbucket: GET /2.0/thing: connection refused",
+			expected: "bitbucket: GET /2.0/thing: attempt 4: connection refused",
 		},
 		{
 			name:   "an answer that breaks off",

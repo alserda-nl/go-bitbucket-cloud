@@ -74,6 +74,8 @@ Bitbucket answers 429 to a burst of requests, and once an hourly allowance is sp
 
 An answer of 500, 502, 503 or 504 is tried again at most 3 times, waiting 200 milliseconds and doubling up to 5 seconds, plus or minus 20 percent; a `Retry-After` header of up to a minute wins when Bitbucket sends one, and a longer one returns that answer at once. A POST is not tried again: after a 5xx Bitbucket may have done the work, and a second POST could, for example, start a pipeline twice. Neither is an update that moves its object, a project's new key or a repository's new name sent to its slug, which sent again would go to the address the object left; a repository addressed by its UUID in braces keeps its address. The OAuth consumer's token request is the exception and is tried again after a 5xx too, since a second request only gets another token.
 
+A GET that gets no answer is tried again as well, with the same waits and out of the same 3 tries, whether its connection could not be made, broke, or brought no headers for 60 seconds. So is the token request. When the last attempt gets no answer either, its error comes back with the attempt's number, such as `attempt 4: read tcp ...: connection reset by peer`. A POST, PUT or DELETE without an answer is not sent again, as Bitbucket may have done the work or still be doing it, and neither is a GET whose answer breaks off halfway.
+
 The logger gets one line per attempt, the token request's included: the method, the path, the status, the attempt's number and how long it took until the answer's headers. Each wait after a 429 is a line at warn level, with its length, how many times in a row Bitbucket refused and which limit answered, `burst` or `hourly`. Never the query, a header or a body, which can hold a signed address, a variable's value or the credential. An attempt that got no answer, a 429 or a 5xx logs at warn level, except a 501, which says the address is wrong; every other attempt logs at debug level, so give the logger a handler that shows the level you want:
 
 ```go
@@ -96,7 +98,7 @@ Every answer of 400 or above comes back as a `*client.APIError`, whatever the sh
 
 ### Waiting for a write to show
 
-Bitbucket does not always answer with what was just written: a new project can answer 404 for 38 seconds and more. `client.Verify` reads until a check says the object is there as expected, 3 seconds apart and at most 20 times by default. A read is not sent again after a 5xx, only after a 429. A 404, a 429, a 5xx other than 501 or a read that got no answer reads again; any other refusal ends the reads at once, a 501 included, as it says the address is wrong. However the reads end, the error matches `client.ErrNotVerified`, as the object was written:
+Bitbucket does not always answer with what was just written: a new project can answer 404 for 38 seconds and more. `client.Verify` reads until a check says the object is there as expected, 3 seconds apart and at most 20 times by default. A read is not sent again after a 5xx or no answer, only after a 429. A 404, a 429, a 5xx other than 501 or a read that got no answer reads again; any other refusal ends the reads at once, a 501 included, as it says the address is wrong. However the reads end, the error matches `client.ErrNotVerified`, as the object was written:
 
 ```go
 err := client.Verify(ctx, func(ctx context.Context) (bool, error) {

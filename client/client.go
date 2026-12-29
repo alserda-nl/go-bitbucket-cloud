@@ -80,9 +80,9 @@ type config struct {
 	oauthTokenURL string
 	// httpClient is the client whose transport the Client wraps, set by WithHTTPClient.
 	httpClient *http.Client
-	// maxRetries is how often a 5xx that allows it is tried again, set by WithMaxRetries.
+	// maxRetries is how often a call is tried again after a 5xx or no answer, set by WithMaxRetries.
 	maxRetries int
-	// retryWait is the wait after the first 5xx, set by WithRetryWait.
+	// retryWait is the wait after the first 5xx or missing answer, set by WithRetryWait.
 	retryWait time.Duration
 	// rateLimit is how many requests go a second at most, set by WithRateLimit; 0 is no limit.
 	rateLimit int
@@ -131,14 +131,15 @@ func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *config) { c.httpClient = httpClient }
 }
 
-// WithMaxRetries sets how often a call is tried again after a 500, 502, 503 or 504, 3 by default. A
-// POST is not, as a 5xx can come after Bitbucket did the work. 0 is for never, after a 429 too.
+// WithMaxRetries sets how often a call is tried again after a 500, 502, 503 or 504, or a GET after no
+// answer, 3 by default. A POST is not, as a 5xx can come after Bitbucket did the work. 0 is for never,
+// after a 429 too.
 func WithMaxRetries(maxRetries int) Option {
 	return func(c *config) { c.maxRetries = maxRetries }
 }
 
-// WithRetryWait sets the wait after a call's first 5xx, 200 milliseconds by default, unless the
-// answer's Retry-After says otherwise: up to a minute, as a longer one returns the answer at once.
+// WithRetryWait sets the wait after a call's first 5xx or missing answer, 200 milliseconds by default,
+// unless Retry-After says otherwise: up to a minute, as a longer one returns the answer at once.
 // It doubles per retry up to 5 seconds, give or take 20 percent, so the defaults wait about 200,
 // 400 and 800 milliseconds; 0 tries again at once.
 func WithRetryWait(wait time.Duration) Option {
@@ -256,7 +257,7 @@ func transports(credential Credential, cfg config, endpoint *url.URL) http.Round
 	}
 
 	// The token request goes to another host, so it has turns of its own. A second client credentials
-	// grant only issues another token, so it is tried again after a 5xx too, though it is a POST.
+	// grant only issues another token, so it is tried again as a GET is, though it is a POST.
 	tokenRetries := newRetryTransport(logged, 0, cfg)
 	tokenRetries.repeatable = true
 

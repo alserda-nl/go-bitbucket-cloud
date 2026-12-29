@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -107,7 +108,7 @@ type Server struct {
 	tokens map[string]bool
 	// issued counts the access tokens issued, which makes each one unique.
 	issued int
-	// failures are the statuses FailNext asked for, for the next requests.
+	// failures are what the next requests get: a status FailNext asked for, or DropNext's noAnswer.
 	failures []int
 	// requests are the requests the fake received, the first first.
 	requests []Request
@@ -372,6 +373,16 @@ func (s *Server) FailNext(status, times int) {
 	s.failures = append(s.failures, slices.Repeat([]int{status}, times)...)
 }
 
+// noAnswer stands among the failures for a connection to break, which has no status.
+const noAnswer = 0
+
+// DropNext breaks the connection of the next requests, as many as times, without an answer: their
+// client reads "connection reset by peer". Go's http.Client sends a GET again by itself when it had
+// used the connection before.
+func (s *Server) DropNext(times int) {
+	s.FailNext(noAnswer, times)
+}
+
 // Requests returns every request the fake received, in the order they came.
 func (s *Server) Requests() []Request {
 	s.mu.Lock()
@@ -380,7 +391,7 @@ func (s *Server) Requests() []Request {
 	return slices.Clone(s.requests)
 }
 
-// intercept records every request, answers the failures FailNext asked for and refuses a
+// intercept records every request, gives the failures FailNext and DropNext asked for and refuses a
 // credential the fake does not take, before the routes see the request.
 func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -389,6 +400,11 @@ func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 		s.record(r, credential, route)
 
 		if status, failing := s.nextFailure(); failing {
+			if status == noAnswer {
+				breakConnection(w)
+				return
+			}
+
 			writeError(w, status, "induced failure")
 			return
 		}
@@ -401,6 +417,20 @@ func (s *Server) intercept(routes *http.ServeMux) http.Handler {
 
 		routes.ServeHTTP(w, r)
 	})
+}
+
+// breakConnection ends the request's connection without an answer. Closed with a linger of 0 it is
+// reset, as a broken connection is, where a plain close would end it in order.
+func breakConnection(w http.ResponseWriter) {
+	connection, _, err := http.NewResponseController(w).Hijack()
+	if err != nil {
+		panic(http.ErrAbortHandler)
+	}
+
+	if tcp, ok := connection.(*net.TCPConn); ok {
+		_ = tcp.SetLinger(0)
+	}
+	_ = connection.Close()
 }
 
 // record keeps a request for Requests.
@@ -425,8 +455,8 @@ func (s *Server) record(r *http.Request, credential, route string) {
 	})
 }
 
-// nextFailure takes the next status FailNext asked for, in the order they were asked, and reports
-// false when none is left.
+// nextFailure takes the next failure FailNext or DropNext asked for, in the order they were asked, and
+// reports false when none is left.
 func (s *Server) nextFailure() (int, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

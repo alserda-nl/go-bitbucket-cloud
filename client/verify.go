@@ -44,7 +44,7 @@ func WithMaxAttempts(maxAttempts int) VerifyOption {
 
 // Verify calls check until it reports a match, since Bitbucket can show an old state for a while
 // after a write: at once, then every 3 seconds, at most 20 times unless an option says otherwise.
-// A call made with the context check gets is not sent again after a 5xx, only after a 429.
+// A call made with the context check gets is sent again after a 429 only, not after a 5xx or no answer.
 // A false or an error from check reads again, but an error a later read cannot change, such as a
 // missing scope or a refused login, ends the reads. Without a match the error matches ErrNotVerified and
 // holds the last error as text only, so a final 404 does not read as a missing object:
