@@ -475,6 +475,20 @@ func TestServer_DropsTheNextConnectionsAndRecordsTheirRequests(t *testing.T) {
 	assert.Len(t, fake.Requests(), 4)
 }
 
+// Go sends a GET again by itself when a connection that served it before breaks.
+func TestServer_DropsNoRequestMoreThanAskedAfterAnAnswer(t *testing.T) {
+	fake := fakebitbucket.New(t)
+	seededWorkspace(fake, "acme")
+	require.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, "/2.0/workspaces/acme").status)
+
+	fake.DropNext(1)
+	_, err := http.DefaultClient.Do(newRequest(t, fake, http.MethodGet, "/2.0/workspaces/acme"))
+
+	assert.ErrorIs(t, err, syscall.ECONNRESET)
+	assert.Equal(t, http.StatusOK, send(t, fake, http.MethodGet, "/2.0/workspaces/acme").status)
+	assert.Len(t, fake.Requests(), 3)
+}
+
 func TestServer_AnswersAPathWithoutARouteWith501(t *testing.T) {
 	fake := fakebitbucket.New(t)
 
