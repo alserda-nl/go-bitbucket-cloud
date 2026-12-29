@@ -157,6 +157,15 @@ func (failingBody) Close() error {
 	return nil
 }
 
+// brokenResponse is an answer with status that breaks off once its headers are in.
+func brokenResponse(status int) *http.Response {
+	return &http.Response{
+		StatusCode: status,
+		Header:     http.Header{},
+		Body:       failingBody{},
+	}
+}
+
 // memoryNetwork joins a transport with an HTTP/2 server that answers every request with an empty
 // object, over connections in memory, which a synctest bubble can wait for.
 type memoryNetwork struct {
@@ -164,6 +173,20 @@ type memoryNetwork struct {
 	dialed []*silenceableConn
 	// accepted hands the server's ends to Accept.
 	accepted chan net.Conn
+}
+
+// baseTransport returns the transport that opens the connections of a client without a credential.
+func baseTransport(t *testing.T, client *Client) *http.Transport {
+	t.Helper()
+
+	retries, ok := client.httpClient.Transport.(*retryTransport)
+	require.True(t, ok)
+	reading, ok := retries.next.(*readingTransport)
+	require.True(t, ok)
+	base, ok := reading.next.(*http.Transport)
+	require.True(t, ok)
+
+	return base
 }
 
 // newMemoryNetwork puts transport on a network of its own until the test ends.

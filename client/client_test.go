@@ -126,16 +126,24 @@ func TestNew_KeepsADefaultTransportAProgramReplaced(t *testing.T) {
 	assert.Equal(t, "acme", workspace.Slug)
 }
 
+func TestNew_KeepsTheHTTP2SettingsOfTheDefaultTransport(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	settings := &http.HTTP2Config{MaxReadFrameSize: 1 << 20}
+	http.DefaultTransport = &http.Transport{HTTP2: settings}
+
+	client, err := New(nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, 1<<20, baseTransport(t, client).HTTP2.MaxReadFrameSize)
+	assert.Zero(t, settings.SendPingTimeout, "the program's own transport should stay as it is")
+}
+
 func TestNew_GivesEachAttemptSixtySecondsForTheHeaders(t *testing.T) {
 	client, err := New(nil)
 	require.NoError(t, err)
 
-	retries, ok := client.httpClient.Transport.(*retryTransport)
-	require.True(t, ok)
-	base, ok := retries.next.(*http.Transport)
-	require.True(t, ok)
-
-	assert.Equal(t, 60*time.Second, base.ResponseHeaderTimeout)
+	assert.Equal(t, 60*time.Second, baseTransport(t, client).ResponseHeaderTimeout)
 }
 
 // TestNew_LeavesAConnectionThatWentSilent loses what the client writes on its first connection, as a
@@ -145,17 +153,19 @@ func TestNew_LeavesAConnectionThatWentSilent(t *testing.T) {
 		client, err := New(nil, WithEndpoint("http://localhost"), WithRateLimit(0))
 		require.NoError(t, err)
 
-		network := newMemoryNetwork(t, client.httpClient.Transport.(*retryTransport).next.(*http.Transport))
+		network := newMemoryNetwork(t, baseTransport(t, client))
 		_, err = client.Workspaces.Get(t.Context(), "opened")
 		require.NoError(t, err)
 
+		// The transport keeps a connection for the next request only after it answered this one.
+		synctest.Wait()
 		network.dialed[0].silent.Store(true)
 		start := time.Now()
 		_, err = client.Workspaces.Get(t.Context(), "acme")
 
 		require.NoError(t, err)
 		assert.Len(t, network.dialed, 2)
-		assert.Less(t, time.Since(start), headerTimeout, "the connection should be given up before the attempt is")
+		assert.InDelta(t, 30, time.Since(start).Seconds(), 1, "a ping should go after 15 seconds and get 15 for its answer")
 	})
 }
 

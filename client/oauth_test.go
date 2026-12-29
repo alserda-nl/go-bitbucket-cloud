@@ -149,11 +149,7 @@ func TestTokenSource_Fails(t *testing.T) {
 			tokenURL: tokenAddress,
 			secret:   "secret",
 			transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-				return &http.Response{
-					StatusCode: http.StatusOK,
-					Header:     http.Header{},
-					Body:       failingBody{},
-				}, nil
+				return brokenResponse(http.StatusOK), nil
 			}),
 			expected:       "logging in with the OAuth consumer failed: reading the access token from https://bitbucket.org/site/oauth2/access_token: connection reset by peer",
 			expectedStatus: 0,
@@ -222,6 +218,21 @@ func TestTokenSource_SaysHowOftenARefusedTokenRequestWasSent(t *testing.T) {
 	_, err := tokens.current(t.Context())
 
 	assert.EqualError(t, err, "logging in with the OAuth consumer failed: POST /site/oauth2/access_token: 503 Service Unavailable (after 4 attempts)")
+}
+
+func TestBearerLogin_AsksForTheTokenAgainWhenItsAnswerBreaksOff(t *testing.T) {
+	transport := &recordingTransport{responses: []*http.Response{
+		brokenResponse(http.StatusOK),
+		stubResponse(http.StatusOK, nil, `{"access_token": "token", "expires_in": 3600}`),
+		stubResponse(http.StatusOK, nil, "{}"),
+	}}
+	client, err := New(OAuthConsumer{Key: "key", Secret: "secret"}, WithHTTPClient(&http.Client{Transport: transport}), WithRetryWait(0))
+	require.NoError(t, err)
+
+	err = client.call(t.Context(), http.MethodGet, []string{"2.0", "thing"}, nil, nil, nil)
+
+	require.NoError(t, err)
+	assert.Len(t, transport.requests, 3)
 }
 
 func TestBearerLogin_AFailedTokenRequestMatchesErrLoginThroughACall(t *testing.T) {

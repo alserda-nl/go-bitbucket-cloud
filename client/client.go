@@ -26,9 +26,9 @@ const (
 	// measured one. A whole request has no limit, since a step log can be large; the caller's context
 	// sets the deadline.
 	headerTimeout = 60 * time.Second
-	// pingAfter is how long an HTTP/2 connection may bring nothing before a ping checks it. Without an
-	// answer in Go's 15 seconds it is closed, so the next attempt goes over another connection.
-	pingAfter = 15 * time.Second
+	// pingWait is how long an HTTP/2 connection may bring nothing before a ping checks it, and how long
+	// that ping may go without an answer before the connection is closed and the next attempt uses another.
+	pingWait = 15 * time.Second
 )
 
 // Client calls Bitbucket Cloud's REST API, with its calls grouped per area as Atlassian's API
@@ -129,7 +129,7 @@ func WithOAuthTokenURL(tokenURL string) Option {
 // attempt through its transport, if it has one, and every redirect New does not refuse through
 // its CheckRedirect. That transport keeps its own settings, without the 60 seconds an attempt otherwise
 // gets to receive the answer's headers or the ping that finds out a dead connection. A Timeout of
-// httpClient includes the waits for a request's turn and after a 429, which can take minutes.
+// httpClient covers a call's attempts and the waits between them, which after a 429 can take minutes.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *config) { c.httpClient = httpClient }
 }
@@ -164,8 +164,8 @@ func WithRateLimitTimeout(timeout time.Duration) Option {
 
 // WithLogger turns logging on, off by default: one line per attempt, the token requests included,
 // at Warn for no answer, a 429 or a 5xx other than 501 and at Debug for any other, and one at Warn
-// per wait after a 429. A line never holds the query, a header or a body, and its duration ends at
-// the answer's headers:
+// per wait after a 429. A line never holds the query, a header or a body, and its duration includes
+// reading the answer:
 //
 //	level=DEBUG msg="bitbucket request" method=GET path=/2.0/workspaces/acme attempt=1 duration=84ms status=200
 //	level=WARN msg="bitbucket answered 429, waiting" method=GET path=/2.0/workspaces/acme limit=burst refused=1 wait=1.1s
@@ -237,19 +237,19 @@ func New(credential Credential, opts ...Option) (*Client, error) {
 	return client, nil
 }
 
-// transports builds the chain every request goes through: the login, the retries, the log, then the
-// transport that sends it. The login comes first, so no turn is spent waiting for an access token,
-// and a request sent again after a 401 takes a turn and a log line of its own.
+// transports builds the chain every request goes through: the login, the retries, the log, the reading
+// of its answer, then the transport that sends it. The login comes first, so no turn is spent waiting
+// for an access token, and a request sent again after a 401 takes a turn and a log line of its own.
 func transports(credential Credential, cfg config, endpoint *url.URL) http.RoundTripper {
 	base := cfg.httpClient.Transport
 	if base == nil {
 		base = defaultTransport()
 	}
 
-	logged := base
+	var logged http.RoundTripper = &readingTransport{next: base}
 	if cfg.logger != nil {
 		logged = &loggingTransport{
-			next:   base,
+			next:   logged,
 			logger: cfg.logger,
 		}
 	}
@@ -310,7 +310,7 @@ func newRetryTransport(next http.RoundTripper, perSecond int, cfg config) *retry
 }
 
 // defaultTransport returns a copy of http.DefaultTransport whose attempts wait at most
-// headerTimeout for the answer's headers and whose silent connections are checked after pingAfter, or
+// headerTimeout for the answer's headers and whose silent connections are checked after pingWait, or
 // http.DefaultTransport itself when a program replaced it with a transport of another kind.
 func defaultTransport() http.RoundTripper {
 	transport, ok := http.DefaultTransport.(*http.Transport)
@@ -323,7 +323,8 @@ func defaultTransport() http.RoundTripper {
 	if transport.HTTP2 == nil {
 		transport.HTTP2 = &http.HTTP2Config{}
 	}
-	transport.HTTP2.SendPingTimeout = pingAfter
+	transport.HTTP2.SendPingTimeout = pingWait
+	transport.HTTP2.PingTimeout = pingWait
 
 	return transport
 }

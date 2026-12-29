@@ -1,15 +1,14 @@
 package client
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
@@ -66,6 +65,9 @@ type retryTransport struct {
 	logger *slog.Logger
 	// randFloat returns a number in [0, 1); tests pin it.
 	randFloat func() float64
+	// unreachable says a request used its tries up without an answer. Until one is answered again, no
+	// other is sent again after no answer, so a run without a connection fails soon.
+	unreachable atomic.Bool
 }
 
 // sending is a request on its way through the retries.
@@ -74,40 +76,59 @@ type sending struct {
 	req *http.Request
 	// sent is how often it was sent.
 	sent int
-	// status is its last answer's status, 0 before the first.
+	// status is what its last attempt was answered, 0 before the first and after one without an answer.
 	status int
+	// got is what its last attempt got, for an error's text: "a 503", or why there was no answer.
+	got string
 	// notBefore is when the Retry-After of its last 429 ends.
 	notBefore time.Time
 }
 
-// failed adds a later attempt's number to err, and the last answer's status when there was one.
-func (s *sending) failed(attempt int, err error) error {
-	if attempt == 1 {
-		return err
-	}
-
+// unanswered notes that the last attempt got err instead of an answer, and returns err: a later
+// attempt's with its number, and with the status of the attempt before it when that got an answer.
+func (s *sending) unanswered(err error) error {
+	before := s.status
 	// Without its *url.Error, which would make a later withoutURL drop this text with it.
-	err = withoutURL(err)
-	if s.status == 0 {
-		return fmt.Errorf("attempt %d: %w", attempt, err)
+	short := withoutURL(err)
+	s.status, s.got = 0, short.Error()
+
+	switch {
+	case s.sent == 1:
+		return err
+	case before == 0:
+		return fmt.Errorf("attempt %d: %w", s.sent, short)
+	default:
+		return fmt.Errorf("attempt %d, after a %d: %w", s.sent, before, short)
+	}
+}
+
+// sleepBefore waits before again is sent. When again's context ends first it closes again's body and
+// fails, naming what the last attempt got.
+func (s *sending) sleepBefore(again *http.Request, wait time.Duration) error {
+	if err := sleep(again.Context(), wait); err != nil {
+		closeBody(again)
+		return fmt.Errorf("waiting %s to send it again after %s: %w", wait, s.got, err)
 	}
 
-	return fmt.Errorf("attempt %d, after a %d: %w", attempt, s.status, err)
+	return nil
 }
 
 // RoundTrip sends the request, again while what it got allows it, and returns the last answer or error;
 // a context that ends during a wait fails it. A Retry-After above longestRetryAfter after a 5xx, or
 // above what rateLimitTimeout leaves after a 429, returns that answer at once.
 func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	maxRetries := r.maxRetries
+	s := &sending{req: req, sent: attemptOf(req)}
 	if req.Context().Value(oneAttemptKey{}) != nil {
-		maxRetries = 0
+		return r.sendInTurn(s)
 	}
 
-	s := &sending{req: req, sent: attemptOf(req)}
 	for retry := 1; ; retry++ {
 		response, err := r.sendInTurn(s)
-		if retry > maxRetries || !r.sendsAgain(req, response, err) {
+		if !r.sendsAgain(req, response, err) {
+			return response, err
+		}
+		if retry > r.maxRetries {
+			r.unreachable.Store(err != nil)
 			return response, err
 		}
 
@@ -122,42 +143,41 @@ func (r *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			return response, err
 		}
 
-		if err := sleepBefore(again, wait, finish(response, err)); err != nil {
+		if err := s.sleepBefore(again, wait); err != nil {
 			return nil, err
 		}
+
 		s.req = again
 	}
 }
 
-// sendsAgain reports whether the request gets another attempt after response, or after err when no
-// answer came. Then only a GET does, while its context lasts: Bitbucket may have done a change already.
+// sendsAgain reports whether the request may be sent again after response, or after err when no answer
+// came: a GET after either, a PUT or DELETE after a 5xx only and a POST after neither, as Bitbucket can
+// have done the work, and a pipeline started twice runs a deploy twice. A repeatable one always may.
 func (r *retryTransport) sendsAgain(req *http.Request, response *http.Response, err error) bool {
 	if err != nil {
-		return req.Context().Err() == nil && (r.repeatable || req.Method == http.MethodGet)
+		return (r.repeatable || req.Method == http.MethodGet) && req.Context().Err() == nil && !r.unreachable.Load()
 	}
 
-	return r.retryable(req, response.StatusCode)
-}
-
-// finish frees response's connection for the next attempt and says what the attempt got, for an
-// error's text: "a 503", or err's text when no answer came.
-func finish(response *http.Response, err error) string {
-	if err != nil {
-		return withoutURL(err).Error()
+	switch response.StatusCode {
+	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return r.repeatable || (req.Method != http.MethodPost && req.Context().Value(unrepeatableKey{}) == nil)
+	default:
+		return false
 	}
-
-	drainAndClose(response.Body)
-
-	return fmt.Sprintf("a %d", response.StatusCode)
 }
 
 // sendInTurn sends s when its turn comes and returns the answer. After a 429 it takes the turn and
-// keeps it, and tries again until Bitbucket answers otherwise or the client gives up.
+// keeps it, and tries again until Bitbucket answers otherwise, no answer comes or the client gives up.
 func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	ctx := s.req.Context()
 	if err := r.turns.wait(ctx); err != nil {
 		closeBody(s.req)
-		return nil, s.failed(s.sent+1, err)
+		if s.got != "" {
+			err = fmt.Errorf("attempt %d, after %s: %w", s.sent+1, s.got, err)
+		}
+
+		return nil, err
 	}
 
 	response, err := r.send(s)
@@ -186,7 +206,7 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 		}
 
 		r.logWait(s.req, response, wait)
-		if err := sleepBefore(again, wait, "a 429"); err != nil {
+		if err := s.sleepBefore(again, wait); err != nil {
 			return nil, err
 		}
 
@@ -203,20 +223,21 @@ func (r *retryTransport) sendInTurn(s *sending) (*http.Response, error) {
 	return response, nil
 }
 
-// send sends s once. It keeps a 429's body and frees its connection for the wait; any other answer
-// starts the count of refusals in a row again.
+// send sends s once and notes what it got. An answer other than a 429 starts the count of refusals in
+// a row again.
 func (r *retryTransport) send(s *sending) (*http.Response, error) {
 	s.sent++
 	response, err := r.next.RoundTrip(withAttempt(s.req, s.sent))
 	if err != nil {
-		return nil, s.failed(s.sent, err)
+		return nil, s.unanswered(err)
 	}
 
+	r.unreachable.Store(false)
 	s.status = response.StatusCode
+	s.got = fmt.Sprintf("a %d", response.StatusCode)
 	if response.StatusCode == http.StatusTooManyRequests {
 		asked, _ := retryAfter(response.Header.Get("Retry-After"))
 		s.notBefore = time.Now().Add(asked)
-		keepBody(response)
 	} else {
 		r.turns.refusals.Store(0)
 	}
@@ -237,18 +258,6 @@ func (r *retryTransport) waitsOut(s *sending) bool {
 	}
 
 	return time.Until(s.notBefore) <= r.rateLimitTimeout
-}
-
-// retryable reports whether status is a 5xx worth another attempt. A POST, and a request
-// withUnrepeatable marked, is not sent again, unless the transport's requests are repeatable: a 5xx
-// can come after Bitbucket did the work, and starting a pipeline twice runs a deploy twice.
-func (r *retryTransport) retryable(req *http.Request, status int) bool {
-	switch status {
-	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return r.repeatable || (req.Method != http.MethodPost && req.Context().Value(unrepeatableKey{}) == nil)
-	default:
-		return false
-	}
 }
 
 // temporary reports whether a status blames Bitbucket or the moment rather than the request: a 429
@@ -353,17 +362,6 @@ func retryAfter(header string) (time.Duration, bool) {
 	return 0, false
 }
 
-// sleepBefore waits before again is sent. When again's context ends first it closes again's body and
-// fails, naming what the attempt before it got, such as "a 503".
-func sleepBefore(again *http.Request, wait time.Duration, got string) error {
-	if err := sleep(again.Context(), wait); err != nil {
-		closeBody(again)
-		return fmt.Errorf("waiting %s to send it again after %s: %w", wait, got, err)
-	}
-
-	return nil
-}
-
 // sleep waits for wait, or returns ctx's cause when ctx ends first.
 func sleep(ctx context.Context, wait time.Duration) error {
 	timer := time.NewTimer(wait)
@@ -403,23 +401,4 @@ func closeBody(req *http.Request) {
 	if req.Body != nil {
 		_ = req.Body.Close()
 	}
-}
-
-// drainLimit is as much of an answer as drainAndClose reads: an error page's rest, but not a long
-// answer the next attempt would wait for.
-const drainLimit = 4 << 10
-
-// drainAndClose reads up to drainLimit of the rest of an answer and closes it, so the connection
-// of a short answer serves the next attempt.
-func drainAndClose(body io.ReadCloser) {
-	_, _ = io.CopyN(io.Discard, body, drainLimit)
-	_ = body.Close()
-}
-
-// keepBody reads a refused answer's body, up to drainLimit, and closes it: the connection is free
-// during the wait, and the answer still holds Bitbucket's message when the client gives up.
-func keepBody(response *http.Response) {
-	content, _ := io.ReadAll(io.LimitReader(response.Body, drainLimit))
-	_ = response.Body.Close()
-	response.Body = io.NopCloser(bytes.NewReader(content))
 }

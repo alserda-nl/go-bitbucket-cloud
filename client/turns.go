@@ -8,7 +8,8 @@ import (
 )
 
 // turns lets the requests of a Client go one at a time and evenly spaced. A request that got a 429
-// takes the turn and keeps it until Bitbucket answers it; only the first in line can go before it.
+// takes the turn and keeps it until Bitbucket answers it or an attempt gets no answer; only the first
+// in line can go before it.
 type turns struct {
 	// line is held by the first request in line, so only that one can still go before a refused one.
 	line lock

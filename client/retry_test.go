@@ -202,6 +202,20 @@ func TestRetryTransport_ReturnsTheAnswerWhenTheBodyCannotBeSentAgain(t *testing.
 	}
 }
 
+func TestRetryTransport_ReturnsTheErrorWhenTheBodyCannotBeSentAgain(t *testing.T) {
+	next := &recordingTransport{responses: []*http.Response{nil}}
+	request, err := http.NewRequest(http.MethodPost, "https://bitbucket.org/site/oauth2/access_token", io.MultiReader(strings.NewReader("{}")))
+	require.NoError(t, err)
+
+	retries := newRetries(next, 3)
+	retries.repeatable = true
+
+	_, err = retries.RoundTrip(request)
+
+	assert.Equal(t, errConnectionReset, err)
+	assert.Len(t, next.requests, 1)
+}
+
 func TestRetryTransport_TriesAReadAgainThatGotNoAnswer(t *testing.T) {
 	cases := []struct {
 		name             string
@@ -299,6 +313,60 @@ func TestRetryTransport_TriesAReadAgainThatGotNoAnswer(t *testing.T) {
 	}
 }
 
+func TestRetryTransport_TriesNoneAgainWhileNothingIsAnswered(t *testing.T) {
+	cases := []struct {
+		name      string
+		responses []*http.Response
+		// oneAttempt says the first GET is one of Verify's.
+		oneAttempt       bool
+		expectedAttempts []int
+	}{
+		{
+			name:             "once a GET used its tries up",
+			responses:        []*http.Response{nil},
+			expectedAttempts: []int{4, 1, 1},
+		},
+		{
+			name: "until Bitbucket answers one, whatever it says",
+			responses: []*http.Response{
+				nil, nil, nil, nil,
+				stubResponse(http.StatusNotFound, nil, ""),
+				nil, stubResponse(http.StatusOK, nil, ""),
+			},
+			expectedAttempts: []int{4, 1, 2},
+		},
+		{
+			name:             "but does after Verify's read, which is not sent again itself",
+			responses:        []*http.Response{nil, nil, stubResponse(http.StatusOK, nil, "")},
+			oneAttempt:       true,
+			expectedAttempts: []int{1, 2, 1},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			next := &recordingTransport{responses: testCase.responses}
+			retries := newRetries(next, 3)
+
+			var attempts []int
+			for i := range testCase.expectedAttempts {
+				ctx := t.Context()
+				if testCase.oneAttempt && i == 0 {
+					ctx = withOneAttempt(ctx)
+				}
+				request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.bitbucket.org/2.0/thing", nil)
+				require.NoError(t, err)
+
+				before := len(next.requests)
+				_, _ = retries.RoundTrip(request)
+				attempts = append(attempts, len(next.requests)-before)
+			}
+
+			assert.Equal(t, testCase.expectedAttempts, attempts, "the attempts of three GETs in a row (%s)", testCase.name)
+		})
+	}
+}
+
 func TestRetryTransport_WaitsLongerEachTimeNoAnswerComes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		next := &recordingTransport{responses: []*http.Response{nil, nil, nil, stubResponse(http.StatusOK, nil, "")}}
@@ -321,6 +389,7 @@ func TestRetryTransport_CountsA5xxAndNoAnswerTogether(t *testing.T) {
 		name             string
 		responses        []*http.Response
 		expectedAttempts int
+		expectedError    string
 	}{
 		{
 			name:             "no answer, then a 503",
@@ -337,6 +406,12 @@ func TestRetryTransport_CountsA5xxAndNoAnswerTogether(t *testing.T) {
 			responses:        []*http.Response{stubResponse(http.StatusTooManyRequests, nil, ""), nil, nil, stubResponse(http.StatusOK, nil, "")},
 			expectedAttempts: 4,
 		},
+		{
+			name:             "one more than the two retries",
+			responses:        []*http.Response{nil, stubResponse(http.StatusServiceUnavailable, nil, ""), nil, stubResponse(http.StatusOK, nil, "")},
+			expectedAttempts: 3,
+			expectedError:    "attempt 3, after a 503: connection reset by peer",
+		},
 	}
 
 	for _, testCase := range cases {
@@ -347,10 +422,15 @@ func TestRetryTransport_CountsA5xxAndNoAnswerTogether(t *testing.T) {
 				require.NoError(t, err)
 
 				response, err := newRetries(next, 2).RoundTrip(request)
-				require.NoError(t, err)
 
-				assert.Equal(t, http.StatusOK, response.StatusCode, "RoundTrip should get through %s", testCase.name)
 				assert.Len(t, next.requests, testCase.expectedAttempts, "RoundTrip sent the wrong number of attempts (%s)", testCase.name)
+				if testCase.expectedError != "" {
+					assert.EqualError(t, err, testCase.expectedError, "RoundTrip should fail after %s", testCase.name)
+					return
+				}
+
+				require.NoError(t, err)
+				assert.Equal(t, http.StatusOK, response.StatusCode, "RoundTrip should get through %s", testCase.name)
 			})
 		})
 	}
@@ -382,7 +462,13 @@ func TestRetryTransport_StopsWaitingAfterNoAnswerWhenTheContextEnds(t *testing.T
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.bitbucket.org/2.0/thing", nil)
 		require.NoError(t, err)
 
-		retries := newRetries(&recordingTransport{responses: []*http.Response{nil}}, 3)
+		retries := newRetries(roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return nil, &url.Error{
+				Op:  "Get",
+				URL: "https://api.bitbucket.org/2.0/thing?signature=secret",
+				Err: errConnectionReset,
+			}
+		}), 3)
 		retries.firstWait = 5 * time.Second
 
 		_, err = retries.RoundTrip(request)
@@ -509,18 +595,23 @@ func TestRetryTransport_WaitsARetryAfterOfAMinute(t *testing.T) {
 func TestRetryTransport_NamesALaterAttemptThatGotNoAnswer(t *testing.T) {
 	cases := []struct {
 		name          string
-		status        int
+		answers       []int
 		expectedError string
 	}{
 		{
-			name:          "after a 429, which does not count as a retry",
-			status:        http.StatusTooManyRequests,
-			expectedError: "bitbucket: GET /2.0/thing: attempt 5, after a 429: EOF",
+			name:          "right after a 503",
+			answers:       []int{http.StatusServiceUnavailable, http.StatusServiceUnavailable, http.StatusServiceUnavailable},
+			expectedError: "bitbucket: GET /2.0/thing: attempt 4, after a 503: EOF",
 		},
 		{
-			name:          "after a 503, which does",
-			status:        http.StatusServiceUnavailable,
-			expectedError: "bitbucket: GET /2.0/thing: attempt 4, after a 503: EOF",
+			name:          "after others without one, whatever the first got",
+			answers:       []int{http.StatusServiceUnavailable},
+			expectedError: "bitbucket: GET /2.0/thing: attempt 4: EOF",
+		},
+		{
+			name:          "after a 429, which does not count as a retry",
+			answers:       []int{http.StatusTooManyRequests},
+			expectedError: "bitbucket: GET /2.0/thing: attempt 5: EOF",
 		},
 	}
 
@@ -530,8 +621,8 @@ func TestRetryTransport_NamesALaterAttemptThatGotNoAnswer(t *testing.T) {
 				attempts := 0
 				client := newTestClient(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {
 					attempts++
-					if attempts == 1 {
-						return stubResponse(testCase.status, nil, ""), nil
+					if attempts <= len(testCase.answers) {
+						return stubResponse(testCase.answers[attempts-1], nil, ""), nil
 					}
 
 					// A transport that is an http.Client of its own wraps its error in a *url.Error.
