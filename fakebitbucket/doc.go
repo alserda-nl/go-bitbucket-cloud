@@ -96,8 +96,8 @@
 //     API made, whose slug is its name.
 //   - A new repository's creator always holds admin on it; Bitbucket leaves that permission out now
 //     and then.
-//   - A fork gets no group's default permission, and a group keeps its default through a 1.0 update; the
-//     fake has no recorded answer that shows what Bitbucket does there.
+//   - A group whose slug is a UUID can have a default permission, a fork gets no group's default, and a
+//     group keeps its default through a 1.0 update; no recorded answer shows what Bitbucket does there.
 //   - A 1.0 group call's 404 or 409 is text/plain in the fake's own words: compare its status, not
 //     its text.
 //   - A member add takes the account the fake's credentials belong to and the members
