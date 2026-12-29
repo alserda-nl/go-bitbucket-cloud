@@ -508,21 +508,24 @@ func TestRetryTransport_WaitsARetryAfterOfAMinute(t *testing.T) {
 
 func TestRetryTransport_NamesALaterAttemptThatGotNoAnswer(t *testing.T) {
 	cases := []struct {
+		name          string
 		status        int
 		expectedError string
 	}{
 		{
+			name:          "after a 429, which does not count as a retry",
 			status:        http.StatusTooManyRequests,
 			expectedError: "bitbucket: GET /2.0/thing: attempt 5, after a 429: EOF",
 		},
 		{
+			name:          "after a 503, which does",
 			status:        http.StatusServiceUnavailable,
 			expectedError: "bitbucket: GET /2.0/thing: attempt 4, after a 503: EOF",
 		},
 	}
 
 	for _, testCase := range cases {
-		t.Run(fmt.Sprintf("after a %d", testCase.status), func(t *testing.T) {
+		t.Run(testCase.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				attempts := 0
 				client := newTestClient(t, roundTripFunc(func(req *http.Request) (*http.Response, error) {

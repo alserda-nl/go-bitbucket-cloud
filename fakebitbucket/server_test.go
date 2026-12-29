@@ -465,6 +465,7 @@ func TestServer_DropsTheNextConnectionsAndRecordsTheirRequests(t *testing.T) {
 		_, err := fake.Client().Do(newRequest(t, fake, http.MethodGet, "/2.0/workspaces/acme"))
 		assert.ErrorIs(t, err, syscall.ECONNRESET)
 	}
+
 	statuses := []int{
 		send(t, fake, http.MethodGet, "/2.0/workspaces/acme").status,
 		send(t, fake, http.MethodGet, "/2.0/workspaces/acme").status,

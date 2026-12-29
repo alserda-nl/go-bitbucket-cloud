@@ -106,6 +106,7 @@ func (r *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 	if response == nil {
 		return nil, errConnectionReset
 	}
+
 	response.Request = req
 
 	return response, nil
