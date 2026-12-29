@@ -166,15 +166,6 @@ func brokenResponse(status int) *http.Response {
 	}
 }
 
-// memoryNetwork joins a transport with an HTTP/2 server that answers every request with an empty
-// object, over connections in memory, which a synctest bubble can wait for.
-type memoryNetwork struct {
-	// dialed are the transport's ends of the connections, in the order they were made.
-	dialed []*silenceableConn
-	// accepted hands the server's ends to Accept.
-	accepted chan net.Conn
-}
-
 // baseTransport returns the transport that opens the connections of a client without a credential.
 func baseTransport(t *testing.T, client *Client) *http.Transport {
 	t.Helper()
@@ -187,6 +178,15 @@ func baseTransport(t *testing.T, client *Client) *http.Transport {
 	require.True(t, ok)
 
 	return base
+}
+
+// memoryNetwork joins a transport with an HTTP/2 server that answers every request with an empty
+// object, over connections in memory, which a synctest bubble can wait for.
+type memoryNetwork struct {
+	// dialed are the transport's ends of the connections, in the order they were made.
+	dialed []*silenceableConn
+	// accepted hands the server's ends to Accept.
+	accepted chan net.Conn
 }
 
 // newMemoryNetwork puts transport on a network of its own until the test ends.
